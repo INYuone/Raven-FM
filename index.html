@@ -6,25 +6,68 @@ header,section,footer,div,form{display:flex;align-items:center;gap:12px;padding:
 #shelf a{display:block;color:#ffd19e;padding:8px 0}#rows button{display:block;text-align:left;width:96%}#rows{max-height:32vh;overflow:auto;overflow-wrap:anywhere}#profile{color:#f4b48a}button:disabled{opacity:.45}footer{flex-wrap:wrap}
 #netrows{max-height:36vh;overflow:auto}#netrows button{width:96%;text-align:left}#findSong{width:96%;margin:8px 0}#cloudStatus{color:#ffc887}details{margin:15px 0}summary{cursor:pointer}
 #stationPanel{width:min(560px,94vw)}#stationPanel button{font-size:14px}#stationPanel .chosen,#listen{background:#ffc887;color:#302039;border-color:#ffdeab}#mixRows{max-height:29vh;overflow:auto;margin:10px 0}#mixRows button{display:block;width:97%;text-align:left;overflow-wrap:anywhere}#mixRows small,#badges{display:block;font-size:12px;margin-top:4px}#concept,#profile5,#radio{color:#ffbf89}#stationPanel p{margin:7px 0}#stationPanel details{border-top:1px solid #756287;padding-top:10px}
+#showPlan{margin:12px 16px;padding:10px 14px;border-left:3px solid #ffc887;background:#211d36}#showPlan summary{color:#ffcb86;margin:0}#showPlan button{width:100%;text-align:left;margin-top:9px;overflow-wrap:anywhere}#showPlan small{display:block;margin-top:5px;line-height:1.5}#showPlan .current{border-color:#ffc887}#portrait{white-space:pre-line;color:#ffcb86}#compose{background:#ffc887;color:#302039;font-weight:bold}
+#gptStatus:not(:empty){color:#ffd19e;padding:10px 18px;background:#211d36;overflow-wrap:anywhere}
+#runGPT,#quickGPT{background:#ffc887;color:#302039;font-weight:bold}
+#library,#listUrl{display:block;width:100%;min-width:0;background:#191831;color:#ffeac6;font:inherit;padding:9px;border:1px solid #756287;margin:9px 0}
+#shelf,#tastePanel{width:min(540px,94vw)}#tastePanel{overflow-wrap:anywhere}#tastePanel h4,#stats11,#tasteBtn{color:#ffbf89}#artistRows p,#overlap p{padding:5px 9px;margin:4px 0;background:#211d36}
+#overlap small{display:block;font:13px system-ui}#overlap{max-height:22vh;overflow:auto}#localPortrait{white-space:pre-line}
+#lookup{text-align:center;margin:0 0 12px}#lookup button{font-size:14px;margin:2px 4px}#searchPanel{width:min(540px,94vw)}#keywords{width:68%}
+#matches{max-height:48vh;overflow:auto}#matches button,#matches a{display:block;width:96%;text-align:left;overflow-wrap:anywhere;margin:6px;padding:9px}#matches a,#themes,#findStatus{color:#ffbf89}
+#verseBox{text-align:center;margin:0 16px 14px;background:#201b37;padding:10px}#verseLines{position:relative;max-height:20vh;overflow:auto;margin-top:6px}
+#verseLines button{display:block;background:none;box-shadow:none;border:none;width:100%;color:#c0b4c9;overflow-wrap:anywhere}#verseLines button.singing{color:#ffca86;font-weight:bold}#verseLines button:hover{text-decoration:underline}
+#accountBox{width:min(440px,92vw)}#accountBox p{margin:12px 0}#accountMsg,#connect{color:#ffca86}#makeQR,#retrySong{background:#ffc887;color:#302039}#qrImage{width:min(232px,70vw);image-rendering:pixelated}#qrImage:not([hidden]){display:block;margin:14px auto}
 </style>
 <main><header><button id=place title="只切换画面，不改变选曲">暮湾电台 ↻</button><time></time><button id=view></button></header>
 <canvas width=400 height=156 title="点猫咪摸摸头 · 点河堤叫它过来"></canvas>
-<section><article><h2></h2><small id=artist></small><small id=badges></small></article><button id=heart aria-label=收藏>♡</button><button id=prev>◀◀</button><button id=play>▶</button><button id=next>▶▶</button></section>
+<section><article><h2></h2><small id=sourceLabel style="display:block;margin-bottom:4px"></small><small id=artist></small><small id=badges></small></article><button id=heart aria-label=收藏>♡</button><button id=prev>◀◀</button><button id=play>▶</button><button id=next>▶▶</button></section>
 <div><small id=elapsed>0:00</small><input id=seek aria-label=进度 type=range value=0 max=1000><small id=total></small></div>
-<form><p><b>DJ 米粒　</b><span aria-live=polite>Raven，末班船刚刚离港。想听点什么？</span></p><input id=req placeholder="试试「适合写东西的轻音乐」" required maxlength=300><button>点歌 ↗</button></form>
-<p id=netAlert role=status style="text-align:center;color:#ffcb86;font-size:13px"></p><footer><button id=radio>✦ 私人电台</button><button id=cloud>网易云歌单</button><button id=list>♫ 曲库</button><button id=add>＋ 导入音乐</button><button id=settings>偏好设置</button><small id=mode>本地选曲</small></footer></main>
+<p id=lookup><button id=connect>网易云登录</button><button id=openSearch>⌕ 全站搜歌</button><button id=lyric hidden>歌词</button><button id=similar hidden>相似歌曲</button></p>
+<article id=verseBox hidden><small id=themes></small><article id=verseLines></article></article>
+<form><p><b>DJ 米粒　</b><span aria-live=polite>Raven，末班船刚刚离港。想听点什么？</span></p><input id=req placeholder="试试「适合写东西的轻音乐」" required maxlength=300><button id=requestSong>点歌 ↗</button><button type=button id=quickGPT hidden>✦ 编排节目</button></form>
+<p id=gptStatus role=status aria-live=polite></p>
+<details id=showPlan hidden><summary id=planTitle>最近节目</summary><article id=planRows></article></details>
+<p style="text-align:center"><a id=external hidden target="_blank" rel="noopener noreferrer" style="color:#ffcb86;overflow-wrap:anywhere"></a></p><center><button id=skipDJ hidden>跳过串场</button></center><p id=playNotice role=status style="text-align:center;color:#ffcb86;padding:0 14px;overflow-wrap:anywhere"></p><p id=netAlert role=status style="text-align:center;color:#ffcb86;font-size:13px"></p><footer><button id=radio>✦ 私人电台</button><button id=cloud>网易云歌单</button><button id=tasteBtn>听歌画像</button><button id=list>♫ 曲库</button><button id=add>＋ 导入音乐</button><button id=settings>偏好设置</button><small id=mode>本地选曲</small></footer></main>
 <input type=file hidden multiple accept="audio/*" id=files><audio></audio>
 <dialog id=stationPanel><button style="float:right" onclick="this.parentNode.close()">关闭</button><h3>✦ 私人电台</h3>
 <article id=stations></article><p id=concept></p>
 <label><input type=checkbox id=onlyLocal> 仅推荐本地音乐</label>
-<p id=reason></p><button id=listen>▶ 开始播放</button><button id=newMix>换一批</button><button id=normal>退出推荐</button>
+<p id=reason></p><button id=compose>✦ 启用 GPT</button><button id=listen>▶ 开始播放</button><button id=newMix>换一批</button><button id=normal>退出推荐</button>
 <article id=mixRows></article><p id=nowLabel></p><article id=labels></article>
-<details><summary>听歌档案与恢复曲目</summary><p id=profile5></p><p>仅统计本站本浏览器的播放。听满 2 秒开始记录，自然结束且实际播放至少 85% 才计听完。早跳只轻微降低排序。今天不听在本机午夜解除。</p><article id=hiddenRows></article></details></dialog>
+<details><summary>听歌档案与恢复曲目</summary><p id=portrait></p><p id=profile5></p><p>仅统计本站本浏览器的播放。听满 2 秒开始记录，自然结束且实际播放至少 85% 才计听完。早跳只轻微降低排序。今天不听在本机午夜解除。</p><article id=hiddenRows></article></details></dialog>
 <dialog id=panel><button style="float:right" onclick="this.parentNode.close()">关闭</button><h3>我的曲库</h3><button id=all>全部</button><button id=likes>收藏</button><button id=recent>最近播放</button><aside></aside></dialog>
-<dialog id=prefs><button style="float:right" onclick="this.parentNode.close()">关闭</button><h3>电台偏好</h3><label>音量 <input type=range id=vol max=100></label><label><input type=checkbox id=voice> 点歌时朗读串词（系统语音）</label><label>听歌习惯<textarea id=taste placeholder="工作时喜欢钢琴曲"></textarea></label><label><input type=checkbox id=ai> Gemini 选曲</label><p id=info></p><p>开启后点歌会向 Google 发送请求文字、时段、习惯、近期记录、收藏和候选曲名。音频保留在本机。</p></dialog>
+<dialog id=searchPanel><button style="float:right" onclick="this.parentNode.close()">关闭</button><h3>网易云 · 全站搜歌</h3>
+<input type=search id=keywords placeholder="歌名或歌手" maxlength=80 aria-label="歌名或歌手"><button id=searchGo>搜索</button>
+<p id=findStatus aria-live=polite>点歌后按结果顺序播放，喜欢的歌可以点心形收藏。</p><article id=matches></article></dialog>
+<dialog id=accountBox><button style="float:right" onclick="this.parentNode.close()">关闭</button><h3>网易云音乐 · 扫码登录</h3>
+<p>使用第三方接口连接。仅在你确认后，用账号获取歌曲播放地址。请在手机上核对登录提示，不要分享二维码。</p>
+<p id=accountMsg role=status>当前匿名播放。登录不保证所有歌曲都能播放。</p>
+<img id=qrImage hidden alt="仅限本人使用网易云音乐 App 扫描">
+<button id=makeQR>生成登录二维码</button><button id=cancelScan hidden>取消扫码</button>
+<button id=retrySong hidden>重新播放当前曲目</button><button id=logout hidden>断开本机登录</button>
+<p id=storageInfo>登录态加密保存在本机 macOS 钥匙串。同一浏览器重启可恢复，授权过期需重新扫码。断开时清除，不影响手机登录。</p></dialog>
+<dialog id=prefs><button style="float:right" onclick="this.parentNode.close()">关闭</button><h3>电台偏好</h3><label>音量 <input type=range id=vol max=100></label><label><input type=checkbox id=fade> 歌曲开头淡入、结尾淡出</label>
+<label><input type=checkbox id=voice> DJ 串场 · GPT 节目和文字点歌</label>
+<label>声音 <select id=speaker><optgroup label="本机 Qwen 语音（需先加载模型）"><option value="qwen:serena">Serena · 温柔女声</option><option value="qwen:vivian">Vivian · 明亮女声</option><option value="qwen:aiden">Aiden · 英文男声</option></optgroup><optgroup label="Mac 系统语音"><option value=ting>婷婷 · 普通话</option><option value=reed>Reed · 普通话</option><option value=mei>美佳 · 台湾国语</option></optgroup></select></label>
+<label>语速 <select id=rate><option value=165>舒缓</option><option value=190>自然</option><option value=215>轻快</option></select></label>
+<label>人声比例 <input type=range id=level max=100></label>
+<button id=preview>试听声音</button> <small id=voiceState role=status></small><label>听歌习惯<textarea id=taste placeholder="工作时喜欢钢琴曲"></textarea></label><label><input type=checkbox id=ai> 启用 GPT 编排</label><p id=info aria-live=polite></p><button id=runGPT hidden>✦ 立即编排并播放</button><p>开启后，描述想听的氛围或点「私人电台 → GPT 编排」。发送点歌文字、时段、像素画面和匿名音乐标签给 OpenAI，使用本机 Codex 额度。歌名、偏好和记录只在本地处理。请勿在请求中填写隐私信息。</p></dialog>
+<dialog id=tastePanel><button style="float:right" onclick="this.parentNode.close()">关闭</button>
+<h3>听歌画像</h3><p id=stats11></p><p id=coverage></p><button id=discover hidden>探索未听曲目</button><p id=exploreNote></p>
+<h4>本站收听与收藏</h4><p id=localPortrait></p>
+<h4>歌单里收录最多的歌手</h4><article id=artistRows></article>
+<small>按歌曲编号去重，合唱分别计入各歌手。收录数量不代表收听次数。</small>
+<h4>多张歌单都收录的歌 · 最多展示 10 首</h4><article id=overlap></article>
+<label><input type=checkbox id=impact> 推荐时略微优先跨单收录、没有早跳分的歌</label>
+</dialog>
 <dialog id=shelf><button style="float:right" onclick="this.parentNode.close()">关闭</button><h3>Raven 的唱片架</h3>
+<select id=library aria-label="当前歌单"></select>
+<button id=shelfTaste>听歌画像</button><button id=removeList hidden>移除本机缓存</button>
+<details id=addPanel><summary>＋ 添加公开歌单</summary>
+<input id=listUrl aria-label="公开歌单链接或编号" placeholder="粘贴网易云歌单完整链接或数字 ID">
+<button id=addList>添加并同步</button><small>同一编号只更新，不重复添加。短链接请先打开再复制完整链接。</small></details>
 <a id=original href="https://music.163.com/playlist?id=70679657" target="_blank" rel="noopener noreferrer">打开网易云歌单 70679657 ↗</a>
-<button id=sync>同步我的歌单</button><button id=health>连接诊断</button><pre id=report hidden style="font:13px/1.65 monospace;white-space:pre-wrap;background:#18172e;padding:10px"></pre><p id=cloudStatus aria-live=polite></p>
+<button id=sync>同步我的歌单</button><button id=playCloud hidden>播放歌单</button><button id=health>连接诊断</button><pre id=report hidden style="font:13px/1.65 monospace;white-space:pre-wrap;background:#18172e;padding:10px"></pre><p id=cloudStatus aria-live=polite></p>
 <input id=findSong type=search placeholder="搜索歌名、歌手"><article id=netrows></article>
 <details><summary>手动导入与本地匹配</summary><p>复制曲目后粘贴，每行一首。支持歌名和歌手之间用制表符或空格加短横线分隔。此处只导入目录。</p>
 <textarea id=draft rows=4 placeholder="歌名 - 歌手"></textarea>
@@ -261,47 +304,169 @@ return URL.createObjectURL(new Blob([buf],{type:'audio/wav'}))}
 const tracks=['落日慢邮','潮汐入梦','晴空单车'].map((name,i)=>({name,tag:['专注 · 电钢琴','舒缓 · 夜曲','轻快 · 八音盒'][i]}))
 let ix=0,likes=get('likes',[]),recent=get('recent',[]),token=0
 const name=()=>tracks[ix].name,say=s=>$('span').textContent=s,fmt=n=>Math.floor(n/60)+':'+String(Math.floor(n%60)).padStart(2,'0')
-function show(){$('h2').textContent=name();$('#heart').textContent=fav(ix)?'♥':'♡';$('#artist').textContent=tracks[ix].tag}
+function show(){$('#sourceLabel').textContent=tracks[ix].id?'网易云音乐':ix<3?'内置体验曲':'本地文件';$('h2').textContent=name();$('#heart').textContent=fav(ix)?'♥':'♡';$('#artist').textContent=tracks[ix].tag}
 a.onplay=()=>{$('#play').textContent='Ⅱ'}
-a.onplaying=()=>{lastTick=a.currentTime;session.running=true}
-a.onseeking=()=>{session.running=false}
-a.onseeked=()=>{lastTick=a.currentTime;session.running=!a.paused}
-a.onpause=()=>{session.running=false;$('#play').textContent='▶'}
+a.onplaying=()=>{session.waiting=false;lastTick=a.currentTime;session.running=true;mix();beginIntro()}
+a.onwaiting=()=>{
+ if(!a.seeking&&!a.paused&&a.getAttribute('src')&&!session.waiting&&session.progress){
+ session.waiting=true;trace('等待音频缓冲')
+ }
+}
+a.onseeking=()=>{stopIntro();session.running=false}
+a.onseeked=()=>{session.tail=a.duration>0&&a.currentTime>=a.duration*.7?a.currentTime:null;lastTick=a.currentTime;session.running=!a.paused}
+a.onpause=()=>{if(a.paused)stopIntro();session.running=false;$('#play').textContent='▶'}
 
-a.ontimeupdate=a.onloadedmetadata=()=>{capture();$('#elapsed').textContent=fmt(a.currentTime);$('#total').textContent=fmt(a.duration||0);$('#seek').value=a.currentTime/(a.duration||1)*1000}
+a.ontimeupdate=a.onloadedmetadata=()=>{capture();followVerse();$('#elapsed').textContent=fmt(a.currentTime);$('#total').textContent=fmt(a.duration||0);$('#seek').value=a.currentTime/(a.duration||1)*1000}
 $('#seek').oninput=e=>{if(a.duration)a.currentTime=e.target.value*a.duration/1000}
-$('#play').onclick=()=>{token++;window.speechSynthesis?.cancel();a.paused?start():a.pause()}
-$('#prev').onclick=()=>advance(-1);a.onended=()=>{finish('end');advance(1)};$('#next').onclick=()=>{finish('next');advance(1)}
-$('#heart').onclick=()=>{entry(ix).fav=!fav(ix);persist();likes=!entry(ix).fav?likes.filter(x=>x!==name()):[...new Set([...likes,name()])];save('likes',likes);show()}
+$('#play').onclick=()=>{token++;stopIntro();a.paused?start():a.pause()}
+$('#prev').onclick=()=>advance(-1);a.onended=()=>{if(!a.ended||session.done||session.failed)return;trace('播放到结尾');finish('end');advance(1);session.auto=true};$('#next').onclick=()=>{finish('next');advance(1)}
+$('#heart').onclick=()=>{entry(ix).fav=!fav(ix);persist();likes=!entry(ix).fav?likes.filter(x=>x!==name()):[...new Set([...likes,name()])];save('likes',likes);saveDiscovery();show()}
 
 $('#settings').onclick=()=>$('#prefs').showModal()
-for(let [key,d] of [['vol',65],['voice',false],['taste','']]){let el=$('#'+key),prop=key==='voice'?'checked':'value';el[prop]=get(key,d);el.oninput=()=>{save(key,el[prop]);if(key==='vol')a.volume=el.value/100};el.oninput()}
+let intro=null,duck=1
+for(let [key,d] of [['vol',65],['voice',false],['fade',true],['speaker','qwen:serena'],['rate','190'],['level',90],['taste','']]){
+ const el=$('#'+key),prop=['voice','fade'].includes(key)?'checked':'value'
+ el[prop]=get(key,d)
+ if(key==='speaker'&&!el.value)el.value=d
+ el.oninput=()=>{
+  save(key,el[prop])
+  if(['voice','rate','speaker'].includes(key))stopIntro()
+  mix()
+ }
+}
+function mix(){
+ const t=a.currentTime||0,d=a.duration,vol=$('#vol').value/100
+ const fade=$('#fade').checked?Math.max(.02,Math.min(1,t/2.4,Number.isFinite(d)&&d>0?(d-t)/3:1)):1
+ const target=intro?.duck ? .22 : 1
+ duck+=Math.max(-.18,Math.min(.045,target-duck))
+ a.volume=Math.min(1,vol*fade*duck)
+ if(intro?.clip)intro.clip.volume=vol*$('#level').value/100
+ if(intro?.utter)intro.utter.volume=vol*$('#level').value/100
+}
+setInterval(()=>{if(!a.paused||intro||duck<1)mix()},60)
+function stopIntro(message=''){
+ const job=intro
+ if(!job)return
+ intro=null
+ clearTimeout(job.timer)
+ job.controller.abort()
+ if(job.utter)window.speechSynthesis.cancel()
+ job.clip?.pause()
+ if(job.url)URL.revokeObjectURL(job.url)
+ $('#skipDJ').hidden=true
+ $('#preview').textContent='试听声音'
+ $('#voiceState').textContent=message
+}
+function announce(line){
+ if($('#voice').checked)intro={line:line.slice(0,120),controller:new AbortController()}
+ return start()
+}
+$('#skipDJ').onclick=()=>stopIntro()
+$('#prefs').onclose=()=>{if(intro?.preview)stopIntro()}
+$('#preview').onclick=()=>{
+ const playing=intro?.preview
+ stopIntro()
+ if(playing)return
+ if(!Number($('#vol').value)||!Number($('#level').value))return $('#voiceState').textContent='请调高音量和人声比例。'
+ intro={line:'这里是你的私人电台。下一首，留给现在的你。',preview:true,controller:new AbortController()}
+ $('#preview').textContent='停止试听'
+ beginIntro()
+}
+async function beginIntro(){
+ const job=intro
+ if(!job||job.started)return
+ if(!Number($('#vol').value)||!Number($('#level').value))return stopIntro()
+ job.started=true
+ $('#skipDJ').hidden=!!job.preview
+ const done=(msg='')=>{if(job===intro)stopIntro(msg)}
+ const arm=ms=>{clearTimeout(job.timer);job.timer=setTimeout(()=>done('本次语音超时，已跳过。'),ms)}
+ const voice=$('#speaker').value,rate=Number($('#rate').value),isQwen=voice.startsWith('qwen:')
+ arm(isQwen?40000:6000)
+ if(isQwen)$('#voiceState').textContent='正在合成 Qwen 语音…'
+ try{
+  if(location.protocol!=='http:')throw Error()
+  const res=await fetch('/voice',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({line:job.line,voice,rate}),signal:job.controller.signal})
+  if(!res.ok)throw Error()
+  const engine=res.headers?.get('X-Voice-Engine')||''
+  const blob=await res.blob()
+  if(job!==intro)return
+  $('#voiceState').textContent=engine==='say-fallback'?'Qwen 暂不可用，已回退系统语音':job.preview?(engine==='qwen'?'本机 Qwen 语音试听中':'Mac 系统语音试听中'):''
+  job.url=URL.createObjectURL(blob)
+  job.clip=new Audio(job.url)
+  job.clip.onended=()=>done()
+  job.clip.onerror=()=>done('无法播放语音。')
+  job.duck=true;mix()
+  await new Promise(resolve=>setTimeout(resolve,240))
+  if(job!==intro)return
+  arm(45000)
+  await job.clip.play()
+ }catch{
+  if(job!==intro)return
+  const synth=window.speechSynthesis
+  const local=synth?.getVoices().filter(v=>v.localService&&/^zh/i.test(v.lang))||[]
+  if(!local.length)return done('本机语音不可用，已跳过。')
+  const u=job.utter=new SpeechSynthesisUtterance(job.line)
+  const hint=({ting:'tingting',mei:'meijia',reed:'reed','qwen:serena':'tingting','qwen:vivian':'tingting','qwen:aiden':'reed'})[voice]||'tingting'
+  u.voice=local.find(v=>v.name.toLowerCase().includes(hint))||local[0]
+  u.lang=u.voice.lang;u.rate=rate/190;u.onend=()=>done();u.onerror=()=>done('本机朗读失败。')
+  $('#voiceState').textContent='使用浏览器本地声音'
+  arm(45000);job.duck=true;mix();synth.speak(u)
+ }
+}
 function listing(filter){let box=$('aside');box.replaceChildren();for(let n of filter||tracks.filter(q=>!q.archived).map(q=>q.name)){let i=tracks.findIndex(q=>q.name===n);if(i<0)continue;let b=document.createElement('button');b.textContent=(i===ix?'♫ ':'')+n;b.onclick=()=>{select(i);$('#panel').close()};box.append(b)}if(!box.children.length)box.textContent='这里还没有歌曲。'}
 $('#list').onclick=()=>{listing();$('#panel').showModal()};$('#all').onclick=()=>listing();$('#likes').onclick=()=>listing(tracks.filter((s,i)=>!s.archived&&fav(i)).map(s=>s.name));$('#recent').onclick=()=>listing(recent)
 $('#add').onclick=()=>$('#files').click()
 function add(file){if(!tracks.some(q=>q.name===file.name))tracks.push({name:file.name,url:URL.createObjectURL(file),tag:'本地音乐'})}
 let db,openDB=indexedDB.open('RavenMusic',1)
 openDB.onupgradeneeded=()=>openDB.result.createObjectStore('files')
-openDB.onsuccess=()=>{db=openDB.result;let q=db.transaction('files').objectStore('files').getAll();q.onsuccess=()=>{q.result.forEach(add);if(shelf.open)renderList()}}
+openDB.onsuccess=()=>{db=openDB.result;let q=db.transaction('files').objectStore('files').getAll();q.onsuccess=()=>{q.result.forEach(add);if(shelf.open)renderList();renderProgram()}}
 $('#files').onchange=e=>{let files=[...e.target.files];if(!files.length)return;files.forEach(add);select(tracks.findIndex(q=>q.name===files[0].name));say('已加入曲库，同名文件只保留一首。');if(db){let tx=db.transaction('files','readwrite');tx.onabort=()=>say('保存失败，本次仍可试听。');for(let f of files)tx.objectStore('files').put(f,f.name)}else say('本次可试听，未保存。');e.target.value=''}
-const ai=$('#ai');ai.disabled=true;$('#info').textContent='本地模式。连接 Gemini 请通过启动脚本配置。'
-if(location.protocol==='http:')fetch('/status').then(r=>r.json()).then(s=>{if(s.ready){ai.disabled=false;$('#info').textContent='已检测到服务端密钥。'}}).catch(()=>{})
-ai.onchange=()=>{$('#mode').textContent=ai.checked?'Gemini':'本地选曲';token++}
-$('form').onsubmit=async e=>{e.preventDefault();let q=$('#req').value.trim();if(!q)return;$('#req').value='';let seq=++token
-if(/^(暂停|停一下)$/.test(q)){a.pause();window.speechSynthesis?.cancel();return say('好，歇一会儿。')}
+const ai=$('#ai');ai.disabled=true
+$('#info').textContent='通过启动电台.command 打开，并确保本机 Codex 已登录。'
+let composing=false
+function statusGPT(message){$('#gptStatus').textContent=message}
+function aiMode(){
+ $('#runGPT').hidden=$('#quickGPT').hidden=!ai.checked
+ $('#info').textContent=ai.checked?'已启用。点击下方按钮立即生成，或回主页输入想听的氛围。':'勾选后可用 GPT 生成节目，普通播放无需开启。'
+ $('#quickGPT').textContent=composing?'编排中…':'✦ 编排节目'
+ $('#quickGPT').disabled=$('#compose').disabled=$('#runGPT').disabled=$('#requestSong').disabled=composing
+
+ $('#mode').textContent=ai.checked?'GPT 编排':'本地选曲'
+ $('#compose').textContent=ai.checked?'✦ GPT 编排':'✦ 启用 GPT'
+ $('#req').placeholder=ai.checked?'想听一段怎样的节目？':'试试「适合写东西的轻音乐」'
+}
+if(location.protocol==='http:')fetch('/status').then(r=>r.json()).then(s=>{
+ if(s.ready){ai.disabled=false;ai.checked=get('gptEnabled',false);aiMode()}
+}).catch(()=>{})
+ai.onchange=()=>{aiMode();if(!ai.checked)statusGPT('');try{save('gptEnabled',ai.checked)}catch{$('#info').textContent='本次有效，浏览器未保存设置。'}}
+function startShow(){
+ if(composing||!ai.checked)return
+ $('#prefs').close();$('#stationPanel').close()
+ const input=$('#req'),q=input.value.trim()
+ input.value=''
+ return compose(q||channels[station]+'，'+notes[station],token)
+}
+$('#runGPT').onclick=$('#quickGPT').onclick=startShow
+$('#compose').onclick=()=>{$('#stationPanel').close();if(!ai.checked)return $('#prefs').showModal();return startShow()}
+$('form').onsubmit=async e=>{e.preventDefault();let q=$('#req').value.trim();if(!q)return;if(composing)return say('正在编排，请稍候。');$('#req').value='';let seq=token
+if(/^(暂停|停一下)$/.test(q)){token++;a.pause();stopIntro();return say('好，歇一会儿。')}
 if(/^下一首$/.test(q))return $('#next').onclick()
 if(/^(今天不听|以后少放|适合专注|适合放松)$/.test(q)){feedback({'今天不听':'today','以后少放':'rest','适合专注':'focus','适合放松':'calm'}[q]);return say('已更新当前歌曲的推荐偏好。')}
 if(/^(私人电台|推荐|随便听听|来点推荐|深夜便利店|森林工作室|时光列车|未知频率|暮湾 FM)$/.test(q)){station=Math.max(0,channels.indexOf(q));build();if(pack.length)return stationPlay();return say('暂无可推荐曲目。')}
 if(/^继续/.test(q))return start()
-if(/^(播放|听听|来点)?(我的)?(网易云)?歌单$/.test(q)&&remoteIds.length){queue=remoteIds.slice();return select(queue[0])}
-let i=tracks.findIndex(x=>!x.archived&&q.toLowerCase().includes((x.title||x.name).replace(/\.[^.]+$/,'').toLowerCase())),msg='',failed=false
-if(i<0&&ai.checked){let pool=rank(station).slice(0,150).map(x=>x.i);say('正在翻唱片架…');try{let res=await fetch('/dj',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q,hour:new Date().getHours(),taste:$('#taste').value.slice(0,500),recent:recent.slice(0,8),likes:likes.slice(-20),songs:pool.map(i=>[tracks[i].name,tracks[i].tag])})});let out=await res.json();if(!Number.isInteger(out.i)||!tracks[pool[out.i]]||typeof out.say!=='string')throw Error();if(i<0||i===out.i){i=pool[out.i];msg=out.say.slice(0,100)}}catch{failed=true}if(seq!==token)return}
+if(/^(播放|听听|来点)?(我的)?(网易云)?歌单$/.test(q)&&remoteIds.length){return playCloud()}
+let i=tracks.findIndex(x=>{
+ const title=(x.title||x.name).replace(/\.[^.]+$/,'').toLowerCase()
+ const request=q.toLowerCase()
+ return !x.archived&&title&&(request===title||request.replace(/^(播放|点歌|我想听|听听)\s*/,'')===title||(!ai.checked&&title.length>1&&request.includes(title)))
+}),msg=''
+if(i<0&&ai.checked)return compose(q,seq)
 if(i<0&&/歌单/.test(q)){if(matched().some(n=>n>=3))return playList();$('#cloud').onclick();return say('先导入歌单和本地音频吧。')}
 let match=s=>/睡|安静|雨|放松|舒缓|夜/.test(s)?1:/开心|轻快|运动|活力|提神/.test(s)?2:/写|专注|学习|工作|钢琴|轻音乐/.test(s)?0:-1
 if(i<0)i=match(q);if(i<0&&/收藏|喜欢/.test(q))i=tracks.findIndex(x=>likes.includes(x.name))
 if(i<0){i=match($('#taste').value);if(i<0)i=(ix+1)%tracks.length;msg='没匹配到，换这首试试。'}
-select(i,false);let line=(failed?'Gemini 暂不可用，已转本地。':'')+(msg||['让琴声陪你慢慢写。','把今天的事暂时放下吧。','海风正好，出发吧。'][i]||'找到啦。')+' 《'+name()+'》';say(line)
-if($('#voice').checked&&window.speechSynthesis){let u=new SpeechSynthesisUtterance(line),id=token;u.lang='zh-CN';u.onend=u.onerror=()=>{if(id===token)start()};speechSynthesis.speak(u)}else start()}
+select(i,false);let line=(msg||['让琴声陪你慢慢写。','把今天的事暂时放下吧。','海风正好，出发吧。'][i]||'找到啦。')+' 《'+name()+'》';say(line)
+announce(line)}
 const shelf=$('#shelf'),draft=$('#draft')
 let catalog=get('catalog',[]),queue=[]
 function norm(s){return s.normalize('NFKC').toLowerCase().replace(/[\s._–—-]+/g,'')}
@@ -350,12 +515,16 @@ function advance(dir){
  let n=active.findIndex(x=>x.i===ix)+dir
  if(n>=active.length){
  let preview=station;station=currentStation;build();station=preview
- active=pack.filter(x=>x.i!==ix);if(!active.length)active=pack.slice()
+ const allowed=pack.filter(x=>!tracks[ix].id||x.i>=3)
+ active=allowed.filter(x=>x.i!==ix);if(!active.length)active=allowed.slice()
  if(!active.length){fm=false;queue=[];a.pause();updateBadge();return say('没有可推荐曲目。')}
  queue=active.map(x=>x.i);n=0
  }
  return tune((n+active.length)%active.length)}
- let order=queue.includes(ix)?queue:tracks.map((s,i)=>i).filter(i=>!tracks[i].archived);let j=order.indexOf(ix);select(order[(j+dir+order.length)%order.length])}
+ let order=queue.includes(ix)?queue:tracks.map((s,i)=>i).filter(i=>!tracks[i].archived&&(!tracks[ix].id||tracks[i].id&&!officialOnly(tracks[i])))
+ if(!order.length)return say('没有其他可选曲目。')
+ let j=order.indexOf(ix);if(j<0&&dir<0)j=0
+ select(order[(j+dir+order.length)%order.length])}
 $('#cloud').onclick=()=>{paintCloud();renderList();shelf.showModal()}
 $('#txt').onchange=async e=>{let f=e.target.files[0];if(f)draft.value=await f.text();e.target.value=''}
 $('#merge').onclick=()=>{
@@ -369,96 +538,494 @@ $('#runList').onclick=()=>playList()
 $('#stopList').onclick=()=>{fm=false;updateBadge();queue=[];shelf.close();say('已恢复全部曲库顺序。')}
 $('#original').onclick=()=>a.pause()
 
-let online=get('online',null),remoteIds=[],loading=false,pending=null
+const homeId='70679657'
+const oldList=get('online',null)
+let storedLists=localStorage.getItem('bay.playlists11')
+let library=JSON.parse(storedLists)??(oldList?[{...oldList,id:homeId,name:'我的歌单'}]:[])
+let scope=library[0]?.id||homeId, syncing=false, influence=get('influence',true)
+let remoteIds=[],loading=false,pending=null
+function parsePlaylist(raw){
+ const text=raw.trim()
+ const valid=id=>/^[1-9]\d{0,15}$/.test(id)?id:null
+ if(valid(text))return text
+ try{
+ const u=new URL(text)
+ if(!['http:','https:'].includes(u.protocol)||!['music.163.com','y.music.163.com','m.music.163.com'].includes(u.hostname))return null
+ const route=u.hash.startsWith('#/')?new URL(u.hash.slice(1),u.origin):u
+ const m=/^\/(?:m\/)?playlist(?:\/(\d+))?\/?$/.exec(route.pathname)
+ return m?valid(m[1]||route.searchParams.get('id')):null
+ }catch{return null}
+}
+function mergeLists(lists){
+ const unique=new Map()
+ for(const list of lists){
+ for(const song of list.songs){
+ let row=unique.get(song.id)
+ if(!row){row={...song,lists:[]};unique.set(song.id,row)}
+ if(!row.lists.includes(list.id))row.lists.push(list.id)
+ if(song.fee===4||row.fee==null||(song.fee===1&&row.fee!==4))row.fee=song.fee
+ }
+ }
+ return [...unique.values()]
+}
+function loadLibrary(){
+ const songs=mergeLists(library)
+ useOnline({songs,total:songs.length})
+ const select=$('#library')
+ select.replaceChildren()
+ function add(value,title){
+ const option=document.createElement('option')
+ option.value=value;option.textContent=title;select.append(option)
+ }
+ if(!library.some(l=>l.id===homeId))add(homeId,'我的歌单 · 未同步')
+ for(const l of library)add(l.id,l.name+' · '+l.songs.length+' 首')
+ add('*','全部歌单 · 去重后 '+songs.length+' 首')
+ select.value=scope
+}
+function scopedIds(){
+ if(scope==='*')return remoteIds
+ const list=library.find(l=>l.id===scope)
+ if(!list)return []
+ const indexes=new Map(remoteIds.map(i=>[tracks[i].id,i]))
+ return [...new Set(list.songs.map(s=>indexes.get(s.id)).filter(i=>i!==undefined))]
+}
+function storeLists(next,id){
+ if(localStorage.getItem('bay.playlists11')!==storedLists)throw Error('其他页面已更新歌单，请刷新后再操作。')
+ try{save('playlists11',next);storedLists=JSON.stringify(next)}catch{throw Error('浏览器存储已满，原歌单保留。')}
+ library=next;scope=id;loadLibrary();renderProgram();$('#findSong').value='';paintCloud()
+}
+$('#library').onchange=e=>{scope=e.target.value;$('#findSong').value='';paintCloud()}
+$('#removeList').onclick=()=>{
+ const list=library.find(l=>l.id===scope)
+ if(!list||syncing||!confirm('从本机移除《'+list.name+'》？网易云原歌单、收藏和播放记录都会保留。'))return
+ const next=library.filter(l=>l.id!==scope)
+ try{storeLists(next,next[0]?.id||homeId)}catch(e){$('#cloudStatus').textContent=e.message}
+}
+async function syncList(id){
+ const status=$('#cloudStatus')
+ if(!id||id==='*'){status.textContent='请粘贴完整网易云歌单链接或纯数字歌单 ID。';return}
+ if(location.protocol!=='http:'){status.textContent='请通过启动电台.command 打开。';return}
+ if(syncing||restricted)return
+ syncing=true;$('#library').disabled=$('#addList').disabled=$('#sync').disabled=$('#removeList').disabled=true
+ status.textContent='正在读取歌单 '+id+'…'
+ try{
+ const data=await musicRequest('sync/'+id)
+ if(data.id!==id||!data.songs?.length)throw Error('未取得有效歌单，保留原缓存。')
+ const old=library.find(l=>l.id===id)
+ if(old&&data.songs.length<data.total&&data.songs.length<old.songs.length)throw Error('仅返回部分曲目，已保留更完整的缓存。')
+ storeLists(old?library.map(l=>l.id===id?data:l):[...library,data],id)
+ $('#listUrl').value='';$('#addPanel').open=false
+ }catch(e){status.textContent=e.message||'同步失败，原歌单保留。'}
+ finally{syncing=false;$('#library').disabled=false;$('#addList').disabled=$('#sync').disabled=restricted;$('#removeList').disabled=false}
+}
+$('#sync').onclick=()=>syncList(scope)
+$('#addList').onclick=()=>syncList(parsePlaylist($('#listUrl').value))
+
 let held=0
-const stages={playlist_detail:'读取歌单',song_detail:'补齐曲名',song_url_v1:'获取播放地址',audio_host:'检查音频来源',module:'载入模块',local:'本地服务'}
+const unavailable=new Map()
+const playback=[]
+function trace(message){
+ const source=tracks[ix].id?'网易云':ix<3?'内置':'本地'
+ playback.push(new Date().toLocaleTimeString()+' '+source+' · '+message)
+ if(playback.length>10)playback.shift()
+}
+function officialLink(link,song){
+ link.href='https://music.163.com/song?id='+encodeURIComponent(song.id)
+ link.target='_blank';link.rel='noopener noreferrer'
+ link.onclick=()=>{token++;a.pause();stopIntro()}
+}
+function showExternal(song){
+ const link=$('#external')
+ link.hidden=!song?.id
+ if(link.hidden)return
+ officialLink(link,song)
+ link.textContent='去网易云听《'+song.title+'》 ↗'
+}
+
+
+const stages={search:'全站搜索',lyric:'读取歌词',simi_song:'推荐相似歌曲',playlist_detail:'读取歌单',song_detail:'补齐曲名',song_url:'标准音质取址',audio_host:'检查音频来源',module:'载入模块',local:'本地服务'}
 const outcomes={ok:'成功',paused:'本机暂停，未发出请求',url_ready:'收到地址，尚未确认可听',trial:'仅试听',no_url:'无完整播放地址',invalid:'音频来源未识别',failed:'请求失败','-460':'网易云拒绝 -460'}
 $('#health').onclick=async()=>{
  const box=$('#report');box.hidden=false
  try{
  const d=await (await fetch('/events')).json()
  const log=d.events.map(x=>new Date(x.time).toLocaleTimeString()+' '+(stages[x.stage]||x.stage)+' · '+(outcomes[x.result]||x.result))
- box.textContent=['Raven FM 0.7 · '+(d.blocked?'本机已暂停':'未暂停'),'本次服务实际收到 -460 共 '+Number(d.blocked)+' 次','本页拦下 '+held+' 次播放请求',...log.slice(-8),...(!log.length?['当前还没有接口记录。']:[])].join('\n')
- }catch{box.textContent='请通过新版启动电台.command 打开服务。'}
+ box.textContent=['Raven FM 1.3.0 · '+(d.blocked?'本机已暂停':'未暂停'),'本次服务实际收到 -460 共 '+Number(d.blocked)+' 次','本页拦下 '+held+' 次播放请求',...log.slice(-8),...(!log.length?['当前还没有接口记录。']:[])].join('\n')
+ }catch{box.textContent='本机服务未连接。请通过启动电台.command 打开。'}
+ box.textContent+='\n\n本页播放记录（刷新清空）\n'+(playback.join('\n')||'暂无记录，先播放一首歌。')
 }
-async function musicRequest(path){
+let signedIn=false,scanTimer,scanSeq=0
+let browserKey=get('radioDevice','')
+function accountMode(active,message){
+ signedIn=active
+ $('#connect').textContent=active?'网易云 · 已连接':'网易云登录'
+ $('#accountMsg').textContent=message
+ $('#makeQR').hidden=active
+ $('#logout').hidden=!active
+ $('#retrySong').hidden=!active||!tracks[ix]?.id||tracks[ix].fee===4
+ $('#qrImage').hidden=true;$('#qrImage').removeAttribute?.('src')
+ unavailable.clear()
+ if(shelf.open)paintCloud()
+ if(lastProgram)renderProgram()
+}
+function disconnectRequest(cancel){
+ return fetch(cancel?'/music/cancel':'/music/disconnect',{method:'POST',headers:{'Content-Type':'application/json','X-Radio-Tab':browserKey},body:'{}',signal:AbortSignal.timeout(15000)}).then(async r=>{
+ if(!r.ok)throw Error()
+ return r.json()
+ })
+}
+async function stopScan(cancel=false){
+ ++scanSeq;clearTimeout(scanTimer)
+ if(!browserKey)return
+ $('#makeQR').disabled=true
+ try{
+ const result=await disconnectRequest(cancel)
+ if(result.state==='connected')return accountMode(true,'扫码已确认。如需断开，请点击下方按钮。')
+ if(signedIn&&tracks[ix].id){select(ix,false);queue=[]}
+ accountMode(false,cancel?'已取消本次扫码。':'已断开并清除本机保存的登录态。')
+ }catch{$('#accountMsg').textContent='未确认清除登录态，请检查本机服务或钥匙串后重试。';$('#logout').hidden=false}
+ finally{$('#makeQR').disabled=false;$('#cancelScan').hidden=true}
+}
+$('#connect').onclick=()=>{
+ $('#accountBox').showModal()
+ $('#retrySong').hidden=!signedIn||!tracks[ix]?.id||tracks[ix].fee===4
+}
+$('#logout').onclick=()=>stopScan(false)
+$('#cancelScan').onclick=()=>stopScan(true)
+$('#retrySong').onclick=()=>{$('#accountBox').close();select(ix)}
+$('#accountBox').onclose=()=>{if(!$('#cancelScan').hidden)stopScan(true)}
+$('#makeQR').onclick=async()=>{
+ if(location.protocol!=='http:'){$('#accountMsg').textContent='请先用启动电台.command 打开。';return}
+ if(restricted){$('#accountMsg').textContent='在线访问已暂停，本次不能扫码。';return}
+ const seq=++scanSeq
+ $('#makeQR').disabled=true;$('#cancelScan').hidden=false
+ $('#accountMsg').textContent='正在向网易云申请二维码…'
+ async function step(path){
+ try{
+ if(!browserKey){const key=crypto.randomUUID();save('radioDevice',key);browserKey=key}
+ const result=await musicRequest(path,undefined,seq)
+ if(seq!==scanSeq)return
+ if(result.state==='connected'){
+ accountMode(true,result.saved?'网易云已确认登录，已保存至钥匙串。会员歌曲能否播放以实际授权为准。':'已登录，但钥匙串保存失败。仅本次服务有效。')
+ $('#makeQR').disabled=false;$('#cancelScan').hidden=true
+ $('#matches').replaceChildren();$('#findStatus').textContent='登录状态已更新，请重新搜索。'
+ return
+ }
+ if(result.state==='expired')throw Error('二维码已过期，请重新生成。')
+ if(result.image){$('#qrImage').src=result.image;$('#qrImage').hidden=false}
+ $('#accountMsg').textContent=result.state==='confirm'?'请在手机上确认登录。':'请用网易云音乐 App 扫码。'
+ scanTimer=setTimeout(()=>step('check'),4000)
+ }catch(e){
+ if(seq!==scanSeq)return
+ $('#cancelScan').hidden=true;$('#makeQR').disabled=false
+ accountMode(false,e.message||'登录失败，请重新生成二维码。')
+ }
+ }
+ await step('qr')
+}
+
+let musicPending=null
+async function musicRequest(path,query,scan){
+ while(musicPending)await musicPending.catch(()=>{})
+ if(scan!==undefined&&scan!==scanSeq)throw Error('已取消扫码。')
+ const task=sendMusicRequest(path,query)
+ musicPending=task
+ try{return await task}finally{if(musicPending===task)musicPending=null}
+}
+async function sendMusicRequest(path,query){
  if(restricted)throw Error('当前服务已暂停网易云请求，没有再次访问。')
- const res=await fetch('/music/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}',signal:AbortSignal.timeout(45000)})
+ const headers={'Content-Type':'application/json'}
+ if(path==='qr'||path==='check'||path==='restore'||(signedIn&&path.startsWith('play/')))headers['X-Radio-Tab']=browserKey
+ const res=await fetch('/music/'+path,{method:'POST',headers,body:path==='search'?JSON.stringify({query}):'{}',signal:AbortSignal.timeout(45000)})
  const data=await res.json()
+ if(res.status===401)accountMode(false,'登录已失效，请重新扫码。')
  if(res.status===429){
- restricted=true;$('#netAlert').textContent='网易云 -460 · 本次服务已暂停在线请求，私人电台改用本地音乐';$('#sync').disabled=true
+ if(signedIn)$('#accountMsg').textContent='在线访问已暂停，仍可断开登录。'
+ restricted=true;$('#playCloud').hidden=true;$('#netAlert').textContent='网易云 -460 · 本次服务已暂停在线请求，可手动选择本地音乐';$('#sync').disabled=true
  $('#cloudStatus').textContent='网易云 -460 · 在线请求已暂停，保留已同步曲目。'
- if(path.startsWith('play/')&&path==='play/'+tracks[ix].id)session.failed=true
+
 }
- if(!res.ok)throw Object.assign(Error(data.message),{local:data.source==='local'})
+ if(!res.ok)throw Object.assign(Error(data.message),{local:data.source==='local',reason:res.status===401?"expired":data.reason})
  return data
 }
+let searchSeq=0,lyricSeq=0,verse=null
+const found=get('found12',[])
+function rememberSong(s){
+ let i=tracks.findIndex(t=>t.id===s.id)
+ if(i<0){i=tracks.length;tracks.push({})}
+ if(!tracks[i].id||tracks[i].archived)Object.assign(tracks[i],{...s,lists:[],name:s.title+(s.artist?' · '+s.artist:''),tag:'网易云 · '+(s.artist||'未知歌手'),archived:false,discovered:true})
+ return i
+}
+function saveDiscovery(){
+ const s=tracks[ix]
+ if(!s.id)return
+ const index=found.findIndex(x=>x.id===s.id)
+ if(index>=0)found.splice(index,1)
+ if(fav(ix))found.unshift({id:s.id,title:s.title,artist:s.artist,fee:s.fee})
+ try{save('found12',found)}catch{say('收藏信息无法写入，请检查浏览器空间。')}
+}
+function discoveryRows(songs,seed){
+ const seen=new Set([seed])
+ const rows=songs.filter(s=>{
+ if(seen.has(s.id))return false
+ seen.add(s.id)
+ const b=book['n:'+s.id]
+ return !seed||(!b?.rest&&!(b?.until>stamp()))
+ })
+ if(seed)rows.sort((x,y)=>Number(!!book['n:'+x.id]?.plays)-Number(!!book['n:'+y.id]?.plays))
+ return rows
+}
+function openSearch(){
+ if(!$('#searchPanel').open)$('#searchPanel').showModal()
+}
+async function discoverMusic(seed){
+ const query=$('#keywords').value.trim(),box=$('#matches'),info=$('#findStatus')
+ openSearch()
+ if(!seed&&!query){searchSeq++;box.replaceChildren();info.textContent='请输入歌名或歌手。';return}
+ const seq=++searchSeq
+ box.replaceChildren()
+ info.textContent=seed?'寻找相似歌曲…':'正在搜索网易云…'
+ try{
+ const data=await musicRequest(seed?'similar/'+seed:'search',query)
+ if(seq!==searchSeq)return
+ if(seed&&tracks[ix].id!==seed){info.textContent='当前歌曲已切换，请重新查看相似歌曲。';return}
+ const rows=discoveryRows(data.songs,seed)
+ info.textContent=rows.length?(seed?'相似歌曲 · 本站未听过的排在前面':'网易云搜索 · '+rows.length+' 首'):'没有找到符合条件的歌曲。'
+ const playable=rows.filter(s=>!officialOnly(s)&&!officialOnly(tracks.find(t=>t.id===s.id)||{}))
+ for(const s of rows){
+ const canPlay=playable.includes(s)
+ const b=document.createElement(canPlay?'button':'a')
+ b.textContent=(canPlay?'▷ ':'网易云 ↗ ')+s.title+' · '+(s.artist||'未知歌手')
+ if(!canPlay)officialLink(b,s)
+ else b.onclick=()=>{
+ if(restricted)return info.textContent='在线请求已暂停。'
+ const list=playable.filter(x=>x.id===s.id||(!book['n:'+x.id]?.rest&&!(book['n:'+x.id]?.until>stamp())))
+ const ids=list.map(rememberSong)
+ $('#searchPanel').close();select(ids[list.indexOf(s)]);queue=ids
+ }
+ box.append(b)
+ }
+ }catch(e){if(seq===searchSeq)info.textContent=e.message||'搜索失败，请稍后再试。'}
+}
+$('#openSearch').onclick=()=>{openSearch();$('#keywords').focus()}
+$('#searchPanel').onclose=()=>{searchSeq++}
+$('#searchGo').onclick=()=>discoverMusic()
+$('#keywords').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)discoverMusic()}
+$('#similar').onclick=()=>discoverMusic(tracks[ix].id)
+function resetVerse(){
+ lyricSeq++;verse=null
+ $('#verseBox').hidden=true;$('#verseLines').replaceChildren()
+ $('#lyric').hidden=$('#similar').hidden=!tracks[ix].id
+ $('#lyric').textContent='歌词'
+}
+function followVerse(){
+ if(!verse||$('#verseBox').hidden)return
+ const n=verse.lines.findLastIndex(l=>l.at!=null&&l.at<=a.currentTime)
+ if(n===verse.n)return
+ const box=$('#verseLines')
+ if(verse.n>=0)box.children[verse.n].className=''
+ verse.n=n
+ if(n>=0){
+ const row=box.children[n];row.className='singing'
+ box.scrollTop=row.offsetTop-(box.clientHeight-row.offsetHeight)/2
+ }
+}
+$('#lyric').onclick=async()=>{
+ const panel=$('#verseBox'),info=$('#themes'),box=$('#verseLines')
+ if(!panel.hidden){panel.hidden=true;lyricSeq++;$('#lyric').textContent='歌词';return}
+ panel.hidden=false;$('#lyric').textContent='收起歌词'
+ if(verse)return followVerse()
+ const seq=++lyricSeq
+ info.textContent='正在读取歌词…'
+ try{
+ const data=await musicRequest('lyric/'+tracks[ix].id)
+ if(seq!==lyricSeq)return
+ verse={lines:data.lines,n:-1}
+ info.textContent=!data.lines.length?'暂无歌词。':data.tags.length?'歌词线索 · '+data.tags.map(t=>t.name+' '+t.count+' 行').join(' / ')+'（关键词去重行数）':'未匹配到主题关键词。'
+ for(const l of data.lines){
+ const row=document.createElement(l.at==null?'p':'button')
+ row.textContent=l.words
+ if(l.at!=null)row.onclick=()=>{if(a.duration&&l.at<a.duration)a.currentTime=l.at}
+ box.append(row)
+ }
+ followVerse()
+ }catch(e){if(seq===lyricSeq)info.textContent=e.message||'歌词暂不可用。'}
+}
+
+function officialOnly(song){return (song.fee===1&&!signedIn)||song.fee===4}
+function cloudQueue(){return scopedIds().filter(i=>!officialOnly(tracks[i]))}
 function useOnline(data){
- online=data
- for(let q of tracks)if(q.id)q.archived=true
+ for(let q of tracks)if(q.id&&!q.discovered)q.archived=true
+ const lookup=new Map(tracks.map((x,i)=>[x.id,i]))
  remoteIds=data.songs.map(s=>{
- let index=tracks.findIndex(x=>x.id===s.id)
+ let index=lookup.get(s.id)??-1
  if(index<0){index=tracks.length;tracks.push({})}
- Object.assign(tracks[index],{id:s.id,name:s.title+(s.artist?' · '+s.artist:''),title:s.title,tag:'网易云 · '+(s.artist||'未知歌手'),archived:false})
+ Object.assign(tracks[index],{id:s.id,artist:s.artist||'',discovered:false,lists:s.lists||[],name:s.title+(s.artist?' · '+s.artist:''),title:s.title,fee:s.fee,tag:'网易云 · '+(s.artist||'未知歌手'),archived:false})
  return index
  })
- if(fm){active=active.filter(x=>!tracks[x.i].archived);queue=active.map(x=>x.i)}
- else if(queue.some(i=>tracks[i]?.id))queue=remoteIds.slice()
+ for(const song of found)rememberSong(song)
+ if(fm){active=active.filter(x=>!tracks[x.i].archived&&!officialOnly(tracks[x.i]));queue=active.map(x=>x.i)}
+ else if(queue.some(i=>tracks[i]?.id))queue=queue.filter(i=>!tracks[i].archived&&!officialOnly(tracks[i]))
 }
+function playCloud(){
+ const ids=cloudQueue()
+ if(!ids.length||restricted)return $('#cloud').onclick()
+ shelf.close()
+ select(ids[0]);queue=ids
+}
+$('#playCloud').onclick=playCloud
 function paintCloud(){
+ const count=cloudQueue().length
+ $('#playCloud').hidden=restricted||!count
+ $('#playCloud').textContent='▷ 播放歌单 · '+count+' 首候选'
  let box=$('#netrows');box.replaceChildren()
- $('#cloudStatus').textContent=restricted?'网易云 -460 · 已暂停请求，缓存保留。':online?'已缓存 '+remoteIds.length+' / '+online.total+' 首 · 按需取播放地址':'尚未同步 · 匿名读取公开曲目'
+ const list=library.find(l=>l.id===scope),all=scope==='*'
+ $('#removeList').hidden=!list
+ $('#sync').hidden=all;$('#sync').textContent=list?'更新此歌单':'同步我的歌单'
+ $('#sync').disabled=$('#addList').disabled=restricted||syncing
+ const link=$('#original')
+ link.style.display=all?'none':'block'
+ link.href='https://music.163.com/playlist?id='+scope
+ link.textContent='打开网易云歌单 '+scope+' ↗'
+ const ids=scopedIds()
+ const summary=all?'共 '+library.length+' 张歌单 · 去重后 '+ids.length+' 首':list?'已缓存 '+ids.length+' / '+list.total+' 首':'尚未同步 · 匿名读取公开曲目'
+ $('#cloudStatus').textContent=summary+(restricted?' · 网易云 -460，已暂停请求':ids.length?(signedIn?' · 已连接账号，单独付费曲目请到网易云打开':' · 会员及付费曲目请在网易云打开'):'')
  let query=$('#findSong').value.toLowerCase()
- let hits=remoteIds.filter(i=>tracks[i].name.toLowerCase().includes(query))
- if(!hits.length&&online)box.textContent='没有匹配的歌曲'
+ let hits=ids.filter(i=>tracks[i].name.toLowerCase().includes(query))
+ if(!hits.length&&ids.length)box.textContent='没有匹配的歌曲'
  for(let i of hits){
- let b=document.createElement('button');b.textContent='▷ '+tracks[i].name
- b.onclick=()=>{shelf.close();queue=remoteIds.slice();select(i)}
+ if(restricted||officialOnly(tracks[i])){
+ let link=document.createElement('a')
+ officialLink(link,tracks[i]);link.textContent='网易云 ↗ '+tracks[i].name
+ link.onclick=()=>{shelf.close();select(i,false);queue=cloudQueue();$('#playNotice').textContent=restricted?'在线请求暂停，已转到网易云。':'此曲标记为会员或付费，请在网易云收听。'}
+ box.append(link);continue
+ }
+ let b=document.createElement('button');b.textContent=(unavailable.has(tracks[i].id)?unavailable.get(tracks[i].id)+' · ':'▷ ')+tracks[i].name
+ b.onclick=()=>{shelf.close();select(i);queue=cloudQueue()}
  box.append(b)
  }
 }
 
 $('#findSong').oninput=paintCloud
-$('#sync').onclick=async()=>{
- if(location.protocol!=='http:'){$('#cloudStatus').textContent='请通过启动电台.command 打开。';return}
- $('#sync').disabled=true;$('#cloudStatus').textContent='正在读取歌单 70679657…'
- try{
- const data=await musicRequest('sync')
- save('online',data);useOnline(data);$('#findSong').value='';paintCloud()
- }catch(e){$('#cloudStatus').textContent=e.message||'同步失败，缓存保留。'}
- finally{$('#sync').disabled=restricted}
+function describeLibrary(){
+ const names=new Map(),repeated=[],heard=[]
+ for(const i of remoteIds){
+ const song=tracks[i]
+ if(entry(i).plays)heard.push(i)
+ if(song.lists.length>1)repeated.push(i)
+ for(const who of new Set(song.artist.split(' / ').map(x=>x.trim()).filter(Boolean)))names.set(who,(names.get(who)||0)+1)
+ }
+ const top=[...names].sort((a,b)=>b[1]-a[1]).slice(0,6)
+ repeated.sort((a,b)=>tracks[b].lists.length-tracks[a].lists.length)
+ return {top,repeated,heard:heard.length}
 }
-function localRescue(local=false){
- if(!fm){say(local?'本机已暂停，这次没有再请求网易云。':'网易云已拒绝播放请求，请查看连接诊断。');return}
+function exploreRows(){
+ return rank(4).filter(r=>tracks[r.i].id&&!entry(r.i).plays).slice(0,12)
+}
+$('#discover').onclick=()=>{
+ const rows=exploreRows()
+ if(!rows.length){$('#exploreNote').textContent='暂无可推荐的未听曲目。';return}
+ $('#tastePanel').close();shelf.close();station=4;pack=rows;stationPlay()
+}
+function showPortrait(){
+ const {top,repeated,heard}=describeLibrary()
+ $('#stats11').textContent=library.length?library.length+' 张歌单 · '+remoteIds.length+' 首不同歌曲 · '+repeated.length+' 首跨单收录':'同步网易云歌单后，这里会显示收录情况。'
+ $('#coverage').textContent=remoteIds.length?'本站听过其中 '+heard+' 首，另有 '+(remoteIds.length-heard)+' 首暂无本站播放记录。':''
+ const discovery=exploreRows()
+ $('#discover').hidden=!discovery.length
+ $('#discover').textContent='▷ 探索未听曲目 · '+discovery.length+' 首'
+ $('#exploreNote').textContent=discovery.length?'从已同步歌单中选取，按本站收听记录判断。':restricted?'在线请求已暂停。':offline?'已启用仅推荐本地音乐。':''
+ const artists=$('#artistRows');artists.replaceChildren()
+ for(const [who,count] of top){
+ const row=document.createElement('p')
+ row.textContent=who+'　'+count+' 首'
+ row.style.background='linear-gradient(90deg,#624059 '+count/top[0][1]*100+'%,transparent 0)'
+ artists.append(row)
+ }
+ const box=$('#overlap');box.replaceChildren()
+ if(!repeated.length)box.textContent=library.length<2?'再添加一张歌单，就能比较重复收录。':'目前没有重复收录的歌曲。'
+ for(const i of repeated.slice(0,10)){
+ const row=document.createElement('p')
+ row.textContent=tracks[i].name+'　·　'+tracks[i].lists.length+' 张'
+ const source=document.createElement('small')
+ source.textContent=library.filter(l=>tracks[i].lists.includes(l.id)).map(l=>l.name).join(' / ')
+ row.append(source);box.append(row)
+ }
+ $('#impact').checked=influence
+ $('#localPortrait').textContent=musicProfile(tracks.flatMap((s,i)=>s.archived?[]:[{...entry(i),fav:fav(i),artist:artist(i)}]))
+ $('#tastePanel').showModal()
+}
+$('#impact').onchange=e=>{influence=e.target.checked;save('influence',influence)}
+$('#tasteBtn').onclick=$('#shelfTaste').onclick=showPortrait
+function playbackFailure(message){
+ stopIntro()
+ if(session.failed)return
+ session.failed=true
+ const song=tracks[ix]
+ trace(message)
+ if(!song.id)return say('本地音频无法播放，请换歌。')
+ $('#playNotice').textContent='《'+song.name+'》'+message+'。已停在这首歌，可去网易云听或手动切歌。'
+ a.pause()
+ if(fm&&!session.manual&&unavailable.has(song.id)&&!restricted){
+ const n=active.findIndex(row=>row.i===ix)
+ if(n>=0&&active[n].say){
+ const next=active.findIndex((row,k)=>k>n&&tracks[row.i].id&&!unavailable.has(tracks[row.i].id)&&eligible(row.i))
+ if(next>=0&&(session.unavailable||0)<2){
+ const skipped=(session.unavailable||0)+1
+ statusGPT('《'+song.name+'》仅能试听或无完整地址，已跳到节目第 '+(next+1)+' 首。')
+ tune(next);session.unavailable=skipped
+ return
+ }
+ }
+ }
+ say(message+'。可换歌或去网易云听。')
+ showExternal(song)
+}
+function selectLocal(){
  const choices=rank(currentStation,true).slice(0,12)
- if(!choices.length){fm=false;active=[];queue=[];updateBadge();say('在线已暂停，暂无可用本地音乐。');return}
+ if(!choices.length){fm=false;active=[];queue=[];updateBadge();say('暂无可用本地音乐。');return}
  active=choices;queue=choices.map(x=>x.i)
  select(queue[0],true,true)
- say('网易云 -460 · 已切换到'+(queue[0]<3?'内置音乐':'本地曲库')+'，继续收听。')
+ say('已选择仅本地音乐。')
 }
 async function start(){
  const id=token,song=tracks[ix]
+ if(session.failed&&(!restricted||!song.id)){session.failed=false;session.done=false}
  if(song.id&&(!a.getAttribute('src')||a.error)){
- if(restricted){held++;return localRescue(true)}
+ if(officialOnly(song))return playbackFailure('此曲标记为会员或付费')
+ if(restricted){held++;return playbackFailure('在线请求已暂停，本次未请求网易云')}
+ $('#playNotice').textContent='正在获取网易云播放地址…'
  if(loading){pending=id;return}
  loading=true
  try{
  const info=await musicRequest('play/'+song.id)
  if(token!==id)return
+ unavailable.delete(song.id)
+ $('#playNotice').textContent=''
  a.src=info.url
- }catch(e){if(token===id){if(restricted)localRescue(e.local);else say(e.message)}return}
- finally{loading=false;let wait=pending;pending=null;if(wait===token){if(restricted){held++;localRescue(true)}else start()}}
+ }catch(e){
+ if(token!==id)return
+ const reason=e.reason==='trial'?'仅支持试听':e.reason==='no_url'?'未获得完整播放地址':null
+ if(reason)unavailable.set(song.id,reason)
+ playbackFailure(restricted?'在线请求已暂停（-460）':e.reason==='expired'?'登录已失效，请重新扫码':reason||'获取播放地址失败')
+ return
  }
- try{await a.play()}catch(e){if(id===token&&e.name!=='AbortError')say(e.name==='NotAllowedError'?'请再点一次播放。':'音频无法播放，可换歌或打开网易云。')}
+ finally{loading=false;let wait=pending;pending=null;if(wait===token){if(restricted){held++;playbackFailure('在线请求已暂停，本次未请求网易云')}else start()}}
+ }
+ mix();try{await a.play()}catch(e){if(id===token&&e.name!=='AbortError'){if(e.name==='NotAllowedError'){trace('浏览器要求手动播放');say('请再点一次播放。')}else playbackFailure('音频无法播放')}}
 }
-a.onerror=()=>{session.failed=true;if(tracks[ix]?.id&&a.getAttribute('src'))say('此音频未能加载。请换歌或打开网易云。')}
-function select(i,go=true,keep=false){
+a.onerror=()=>{if(a.error&&a.getAttribute('src'))playbackFailure((['','加载中止','音频网络异常','音频解码失败','无法加载音频'])[a.error.code]||'音频加载失败')}
+function select(i,go=true,keep=false,manual=!keep){
+ if(!Number.isInteger(i)||!tracks[i])return say('未找到这首歌，请重新选择。')
+ $('#playNotice').textContent=''
  if(fm&&!keep){fm=false;switchScene(0);if(queue.length===active.length&&queue.every((v,k)=>v===active[k].i))queue=[]}
- session={seconds:0};lastTick=0
- token++;window.speechSynthesis?.cancel();a.pause()
- ix=(i+tracks.length)%tracks.length;show();updateBadge()
+ session={seconds:0,manual};lastTick=0
+ token++;stopIntro();a.pause()
+ ix=(i+tracks.length)%tracks.length;show();resetVerse();updateBadge();renderProgram()
  const song=tracks[ix]
- if(song.id){a.removeAttribute('src');a.load();$('#seek').value=0;$('#total').textContent='--:--';say('网易云 · '+name())}
+ showExternal(song)
+ $('#elapsed').textContent='0:00';$('#seek').value=0;$('#total').textContent='--:--'
+ if(song.id){a.removeAttribute('src');a.load();say('网易云 · '+name())}
  else a.src=song.url??=music(ix)
  if(go)start()
 }
@@ -477,6 +1044,10 @@ function capture(){
  let p=a.currentTime,d=p-lastTick;lastTick=p
  if(!session.running||session.done||a.seeking||a.error||d<=0||d>1.6||a.muted||a.volume===0)return
  session.seconds+=d
+ if(session.tail!=null&&p-session.tail>=.5){trace('拖到后段后继续播放');session.tail=null}
+ if(!session.progress&&session.seconds>=1){
+ session.progress=true;trace(session.auto?'自动接播已推进 1 秒':'播放已推进 1 秒')
+ }
  if(session.seconds>=2&&!session.counted){
  session.counted=true;let b=entry(ix);b.plays++;b.last=stamp()
  recent=[name(),...recent.filter(x=>x!==name())].slice(0,40);save('recent',recent);persist()
@@ -494,19 +1065,20 @@ function finish(kind){
 function rank(channel=station,local=offline||restricted,random=Math.random){
  const affinity=new Map(),candidates=[]
  tracks.forEach((s,i)=>{
- if(s.archived)return
+ if(s.archived||unavailable.has(s.id)||(s.discovered&&!fav(i)&&!book[keyFor(i)]?.plays))return
  const who=artist(i),b=entry(i)
- if(who&&who!=='未知歌手')affinity.set(who,(affinity.get(who)||0)+(fav(i)?3:0)+Math.min(4,b.full))
- if(!(s.id&&local)&&b.rest!==true&&!(b.until>stamp()))candidates.push(i)
+ if(!b.rest&&who&&who!=='未知歌手')affinity.set(who,(affinity.get(who)||0)+(fav(i)?3:0)+Math.min(4,b.full))
+ if(!(s.id&&(local||officialOnly(s)))&&b.rest!==true&&!(b.until>stamp()))candidates.push(i)
  })
- const real=candidates.some(i=>i>=3),h=new Date().getHours()
- return candidates.filter(i=>!real||i>=3).map(i=>{
+ const real=candidates.some(i=>i>=3)||(!offline&&tracks.some(t=>t.id&&!t.archived)),h=new Date().getHours()
+ return candidates.filter(i=>i>=3||!real).map(i=>{
  let b=entry(i),s=tracks[i],why=[],score=random()*2.2,who=artist(i)
  function plus(n,reason){score+=n;why.push(reason)}
  const text=s.tag+' '+s.name
+ if(influence&&s.lists?.length>1&&!b.skip)plus(Math.min(1,(s.lists.length-1)*.5),'收录于 '+s.lists.length+' 张歌单')
  if(fav(i))plus(3,'你收藏过')
  if(b.full)plus(Math.min(3,b.full),'听完过 '+b.full+' 次')
- if(affinity.get(who)>0&&!fav(i)&&!b.full)plus(2,'你喜欢的歌手 '+who)
+ if(affinity.get(who)>0&&!fav(i)&&!b.full)plus(2,'收藏或听完过 '+who+' 的歌')
  if(!b.plays)plus(channel===4?18:1,'本站还没听过')
  if(channel===3&&b.last)plus(5+Math.min(10,(stamp()-b.last)/86400000),'上次听在 '+new Date(b.last).toLocaleDateString())
  if(channel===2&&(b.focus||/钢琴|专注|纯音乐|instrumental|piano|lo.fi/i.test(text)))plus(10,b.focus?'你标为专注':'曲名或标签含专注线索')
@@ -517,8 +1089,126 @@ function rank(channel=station,local=offline||restricted,random=Math.random){
  return {i,score,why:why.reverse().slice(0,2).join(' · ')||'换个口味'}
  }).sort((u,v)=>v.score-u.score)
 }
-function build(){
- let pool=rank(),out=[]
+let lastProgram=get('lastProgram',null)
+function tagSong(i){
+ const b=entry(i),text=tracks[i].name+' '+tracks[i].tag
+ const tags=[]
+ if(b.focus||/专注|工作|学习|focus|lo.fi/i.test(text))tags.push('专注')
+ if(b.calm||/舒缓|放松|轻柔|梦|calm/i.test(text))tags.push('舒缓')
+ if(/轻快|活力|舞曲|dance/i.test(text))tags.push('轻快')
+ if(/纯音乐|instrumental/i.test(text)||i<3)tags.push('纯音乐')
+ if(/钢琴|piano/i.test(text))tags.push('钢琴')
+ if(/夜|night/i.test(text))tags.push('夜晚')
+ if(/雨|rain/i.test(text))tags.push('雨')
+ if(/雪|snow/i.test(text))tags.push('雪')
+ return tags.length?tags:['未分类']
+}
+function renderProgram(){
+ if(!lastProgram)return
+ const rows=$('#planRows');rows.replaceChildren()
+ $('#showPlan').hidden=false
+ $('#planTitle').textContent=lastProgram.source+' · '+lastProgram.rows.length+' 首 · '+new Date(lastProgram.time).toLocaleTimeString()
+ lastProgram.rows.forEach((row,n)=>{
+ const i=tracks.findIndex((s,k)=>!s.archived&&keyFor(k)===row.key)
+ const b=document.createElement('button'),desc=document.createElement('small')
+ b.disabled=i<0||!eligible(i)
+ b.textContent=(i===ix?'♫ ':'')+(n+1)+'　'+(i<0?'暂未载入':tracks[i].name)
+ b.className=i===ix?'current':''
+ desc.textContent=row.why;b.append(desc)
+ b.onclick=()=>playProgram(n,true);rows.append(b)
+ })
+}
+function eligible(i){
+ const s=tracks[i],b=entry(i)
+ return !s.archived&&!b.rest&&!(b.until>stamp())&&!(s.id&&(restricted||offline||officialOnly(s)))
+}
+function playProgram(n,manual=false){
+ const list=lastProgram.rows.map((r,k)=>({...r,k,i:tracks.findIndex((s,j)=>keyFor(j)===r.key)})).filter(r=>r.i>=0&&eligible(r.i))
+ const first=list.findIndex(r=>r.k===n)
+ if(first<0)return say('曲目暂不可用，请重新编排。')
+ station=lastProgram.station;pack=list;stationPlay(first,manual)
+}
+async function compose(q,seq){
+ const channel=station
+ const hints=/专注|读书|工作|学习|写作|放松|睡|舒缓|安静/.test(q)?q:$('#taste').value
+ const preference=/专注|读书|工作|学习|写作/.test(hints)?2:/放松|睡|舒缓|安静/.test(hints)?1:channel
+ const candidates=rank(preference),pool=[]
+ while(candidates.length&&pool.length<24){
+ const previous=pool.length?artist(pool.at(-1).i):''
+ const j=candidates.findIndex(r=>!previous||artist(r.i)!==previous)
+ const row=candidates.splice(Math.max(0,j),1)[0]
+ pool.push({...row,tags:tagSong(row.i)})
+ }
+ if(composing||seq!==token||!ai.checked)return
+ if(!pool.length)return statusGPT('没有可用候选。请换歌单，或在私人电台勾选仅推荐本地音乐。')
+ composing=true;aiMode()
+ const begin=Date.now()
+ const tick=()=>statusGPT('GPT 正在编排 · 已等待 '+Math.floor((Date.now()-begin)/1000)+' 秒 · 约一分钟后超时')
+ tick()
+ const timer=setInterval(tick,1000)
+ let failure='GPT 未能生成节目'
+ let rows,source='GPT 节目'
+ try{
+ const response=await fetch('/dj',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(65000),body:JSON.stringify({q,hour:new Date().getHours(),scene:['黄昏','夜晚','白天','雨天','随时间','雪天'][phase],songs:pool.map(r=>r.tags)})})
+ if(!response.ok){
+ failure=response.status===409?'另一份节目正在编排':response.status===503?'未找到 Codex':response.status===504?'GPT 编排超时':'GPT 请求失败，请检查 Codex 登录与网络'
+ throw Error()
+ }
+ rows=(await response.json()).plan.map(r=>({key:keyFor(pool[r.i].i),say:r.say,why:r.reason}))
+ }catch(error){
+ if(error.name==='TimeoutError')failure='GPT 编排超时'
+ source='本地节目'
+ rows=pool.slice(0,5).map((r,k)=>({key:keyFor(r.i),why:r.why,say:(k?'接下来是':'GPT 暂不可用，改用本地推荐。先听')+'《'+tracks[r.i].name+'》。'}))
+ }finally{
+ if(typeof clearInterval==='function')clearInterval(timer)
+ composing=false;aiMode()
+ }
+ if(!ai.checked)return statusGPT('GPT 已关闭，本次结果未应用。')
+ lastProgram={time:stamp(),station:channel,source,rows}
+ try{save('lastProgram',lastProgram)}catch{}
+ renderProgram();$('#showPlan').open=true
+ const label=(source==='本地节目'?failure+'，已改用本地推荐':'GPT 已编排')+' · '+rows.length+' 首'
+ if(token!==seq)return statusGPT(label+'。播放状态已改变，点下方曲目开始。')
+ statusGPT(label+' · 可点下方曲目切换')
+ playProgram(0)
+}
+function musicProfile(rows) {
+  const list = Array.isArray(rows) ? rows.filter((r) => r && typeof r === 'object') : [];
+  const num = (v) => (Number.isFinite(+v) && +v > 0 ? +v : 0);
+  const sum = { plays: 0, full: 0, skip: 0, night: 0, fav: 0 };
+  const tags = { focus: 0, calm: 0, rest: 0 };
+  const map = new Map();
+  for (const r of list) {
+    const p = num(r.plays), f = num(r.full), s = num(r.skip), nt = num(r.night);
+    const fav = r.fav ? 1 : 0;
+    sum.plays += p; sum.full += f; sum.skip += s; sum.night += nt; sum.fav += fav;
+    if (r.focus) tags.focus++;
+    if (r.calm) tags.calm++;
+    if (r.rest) tags.rest++;
+    const name = typeof r.artist === 'string' ? r.artist.trim() : '';
+    if (!name || name==='未知歌手' || r.rest) continue;
+    const cur = map.get(name) || { name, plays: 0, full: 0, skip: 0, night: 0, fav: 0 };
+    cur.plays += p; cur.full += f; cur.skip += s; cur.night += nt; cur.fav += fav;
+    map.set(name, cur);
+  }
+  const hasTag = tags.focus + tags.calm + tags.rest > 0;
+  if (!sum.plays && !sum.full && !sum.skip && !sum.night && !sum.fav && !hasTag) {
+    return '暂无有效听歌记录，尚不足以归纳听歌特征。';
+  }
+  const line1 = sum.plays ? `播放 ${sum.plays} 次，听完 ${sum.full} 次，其中夜间听完 ${sum.night} 次。收藏 ${sum.fav} 首。` : `已收藏 ${sum.fav} 首，暂无播放记录。`
+  const line2 = `专注 ${tags.focus} 首 · 放松 ${tags.calm} 首 · 少放 ${tags.rest} 首`
+  const artists = [...map.values()].map((a) => ({ ...a, score: a.fav * 3 + a.full * 2 + a.night + a.plays * 0.5 - a.skip * 1.5 }));
+  const byScore = (a, b) => b.score - a.score || b.fav - a.fav || b.full - a.full || b.plays - a.plays;
+  const top = artists.filter((a) => (a.fav > 0 || a.full > 0) && (a.full >= a.skip || a.fav > 0) && a.score > 0).sort(byScore).slice(0, 3);
+  const fmt = (a) => `${a.name}（${[a.full && `完播${a.full}`, a.night && `夜间${a.night}`, a.fav && `收藏${a.fav}`].filter(Boolean).join('/')}）`;
+  const skips = artists.filter((a) => !top.includes(a) && a.skip >= 2 && a.skip > a.full && !a.fav).sort((a, b) => b.skip - a.skip).slice(0, 2);
+  const skipText = skips.length ? `；早跳分较高：${skips.map((a) => `${a.name}（播放${a.plays}次）`).join('、')}` : '';
+  const repText = top.length ? `常听或收藏的歌手：${top.map(fmt).join('、')}` : '暂无足够收藏或完播证据支持代表歌手';
+  return [line1, line2, `${repText}${skipText}。`].join('\n');
+}
+
+function build(localOnly=false){
+ let pool=rank(station,localOnly||offline||restricted),out=[]
  while(pool.length&&out.length<12){
  const prev=out.length?artist(out.at(-1).i):''
  let n=pool.findIndex(x=>!prev||artist(x.i)!==prev)
@@ -526,13 +1216,16 @@ function build(){
  }
  pack=out
 }
-function stationPlay(index=0){
+function stationPlay(index=0,manual=false){
  if(!pack.length)return
- fm=true;active=pack.slice();currentStation=station;switchScene(station);queue=pack.map(x=>x.i);$('#stationPanel').close();tune(index)
+ fm=true;active=pack.slice();currentStation=station;switchScene(station);queue=pack.map(x=>x.i);$('#stationPanel').close();tune(index,manual)
 }
-function tune(n){
+function tune(n,manual=false){
  const row=active[n];if(!row)return
- select(row.i,true,true);if(ix===row.i)say(channels[currentStation]+' · '+row.why+'。')
+ select(row.i,!row.say,true,manual)
+ if(ix!==row.i||session.failed)return
+ if(row.say){say(row.say);announce(row.say)}
+ else say(channels[currentStation]+' · '+row.why+'。')
 }
 function updateBadge(){
  $('#radio').textContent=fm?'♫ '+channels[currentStation]:'✦ 私人电台'
@@ -549,16 +1242,17 @@ function feedback(k){
  }
 }
 function display(){
- build()
+ renderProgram();build()
  $('#stations').replaceChildren();$('#mixRows').replaceChildren()
  channels.forEach((n,j)=>{let b=document.createElement('button');b.textContent=n;b.className=j===station?'chosen':'';b.onclick=()=>{station=j;save('station',j);display()};$('#stations').append(b)})
  $('#concept').textContent=notes[station]
  $('#listen').disabled=!pack.length
- $('#onlyLocal').checked=offline||restricted;$('#onlyLocal').disabled=restricted
- $('#reason').textContent=restricted?'网易云暂停，当前只推荐本地音乐。':!pack.length?'没有候选曲目。可恢复少放曲目或导入音乐。':pack.every(x=>x.i<3)?'体验队列 · 仅含内置音乐':'从现有曲库选出 '+pack.length+' 首'
- pack.forEach((x,n)=>{let b=document.createElement('button');b.textContent=(n+1)+'　'+tracks[x.i].name;let sub=document.createElement('small');sub.textContent=x.why;b.append(sub);b.onclick=()=>stationPlay(n);$('#mixRows').append(b)})
+ $('#onlyLocal').checked=offline;$('#onlyLocal').disabled=false
+ $('#reason').textContent=restricted?'网易云暂停，可勾选仅本地音乐。':!pack.length?'没有候选曲目。可恢复少放曲目或导入音乐。':pack.every(x=>x.i<3)?'体验队列 · 仅含内置音乐':'从现有曲库选出 '+pack.length+' 首'
+ pack.forEach((x,n)=>{let b=document.createElement('button');b.textContent=(n+1)+'　'+tracks[x.i].name;let sub=document.createElement('small');sub.textContent=x.why;b.append(sub);b.onclick=()=>stationPlay(n,true);$('#mixRows').append(b)})
  let data=Object.values(book),sum=k=>data.reduce((s,v)=>s+(v[k]||0),0)
- $('#profile5').textContent=data.filter(x=>x.plays).length+' 首听过 · '+sum('full')+' 次听完 · '+sum('skip')+' 次早跳'
+ $('#portrait').textContent=musicProfile(tracks.flatMap((s,i)=>s.archived?[]:[{...entry(i),fav:fav(i),artist:artist(i)}]))
+ $('#profile5').textContent=data.filter(x=>x.plays).length+' 首听过 · '+sum('full')+' 次听完 · '+sum('skip')+' 早跳分（听完会降低）'
  $('#labels').replaceChildren()
  for(let [k,title] of [['focus','适合专注'],['calm','适合放松'],['today','今天不听'],['rest','以后少放']]){
  let b=document.createElement('button');b.textContent=title;b.className=(k==='today'?entry(ix).until>stamp():entry(ix)[k])?'chosen':''
@@ -571,10 +1265,17 @@ function display(){
 $('#radio').onclick=()=>{display();$('#stationPanel').showModal()}
 $('#listen').onclick=()=>stationPlay()
 $('#newMix').onclick=display
-$('#onlyLocal').onchange=e=>{offline=e.target.checked;save('offline',offline);if(offline&&fm){active=active.filter(x=>!tracks[x.i].id);queue=active.map(x=>x.i);if(!active.length){fm=false;a.pause();updateBadge()}}display()}
+$('#onlyLocal').onchange=e=>{offline=e.target.checked;save('offline',offline);if(offline&&fm){
+ if(tracks[ix].id){token++;a.pause();a.removeAttribute('src');a.load();selectLocal()}
+ active=active.filter(x=>!tracks[x.i].id);queue=active.map(x=>x.i);if(!active.length){fm=false;a.pause();updateBadge()}}display()}
 $('#normal').onclick=()=>{fm=false;queue=[];switchScene(0);updateBadge();$('#stationPanel').close();say('已恢复普通播放。')}
 
-if(online)useOnline(online)
-if(location.protocol==='http:')fetch('/status').then(r=>r.json()).then(d=>{if(d.blocked){restricted=true;$('#sync').disabled=true;$('#netAlert').textContent='网易云 -460 · 本次服务已暂停在线请求，私人电台改用本地音乐'}}).catch(()=>{})
+loadLibrary()
+if(location.protocol==='http:')fetch('/status').then(r=>r.json()).then(d=>{if(d.blocked){restricted=true;$('#playCloud').hidden=true;$('#sync').disabled=true;$('#netAlert').textContent='网易云 -460 · 本次服务已暂停在线请求，可手动选择本地音乐'}}).catch(()=>{})
 select(0,false)
+if(browserKey&&location.protocol==='http:'){
+ musicRequest('restore').then(d=>{
+ if(d.state==='connected')accountMode(true,d.saved?'已从钥匙串恢复网易云连接，播放以实际授权为准。':'已恢复本次服务的连接，尚未保存至钥匙串。')
+ }).catch(()=>{$('#accountMsg').textContent='未能恢复登录，请检查钥匙串或本机连接。';$('#logout').hidden=false})
+}
 </script></html>

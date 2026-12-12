@@ -6,6 +6,9 @@ if [[ ! -f node_modules/NeteaseCloudMusicApi/package.json ]]; then
  echo '首次启动，在当前目录安装网易云模块…'
  npm ci --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org --fetch-retries=1 || exit 1
 fi
+if [[ ! -x .radio-keychain || radio-keychain.m -nt .radio-keychain ]]; then
+ /usr/bin/clang -fobjc-arc -framework Security -framework Foundation radio-keychain.m -o .radio-keychain || echo '钥匙串组件不可用，登录仅本次有效。'
+fi
 node server.mjs &
 pid=$!
 trap 'kill "$pid" 2>/dev/null' EXIT
