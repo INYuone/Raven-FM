@@ -1,0 +1,580 @@
+<!doctype html><html lang=zh-CN><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>暮湾电台 · RAVEN FM</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(#34304d 1px,transparent 1px) 0 0/8px 8px #151429;color:#ffeac6;font:15px system-ui;display:grid;place-items:center;min-height:100svh}main,dialog{width:min(96vw,928px);background:#292544;border:3px solid #69587c;box-shadow:0 6px #100f24;color:inherit;margin:16px auto}
+header,section,footer,div,form{display:flex;align-items:center;gap:12px;padding:13px 20px}header,footer{justify-content:space-between}canvas{width:100%;display:block;image-rendering:pixelated;cursor:pointer}small,time,b{color:#ffbf89;font: bold 14px monospace;letter-spacing:1px}button,input,textarea{font:inherit;color:inherit}button{background:#43395e;padding:7px 11px;border:2px solid #79668c;box-shadow:0 3px #17152b;cursor:pointer}button:hover{border-color:#ffc887}#play{background:#ffc887;color:#352039;font-size:21px;width:55px;border-color:#ffe2a2}h2{margin:0 0 4px;overflow-wrap:anywhere}article,input{flex:1;min-width:0}input{accent-color:coral}div{padding-top:0}form{background:#191831;margin:0 16px;flex-wrap:wrap;border:2px solid #594f71;padding:12px}p{width:100%;margin:0;line-height:1.7}input:not([type=range]),textarea{background:#302a4c;padding:9px;border:1px solid #736387}dialog{margin:auto;width:min(92vw,460px);max-height:80vh}dialog::backdrop{background:#100e21bd}dialog button{margin:4px}label,textarea,aside button{display:block;width:97%;margin:14px 0;text-align:left;overflow-wrap:anywhere}
+@media(max-width:620px){canvas{height:auto}section,footer{flex-wrap:wrap;justify-content:center}article{flex-basis:74%}header,section,footer{padding:12px;gap:7px}header small{display:none}button{padding:6px}form{margin:0 8px}}
+#shelf a{display:block;color:#ffd19e;padding:8px 0}#rows button{display:block;text-align:left;width:96%}#rows{max-height:32vh;overflow:auto;overflow-wrap:anywhere}#profile{color:#f4b48a}button:disabled{opacity:.45}footer{flex-wrap:wrap}
+#netrows{max-height:36vh;overflow:auto}#netrows button{width:96%;text-align:left}#findSong{width:96%;margin:8px 0}#cloudStatus{color:#ffc887}details{margin:15px 0}summary{cursor:pointer}
+#stationPanel{width:min(560px,94vw)}#stationPanel button{font-size:14px}#stationPanel .chosen,#listen{background:#ffc887;color:#302039;border-color:#ffdeab}#mixRows{max-height:29vh;overflow:auto;margin:10px 0}#mixRows button{display:block;width:97%;text-align:left;overflow-wrap:anywhere}#mixRows small,#badges{display:block;font-size:12px;margin-top:4px}#concept,#profile5,#radio{color:#ffbf89}#stationPanel p{margin:7px 0}#stationPanel details{border-top:1px solid #756287;padding-top:10px}
+</style>
+<main><header><button id=place title="只切换画面，不改变选曲">暮湾电台 ↻</button><time></time><button id=view></button></header>
+<canvas width=400 height=156 title="点猫咪摸摸头 · 点河堤叫它过来"></canvas>
+<section><article><h2></h2><small id=artist></small><small id=badges></small></article><button id=heart aria-label=收藏>♡</button><button id=prev>◀◀</button><button id=play>▶</button><button id=next>▶▶</button></section>
+<div><small id=elapsed>0:00</small><input id=seek aria-label=进度 type=range value=0 max=1000><small id=total></small></div>
+<form><p><b>DJ 米粒　</b><span aria-live=polite>Raven，末班船刚刚离港。想听点什么？</span></p><input id=req placeholder="试试「适合写东西的轻音乐」" required maxlength=300><button>点歌 ↗</button></form>
+<p id=netAlert role=status style="text-align:center;color:#ffcb86;font-size:13px"></p><footer><button id=radio>✦ 私人电台</button><button id=cloud>网易云歌单</button><button id=list>♫ 曲库</button><button id=add>＋ 导入音乐</button><button id=settings>偏好设置</button><small id=mode>本地选曲</small></footer></main>
+<input type=file hidden multiple accept="audio/*" id=files><audio></audio>
+<dialog id=stationPanel><button style="float:right" onclick="this.parentNode.close()">关闭</button><h3>✦ 私人电台</h3>
+<article id=stations></article><p id=concept></p>
+<label><input type=checkbox id=onlyLocal> 仅推荐本地音乐</label>
+<p id=reason></p><button id=listen>▶ 开始播放</button><button id=newMix>换一批</button><button id=normal>退出推荐</button>
+<article id=mixRows></article><p id=nowLabel></p><article id=labels></article>
+<details><summary>听歌档案与恢复曲目</summary><p id=profile5></p><p>仅统计本站本浏览器的播放。听满 2 秒开始记录，自然结束且实际播放至少 85% 才计听完。早跳只轻微降低排序。今天不听在本机午夜解除。</p><article id=hiddenRows></article></details></dialog>
+<dialog id=panel><button style="float:right" onclick="this.parentNode.close()">关闭</button><h3>我的曲库</h3><button id=all>全部</button><button id=likes>收藏</button><button id=recent>最近播放</button><aside></aside></dialog>
+<dialog id=prefs><button style="float:right" onclick="this.parentNode.close()">关闭</button><h3>电台偏好</h3><label>音量 <input type=range id=vol max=100></label><label><input type=checkbox id=voice> 点歌时朗读串词（系统语音）</label><label>听歌习惯<textarea id=taste placeholder="工作时喜欢钢琴曲"></textarea></label><label><input type=checkbox id=ai> Gemini 选曲</label><p id=info></p><p>开启后点歌会向 Google 发送请求文字、时段、习惯、近期记录、收藏和候选曲名。音频保留在本机。</p></dialog>
+<dialog id=shelf><button style="float:right" onclick="this.parentNode.close()">关闭</button><h3>Raven 的唱片架</h3>
+<a id=original href="https://music.163.com/playlist?id=70679657" target="_blank" rel="noopener noreferrer">打开网易云歌单 70679657 ↗</a>
+<button id=sync>同步我的歌单</button><button id=health>连接诊断</button><pre id=report hidden style="font:13px/1.65 monospace;white-space:pre-wrap;background:#18172e;padding:10px"></pre><p id=cloudStatus aria-live=polite></p>
+<input id=findSong type=search placeholder="搜索歌名、歌手"><article id=netrows></article>
+<details><summary>手动导入与本地匹配</summary><p>复制曲目后粘贴，每行一首。支持歌名和歌手之间用制表符或空格加短横线分隔。此处只导入目录。</p>
+<textarea id=draft rows=4 placeholder="歌名 - 歌手"></textarea>
+<input type=file accept=".txt,.tsv" id=txt style="width:100%">
+<button id=merge>合并去重</button><button id=runList>播放已匹配</button><button id=stopList>退出歌单顺序</button>
+<p id=stats aria-live=polite></p><p id=profile></p><section id=rows style="display:block;padding:0"></section></details></dialog>
+<script>
+const $=s=>document.querySelector(s),C=$('canvas').getContext('2d'),a=$('audio'),get=(k,d)=>JSON.parse(localStorage.getItem('bay.'+k)??JSON.stringify(d)),save=(k,v)=>localStorage.setItem('bay.'+k,JSON.stringify(v))
+let phase=get('phase',5),seed,t=0
+function rand(n){seed=seed*16807%2147483647;return Math.floor(n*seed/2147483647)}
+function r(x,y,w,h,c){C.fillStyle=c;C.fillRect(Math.floor(x),Math.floor(y),w,h)}
+function oval(x,y,w,h,c){for(let i=-h;i<=h;i++){let q=Math.round(w*Math.sqrt(1-i*i/h/h));r(x-q,y+i,2*q+1,1,c)}}
+const dark='#231e3d',ink='#14172e',gold='#ffda88'
+const snow='#fffaff',ice='#bfd5eb',cv=$('canvas')
+function cap(x,y,w,h=2){
+ r(x,y-h,w,h,ice)
+ for(let i=0;i<w;i++){
+ let z=h+Math.round(.6*Math.sin((x+i)/4)+.4*Math.cos(i/2))
+ r(x+i,y-z,1,Math.max(1,z-1),snow)
+ if((x+i)%23===0)r(x+i,y,1,2,ice)
+ }}
+function winter(){
+ // Snow pack follows the sloping roof, with a shaded lip.
+ for(let i=0;i<36;i++){
+ let x=295-i,y=16+i
+ r(x,y,400-x,1,i<3?snow:i%9<2?'#bbcce5':'#d8e7f7')
+ r(x-1,y,4,1,snow)
+ }
+ cap(258,56,142,5);cap(332,9,11,1)
+ for(const x of [296,356])cap(x,109,39,3)
+ cap(244,68,41,3);cap(220,47,13);cap(220,55,13,1);cap(199,90,49)
+ cap(34,20,25);cap(0,130,400,4)
+ for(let x=0;x<400;x+=6)oval(x,126,4,1,snow)
+}
+function flakes(){
+ for(let i=0;i<210;i++){
+ let z=i%3,x=(i*137.31+Math.sin(i*19)*27+t*(.22+z*.18)+Math.sin(t/10+i)*4+400)%405-2
+ let y=(i*i*7.17+17*i+t*(.5+z*.61))%160-2
+ r(x,y,z===2?2:1,z===2?2:1,['#e0ecff95','#ffffffce',snow][z])
+ }}
+const pick=n=>Math.floor(Math.random()*n),poses=['sit','sleep','watch','wash']
+const cat={x:42+pick(318),dir:pick(2)?1:-1,pose:poses[pick(4)],until:40+pick(55),goal:null,love:0,steps:0}
+let prints=[]
+function walk(x){cat.goal=Math.min(376,Math.max(24,x));cat.dir=cat.goal<cat.x?-1:1;cat.pose='walk'}
+function pet(){cat.goal=null;cat.pose='happy';cat.love=t+18;cat.until=t+28}
+function kitty(wintertime){
+ let c=cat
+ if(c.goal===null&&t>=c.until){
+ if(Math.random()<.62)walk(c.x<165?c.x+65+pick(125):c.x>245?c.x-65-pick(125):c.x+(pick(2)?1:-1)*(55+pick(90)))
+ else{c.pose=poses[pick(4)];c.until=t+35+pick(65)}
+ }
+ if(c.goal!==null){
+ c.x+=Math.sign(c.goal-c.x)*Math.min(1.5,Math.abs(c.goal-c.x));c.steps++
+ if(wintertime&&c.steps%5===0)prints.push([c.x-c.dir*7,t])
+ if(c.x===c.goal){c.goal=null;c.pose=poses[pick(4)];c.until=t+42+pick(87)}
+ }
+ prints=wintertime?prints.filter(q=>t-q[1]<90):[]
+ for(let [x,s] of prints){r(x,126+s%2,2,1,t-s>55?'#d7e3f1':'#91a4c7')}
+ let moving=c.pose==='walk',sleep=c.pose==='sleep',happy=c.pose==='happy',wash=c.pose==='wash',back=c.pose==='watch'
+ let floor=wintertime?125:128,jump=happy?Math.round(5*Math.max(0,Math.sin((c.love-t)*.36))):0
+ let X=Math.round(c.x),Y=floor-jump,D=c.dir
+ function box(x,y,w,h,col=ink){r(X+(D===1?x:-x-w+1),Y+y,w,h,col)}
+ function ball(x,y,w,h,col=ink){oval(X+D*x,Y+y,w,h,col)}
+ let step=c.steps*Math.PI/6,bob=moving?Math.round(Math.sin(step*2)):t%24<10?1:0
+ if(moving){
+ for(let j=0;j<4;j++){
+ let u=step+j*Math.PI/2,base=[-7,6,-6,7][j],dx=Math.round(3*Math.cos(u)),lift=Math.round(Math.max(0,Math.sin(u))*3)
+ for(let k=0;k<6-lift;k++)box(base+Math.round(dx*k/(5-lift)),-6+k,3,1,j<2?'#363048':ink)
+ box(base+dx,-1-lift,4,1)}
+ }else box(-6,-2,14,2)
+ ball(0,(moving?-9:sleep?-5:-7)+bob,moving||sleep?11:8,sleep?4:moving?5:7)
+ for(let j=0;j<15;j++){
+ let x=-5-j,y=-4+Math.sin(j/4+t/7)*j/6
+ if(moving){x=-8-j*.72+Math.sin(j/4+t/6)*1.6;y=-10-j*.9}
+ if(sleep){x=-10+j;y=-2-Math.cos(j/3)}
+ box(Math.round(x),Math.round(y)-2,3,3)}
+ let hx=moving?9:sleep?6:0,hy=(moving?-14:sleep?-6:-16)+bob+(wash&&t%8<4?2:0)
+ ball(hx,hy,8,6)
+ for(let j=0;j<6;j++){box(hx-7,hy-10+j,j+1,1);box(hx+7-j,hy-10+j,j+1,1)}
+ if(!back){
+ for(let x of [-4,3]){
+ if(sleep||happy||wash||t%39<2){box(hx+x,hy,3,1,gold);if(happy)box(hx+x+1,hy-1,1,1,gold)}
+ else box(hx+x+(moving?2:1),hy-1,2,3,gold)}
+ box(hx+1,hy+2,1,1,'#ff9794')}
+ if(!sleep){box(hx-5,hy+5,11,2,'#ed574d');box(hx+2,hy+6,2,2,gold)}
+ if(wash)ball(5,-10-(t%8<4?2:0),2,3,'#423959')
+ if(sleep){C.fillStyle=snow;C.fillText('z',X+9,Y-17-t%12/3)}
+ if(t<c.love){let yy=hy-17-Math.floor((18-c.love+t)/3);['0110110','1111111','1111111','0111110','0011100','0001000'].forEach((row,j)=>[...row].forEach((v,i)=>{if(+v)box(i-3,yy+j,1,1,'#ff526e')}))}
+}
+cv.onclick=e=>{
+ let b=cv.getBoundingClientRect(),x=(e.clientX-b.left)*400/b.width,y=(e.clientY-b.top)*156/b.height
+ if(Math.abs(x-cat.x)<21&&y>88&&y<139)pet()
+ else if(y>=104)walk(Math.round(x))
+ else say('喵。点点河堤，我就走过去。')
+}
+
+function world(k,p,far,near,L){
+ const snowy=p===5, night=p===1, dim='#191932', glow='#ffbc69',mint='#8fe7c4'
+ function lamp(x,y,c=glow){oval(x,y,7,7,c+'20');oval(x,y,4,4,c+'55');r(x-1,y-1,3,3,c)}
+ function roof(x,y,w){r(x,y,w,4,dim);if(snowy)cap(x,y+1,w,3)}
+ function pine(x,y,h,col){
+ r(x-1,y-h,3,h,dim)
+ for(let n=0;n<3;n++){
+ let top=y-h+Math.floor(n*h*.21)
+ for(let j=0;j<h*.46;j++){let w=Math.floor(j*.48)+n
+ r(x-w,top+j,w*2+1,1,col)
+ if(snowy&&j<h*.26)r(x-w,top+j,w+1,1,ice)
+ }}
+ }
+ function windowPane(x,y,w,h){r(x,y,w,h,dim);r(x+2,y+2,w-4,h-4,glow);r(x+2,y+2,w-4,h*.47,gold);r(x+Math.floor(w/2),y,2,h,dim);r(x,y+Math.floor(h/2),w,2,dim)}
+ function board(x,y,w,text,bg,fg){r(x,y,w,15,dim);r(x+1,y+1,w-2,13,bg);C.fillStyle=fg;C.font='bold 9px monospace';C.fillText(text,x+5,y+11)}
+ if(k===1){
+ for(let x=-4;x<400;x+=22){let y=26+rand(50);r(x,y,24,109-y,near);roof(x,y,23)
+ for(let j=y+6;j<100;j+=8)for(let u=0;u<3;u++)r(x+u*6+3,j,3,4,rand(6)?'#45496a':glow)}
+ r(0,99,400,57,'#393559')
+ for(let i=0;i<170;i++)r(rand(400),100+rand(55),rand(11)+2,1,rand(4)?near:'#ba697d')
+ r(102,41,185,63,dim);r(105,50,179,51,'#ae5c63')
+ for(let j=0;j<5;j++){let x=111+j*34;windowPane(x,56,32,44)
+ for(let y of [75,87]){r(x+2,y,28,2,'#844856');for(let v=0;v<5;v++)r(x+4+v*5,y-3-rand(3),3,4,[near,'#d95751',dim][rand(3)])}}
+ r(178,54,34,49,dim);windowPane(180,55,30,47);r(193,80,5,2,dim)
+ r(97,34,195,20,dim);r(99,36,191,15,mint);r(99,46,191,4,'#e45969')
+ board(155,35,79,'NIGHT MART','#313457','#fff2b2');roof(95,32,199)
+ for(let x of [66,318]){r(x,45,3,61,dim);r(x-6,45,15,3,dim);lamp(x+1,50)}
+ r(300,69,24,36,dim);r(302,71,20,32,'#dc5d63');r(304,73,16,15,mint)
+ for(let j=0;j<3;j++)r(305+j*5,75,3,9,near)
+ r(305,97,13,3,dim);roof(299,68,26)
+ }
+ if(k===2){
+ r(0,85,400,71,night?dim:'#305351')
+ for(let j=0;j<43;j++)pine(rand(400),92+rand(19),27+rand(61),j%2?'#244247':'#39645b')
+ r(142,54,118,57,'#86464a')
+ for(let y=56;y<112;y+=5)r(142,y,118,2,'#633647')
+ r(222,25,10,32,'#743843');roof(220,24,14)
+ for(let j=0;j<5;j++){let d=(j*6+t/2)%28;oval(226+Math.sin(d/6)*5,21-d,3+j%2,3,'#fff2d966')}
+ for(let j=0;j<38;j++){let w=Math.floor(j*1.9);r(201-w,23+j,w*2+1,1,j%6?'#512f42':dim);if(snowy){r(201-w,23+j,7,1,snow);r(194+w,23+j,7,1,snow)}}
+ roof(128,61,147);windowPane(148,68,62,34);windowPane(219,67,27,44)
+ r(152,95,57,3,dim);r(169,84,15,10,near);r(174,93,4,3,dim);r(192,90,6,5,'#bf4f41')
+ for(let x of [16,59,332,384])pine(x,126,78+rand(44),dim)
+ for(let j=0;j<20;j++)if((j+t)%16<5)r(20+j*19,78+Math.sin(t/6+j)*8,2,2,gold)
+ }
+ if(k===3){
+ r(0,88,400,68,near)
+ for(let j=0;j<26;j++)pine(435-(j*39+t*.8)%480,96,16+rand(23),near)
+ r(0,105,400,18,'#503149')
+ for(let x=0;x<400;x+=12)r(x,107,8,10,dim)
+ r(0,108,400,2,L)
+ for(let j=0;j<5;j++){
+ let x=Math.floor((j*123+t*1.5)%615)-127
+ for(let dx of [20,94]){oval(x+dx,104,6,6,dim);oval(x+dx,104,2,2,far)}
+ r(x,55,120,49,dim);r(x+2,58,116,43,'#984654');r(x+2,89,116,4,'#e9ab66')
+ roof(x+1,54,118)
+ for(let z=0;z<4;z++){let u=x+6+z*23;windowPane(u,64,20,20);if((j+z)%3===0){oval(u+6,75,3,3,dim);r(u+3,78,7,5,dim)}}
+ r(x+99,61,16,40,dim);r(x+102,65,10,16,glow);r(x+1,98,96,2,dim)
+ }
+ for(let x=35;x<400;x+=163){r(x,20,3,99,dim);r(x-10,24,24,2,dim);lamp(x+10,27)}
+ r(0,21,400,1,dim);board(45,28,63,'PLATFORM 3','#284854',gold)
+ }
+ if(k===4){
+ for(let j=0;j<95;j++){let x=rand(400),y=rand(68);r(x,y,1,1,snow);if((j+t)%35===0){r(x-2,y,5,1,snow);r(x,y-2,1,5,snow)}}
+ let star=t%145;if(star<33)for(let j=0;j<14;j++)r(46+star*3-j*2,8+star-j*.6,2,1,j<5?snow:ice+'88')
+ for(let x=0;x<400;x++){let y=98-Math.round(18*Math.sin(x/83)+10*Math.cos(x/47));r(x,y,1,156-y,dim);if(snowy)r(x,y,1,2,ice)}
+ r(210,64,87,39,'#514975');oval(253,64,44,38,'#9995b2')
+ for(let y=26;y<65;y++){let w=Math.round(Math.sqrt(1-((y-64)/38)**2)*44);r(253-w,y,Math.min(11,w*2),1,ice);r(253+w-12,y,12,1,'#696187');if(snowy&&y<38)r(253-w,y,w*2,1,snow)}
+ r(236,31,13,37,dim)
+ for(let j=0;j<47;j++){r(241-j,52-j*.65,4,11,dim);r(242-j,54-j*.65,3,4,ice)}
+ r(190,17,9,16,dim);r(191,19,3,11,mint)
+ roof(205,64,96);r(212,68,83,33,'#524f72')
+ for(let x=220;x<291;x+=15)windowPane(x,74,11,15)
+ roof(208,99,91);board(314,84,52,'OBS. 04',near,gold)
+ for(let x of [18,72,362,391])pine(x,130,51,dim)
+ }
+ r(0,128,400,28,dim);r(0,128,400,3,k===2?'#bd7655':'#8e6479')
+ for(let x=0;x<400;x+=32)r(x,131,2,25,near)
+ if(snowy)cap(0,129,400,4)
+}
+
+let scene=0
+function switchScene(index){
+ scene=index
+ $('#place').textContent=['暮湾电台','深夜便利店','森林工作室','时光列车','未知频率'][scene]+' ↻'
+}
+$('#place').onclick=()=>switchScene((scene+1)%5)
+function draw(){
+seed=28;t++;let d=new Date(),h=d.getHours(),p=phase===4?(h<6||h>=19?1:h>=16?0:2):phase
+$('time').textContent=d.toTimeString().slice(0,5)+' · '+(a.paused?'FM 87.6':'ON AIR')
+$('#view').textContent=['黄昏','夜晚','白天','雨天','随时间','雪天'][phase]+' ↻'
+let [sky,low,cloud,far,near,sea,L]=[['#664b94','#ff9271','#ffb475','#b15c76','#68476b','#825079','#ffbf76'],['#121633','#545393','#7362a0','#494678','#303459','#292f5c','#acbaf6'],['#509ccc','#ffdfa3','#fff0c5','#8a99af','#476789','#4382a4','#adf4ea'],['#333953','#9094a6','#89899e','#696c88','#454966','#444f70','#99afc6'],null,['#4f608b','#aabdd7','#d1dced','#8397b9','#52618a','#657ba3','#dae8f7']][p]
+if((scene===1||scene===4)&&p!==2){sky=scene===4?'#141335':'#241d4a';low=scene===4?'#704586':'#945585';cloud='#624674';L='#c197d0';near='#3a3459';far='#644b7b'}
+if(scene===2&&p!==1){sky='#427e88';low='#fdd59e';cloud='#ffe9bc';near='#345556';far='#638680'}
+let g=C.createLinearGradient(0,0,0,87);g.addColorStop(0,sky);g.addColorStop(.7,low);g.addColorStop(1,L);r(0,0,400,90,g)
+for(let i=0;i<82;i++){let x=rand(400),y=rand(52);if(p===1||p===0&&y<26)r(x,y,1,1,(i+t)%18<4?'white':cloud)}
+if(p!==3&&p!==5&&scene!==4&&scene!==1)oval(149,p===1?41:61,16,16,p===1?'#fffada':'#ffeb9e')
+for(let i=0;i<15;i++){let x=(rand(470)+Math.floor(t/14))%470-45,y=rand(66)+5;for(let j=0;j<7;j++){let w=rand(28)+4,b=rand(7)+1;r(x+j*5,y-b,w,b,cloud);r(x+j*5,y,w+4,1,L)}}
+for(let j=0;j<2;j++)for(let x=0;x<400;x++){let y=Math.floor(75+7*j+Math.sin(x/16+j)*5+Math.sin(x/7)*2+rand(3)-Math.max(0,Math.abs(x-148)-42)*.11);r(x,y,1,90-y,j?near:far)}
+if(scene)world(scene,p,far,near,L);else{
+r(0,87,400,70,sea)
+for(let i=0;i<510;i++){let y=rand(65)+87,x=rand(400)+Math.sin(t/6+i)*2;r(x,y,rand(9)+1,1,Math.abs(x-149)<rand(y-74)?L:i%3?near:far)}
+for(let i=0;i<80;i++){let x=rand(400),y=rand(15)+75,w=rand(13)+5;if(x>80&&x<219)continue;r(x,y-w,w,w,near);r(x,y-w,w,2,dark);if(p===5)cap(x-1,y-w+1,w+2);for(let j=0;j<5;j++)r(x+rand(w-2),y-rand(w-3)-1,2,1,j%2?gold:far)}
+r(199,89,49,3,dark);r(222,56,9,34,dark);r(223,58,4,30,'#e99d79');r(221,64,11,5,'#953e55');r(220,54,13,3,ink);r(222,49,9,5,dark);r(223,50,7,4,gold);r(220,47,13,2,dark);r(224,44,5,3,dark);r(226,40,1,5,dark)
+let f=195-Math.floor(t/4)%235;r(f,104,23,2,dark);r(f+3,106,17,2,dark);r(f+6,100,11,4,near);r(f+8,101,6,1,gold);r(f+12,96,2,4,dark);r(f+23,107,10,1,L)
+r(284,45,116,96,dark);r(289,51,111,80,'#744058');for(let y=52;y<130;y+=5)r(289,y,111,2,'#492e49')
+for(let i=0;i<36;i++){r(296-i,19+i,104+i,1,i%5===0?'#ab5160':'#4b2c4c');r(295-i,19+i,3,1,L)}
+r(258,55,142,5,ink);r(335,6,5,15,ink);r(337,3,1,5,dark);r(332,9,11,1,dark)
+for(let x of [298,358]){r(x,66,35,44,ink);r(x+3,69,29,37,'#ff9356');r(x+4,70,26,24,gold);r(x+16,68,2,39,dark);r(x,84,35,2,dark);r(x-2,108,39,3,dark);for(let j=0;j<8;j++)r(x+rand(28)+3,99+rand(5),3,6,near)}
+r(246,60,44,2,ink);r(250,61,1,7,ink);r(279,61,1,7,ink);r(244,67,41,17,ink);r(246,69,37,13,a.paused?'#904857':'#e45849');C.fillStyle='#fff1b8';C.font='bold 9px monospace';C.fillText(a.paused?'87.6':'ON AIR',248,79)
+for(let x=0;x<400;x++){let y=6+Math.sin(x/103)*26;r(x,y,1,1,dark);if(x%22===0){r(x,y,1,4,dark);r(x-1,y+4,3,3,gold)}}
+r(44,15,5,119,ink);r(34,20,25,3,ink)
+for(let i=0;i<170;i++){let x=rand(98),y=rand(45);if(x+y<82)oval(x,y,rand(10)+3,rand(5)+2,[ink,dark,'#372443'][i%3])}
+for(let i=0;i<160;i++){let x=rand(400);oval(x,146+rand(17)-Math.max(0,90-x)*.39,rand(10)+3,rand(8)+2,[dark,ink,'#35304b'][i%3])}
+r(0,128,400,6,ink);r(0,128,400,2,'#965364');for(let i=0;i<400;i+=47)r(i,132,4,26,ink)
+if(p===5)winter()
+}
+kitty(p===5)
+if(p===5)flakes()
+if(p===3)for(let i=0;i<200;i++){let x=rand(400),y=(rand(158)+t*5)%158;r(x,y,1,4,'#b6c3e580')}
+}
+draw();setInterval(draw,125);$('#view').onclick=()=>save('phase',phase=[1,2,3,5,0,4][phase])
+
+function music(k){
+const sr=16000,beat=[.76,1,.52][k],n=Math.ceil(sr*(beat*64+2)),buf=new ArrayBuffer(44+n*2),v=new DataView(buf),mix=new Float32Array(n)
+for(let [i,s] of [[0,'RIFF'],[8,'WAVEfmt '],[36,'data']])for(let j=0;j<s.length;j++)v.setUint8(i+j,s.charCodeAt(j))
+for(let [i,z] of [[4,n*2+36],[16,16],[24,sr],[28,sr*2],[40,n*2]])v.setUint32(i,z,true)
+for(let [i,z] of [[20,1],[22,1],[32,2],[34,16]])v.setUint16(i,z,true)
+function note(pos,m,d,amp){let start=Math.round(pos*beat*sr),w=6.283185*440*2**((m-69)/12)/sr
+for(let i=0;i<sr*d&&start+i<n;i++){let s=i/sr;mix[start+i]+=amp*Math.min(1,s*45)*(1-s/d)**3*(Math.sin(w*i)+.18*Math.sin(w*2.003*i)+.06*Math.sin(3*w*i))}}
+let chords=[[53,57,60,64],[52,55,59,62],[50,53,57,60],[48,52,55,59],[45,48,52,55],[43,47,50,53]]
+for(let m=0;m<16;m++){let c=chords[[[0,1,2,3,0,1,4,3],[4,0,3,1,2,4,0,1],[3,5,4,0,2,5,3,3]][k][m%8]]
+note(m*4,c[0]-12,beat*5,.27);c.forEach((q,j)=>note(m*4+.05*j,q,beat*5,.105))
+for(let j=0;j<8;j++){if(k===1&&j%2||k===0&&j%3===2)continue
+let q=c[(j*3+m+Math.floor(m/4))%4]+12;note(m*4+j/2,q,1.5,.124);note(m*4+j/2+.75,q,1.3,.033)}
+}
+mix.forEach((z,i)=>v.setInt16(44+2*i,Math.tanh(z*1.5)*31000*Math.min(1,(n-i)/sr),true))
+return URL.createObjectURL(new Blob([buf],{type:'audio/wav'}))}
+const tracks=['落日慢邮','潮汐入梦','晴空单车'].map((name,i)=>({name,tag:['专注 · 电钢琴','舒缓 · 夜曲','轻快 · 八音盒'][i]}))
+let ix=0,likes=get('likes',[]),recent=get('recent',[]),token=0
+const name=()=>tracks[ix].name,say=s=>$('span').textContent=s,fmt=n=>Math.floor(n/60)+':'+String(Math.floor(n%60)).padStart(2,'0')
+function show(){$('h2').textContent=name();$('#heart').textContent=fav(ix)?'♥':'♡';$('#artist').textContent=tracks[ix].tag}
+a.onplay=()=>{$('#play').textContent='Ⅱ'}
+a.onplaying=()=>{lastTick=a.currentTime;session.running=true}
+a.onseeking=()=>{session.running=false}
+a.onseeked=()=>{lastTick=a.currentTime;session.running=!a.paused}
+a.onpause=()=>{session.running=false;$('#play').textContent='▶'}
+
+a.ontimeupdate=a.onloadedmetadata=()=>{capture();$('#elapsed').textContent=fmt(a.currentTime);$('#total').textContent=fmt(a.duration||0);$('#seek').value=a.currentTime/(a.duration||1)*1000}
+$('#seek').oninput=e=>{if(a.duration)a.currentTime=e.target.value*a.duration/1000}
+$('#play').onclick=()=>{token++;window.speechSynthesis?.cancel();a.paused?start():a.pause()}
+$('#prev').onclick=()=>advance(-1);a.onended=()=>{finish('end');advance(1)};$('#next').onclick=()=>{finish('next');advance(1)}
+$('#heart').onclick=()=>{entry(ix).fav=!fav(ix);persist();likes=!entry(ix).fav?likes.filter(x=>x!==name()):[...new Set([...likes,name()])];save('likes',likes);show()}
+
+$('#settings').onclick=()=>$('#prefs').showModal()
+for(let [key,d] of [['vol',65],['voice',false],['taste','']]){let el=$('#'+key),prop=key==='voice'?'checked':'value';el[prop]=get(key,d);el.oninput=()=>{save(key,el[prop]);if(key==='vol')a.volume=el.value/100};el.oninput()}
+function listing(filter){let box=$('aside');box.replaceChildren();for(let n of filter||tracks.filter(q=>!q.archived).map(q=>q.name)){let i=tracks.findIndex(q=>q.name===n);if(i<0)continue;let b=document.createElement('button');b.textContent=(i===ix?'♫ ':'')+n;b.onclick=()=>{select(i);$('#panel').close()};box.append(b)}if(!box.children.length)box.textContent='这里还没有歌曲。'}
+$('#list').onclick=()=>{listing();$('#panel').showModal()};$('#all').onclick=()=>listing();$('#likes').onclick=()=>listing(tracks.filter((s,i)=>!s.archived&&fav(i)).map(s=>s.name));$('#recent').onclick=()=>listing(recent)
+$('#add').onclick=()=>$('#files').click()
+function add(file){if(!tracks.some(q=>q.name===file.name))tracks.push({name:file.name,url:URL.createObjectURL(file),tag:'本地音乐'})}
+let db,openDB=indexedDB.open('RavenMusic',1)
+openDB.onupgradeneeded=()=>openDB.result.createObjectStore('files')
+openDB.onsuccess=()=>{db=openDB.result;let q=db.transaction('files').objectStore('files').getAll();q.onsuccess=()=>{q.result.forEach(add);if(shelf.open)renderList()}}
+$('#files').onchange=e=>{let files=[...e.target.files];if(!files.length)return;files.forEach(add);select(tracks.findIndex(q=>q.name===files[0].name));say('已加入曲库，同名文件只保留一首。');if(db){let tx=db.transaction('files','readwrite');tx.onabort=()=>say('保存失败，本次仍可试听。');for(let f of files)tx.objectStore('files').put(f,f.name)}else say('本次可试听，未保存。');e.target.value=''}
+const ai=$('#ai');ai.disabled=true;$('#info').textContent='本地模式。连接 Gemini 请通过启动脚本配置。'
+if(location.protocol==='http:')fetch('/status').then(r=>r.json()).then(s=>{if(s.ready){ai.disabled=false;$('#info').textContent='已检测到服务端密钥。'}}).catch(()=>{})
+ai.onchange=()=>{$('#mode').textContent=ai.checked?'Gemini':'本地选曲';token++}
+$('form').onsubmit=async e=>{e.preventDefault();let q=$('#req').value.trim();if(!q)return;$('#req').value='';let seq=++token
+if(/^(暂停|停一下)$/.test(q)){a.pause();window.speechSynthesis?.cancel();return say('好，歇一会儿。')}
+if(/^下一首$/.test(q))return $('#next').onclick()
+if(/^(今天不听|以后少放|适合专注|适合放松)$/.test(q)){feedback({'今天不听':'today','以后少放':'rest','适合专注':'focus','适合放松':'calm'}[q]);return say('已更新当前歌曲的推荐偏好。')}
+if(/^(私人电台|推荐|随便听听|来点推荐|深夜便利店|森林工作室|时光列车|未知频率|暮湾 FM)$/.test(q)){station=Math.max(0,channels.indexOf(q));build();if(pack.length)return stationPlay();return say('暂无可推荐曲目。')}
+if(/^继续/.test(q))return start()
+if(/^(播放|听听|来点)?(我的)?(网易云)?歌单$/.test(q)&&remoteIds.length){queue=remoteIds.slice();return select(queue[0])}
+let i=tracks.findIndex(x=>!x.archived&&q.toLowerCase().includes((x.title||x.name).replace(/\.[^.]+$/,'').toLowerCase())),msg='',failed=false
+if(i<0&&ai.checked){let pool=rank(station).slice(0,150).map(x=>x.i);say('正在翻唱片架…');try{let res=await fetch('/dj',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q,hour:new Date().getHours(),taste:$('#taste').value.slice(0,500),recent:recent.slice(0,8),likes:likes.slice(-20),songs:pool.map(i=>[tracks[i].name,tracks[i].tag])})});let out=await res.json();if(!Number.isInteger(out.i)||!tracks[pool[out.i]]||typeof out.say!=='string')throw Error();if(i<0||i===out.i){i=pool[out.i];msg=out.say.slice(0,100)}}catch{failed=true}if(seq!==token)return}
+if(i<0&&/歌单/.test(q)){if(matched().some(n=>n>=3))return playList();$('#cloud').onclick();return say('先导入歌单和本地音频吧。')}
+let match=s=>/睡|安静|雨|放松|舒缓|夜/.test(s)?1:/开心|轻快|运动|活力|提神/.test(s)?2:/写|专注|学习|工作|钢琴|轻音乐/.test(s)?0:-1
+if(i<0)i=match(q);if(i<0&&/收藏|喜欢/.test(q))i=tracks.findIndex(x=>likes.includes(x.name))
+if(i<0){i=match($('#taste').value);if(i<0)i=(ix+1)%tracks.length;msg='没匹配到，换这首试试。'}
+select(i,false);let line=(failed?'Gemini 暂不可用，已转本地。':'')+(msg||['让琴声陪你慢慢写。','把今天的事暂时放下吧。','海风正好，出发吧。'][i]||'找到啦。')+' 《'+name()+'》';say(line)
+if($('#voice').checked&&window.speechSynthesis){let u=new SpeechSynthesisUtterance(line),id=token;u.lang='zh-CN';u.onend=u.onerror=()=>{if(id===token)start()};speechSynthesis.speak(u)}else start()}
+const shelf=$('#shelf'),draft=$('#draft')
+let catalog=get('catalog',[]),queue=[]
+function norm(s){return s.normalize('NFKC').toLowerCase().replace(/[\s._–—-]+/g,'')}
+function parseList(s){
+ const seen=new Set(),out=[]
+ for(let line of s.split(/\r?\n/)){
+ line=line.trim().replace(/^\d+[.、)]\s+/,'')
+ if(!line||/^https?:/.test(line))continue
+ let [song,artist='']=line.split(/\t+|\s+[-—–]\s+/).map(x=>x.trim())
+ if(!song||/^(歌名|歌曲标题|歌曲名)$/.test(song))continue
+ let key=norm(song)+'|'+norm(artist)
+ if(!seen.has(key)){out.push({song,artist});seen.add(key)}
+ }
+ return out
+}
+function matched(){
+ let files=new Map()
+ for(let i=3;i<tracks.length;i++){
+ if(tracks[i].id)continue;let k=norm(tracks[i].name.replace(/\.[^.]+$/,''))
+ files.set(k,files.has(k)?-1:i)
+ }
+ return catalog.map(({song,artist})=>{
+ let s=norm(song),b=norm(artist)
+ return files.get(b+s)??files.get(s+b)??files.get(s)??-1
+ })
+}
+function renderList(){
+ const box=$('#rows'),ids=matched(),count=ids.filter(i=>i>=3).length
+ box.replaceChildren()
+ $('#stats').textContent=catalog.length?catalog.length+' 首 · 匹配本地 '+count+' 首 · 未匹配 '+(catalog.length-count)+' 首':'还没有曲目。复制歌曲列表粘贴到上方，或选择 TXT 文件。'
+ $('#runList').disabled=!count
+ const popular=new Map()
+ for(let {artist} of catalog)if(artist)popular.set(artist,(popular.get(artist)||0)+1)
+ $('#profile').textContent=[...popular].sort((a,b)=>b[1]-a[1]).slice(0,4).map(([name,n])=>name+' × '+n).join('　')
+ catalog.forEach(({song,artist},j)=>{
+ let title=song+(artist?' · '+artist:''),i=ids[j],el=document.createElement(i>=3?'button':'a')
+ el.textContent=(i>=3?'▶  ':'网易云搜索 ↗  ')+title
+ if(i>=3)el.onclick=()=>playList(i)
+ else{el.href='https://music.163.com/#/search/m/?s='+encodeURIComponent(song+' '+artist);el.target='_blank';el.rel='noopener noreferrer';el.onclick=()=>a.pause()}
+ box.append(el)
+ })
+}
+function playList(first){queue=[...new Set(matched().filter(i=>i>=3))];if(queue.length){shelf.close();select(first??queue[0]);say('已按歌单顺序播放，自动跳过未匹配的歌曲。')}}
+function advance(dir){
+ if(fm&&active.length){
+ let n=active.findIndex(x=>x.i===ix)+dir
+ if(n>=active.length){
+ let preview=station;station=currentStation;build();station=preview
+ active=pack.filter(x=>x.i!==ix);if(!active.length)active=pack.slice()
+ if(!active.length){fm=false;queue=[];a.pause();updateBadge();return say('没有可推荐曲目。')}
+ queue=active.map(x=>x.i);n=0
+ }
+ return tune((n+active.length)%active.length)}
+ let order=queue.includes(ix)?queue:tracks.map((s,i)=>i).filter(i=>!tracks[i].archived);let j=order.indexOf(ix);select(order[(j+dir+order.length)%order.length])}
+$('#cloud').onclick=()=>{paintCloud();renderList();shelf.showModal()}
+$('#txt').onchange=async e=>{let f=e.target.files[0];if(f)draft.value=await f.text();e.target.value=''}
+$('#merge').onclick=()=>{
+ let items=parseList(draft.value)
+ if(!items.length){$('#stats').textContent='请粘贴曲名列表，链接本身不含曲目。';return}
+ let combined=parseList([...catalog,...items].map(x=>x.song+(x.artist?' - '+x.artist:'')).join('\n'))
+ try{save('catalog',combined)}catch{$('#stats').textContent='存储空间不足，原歌单已保留。';return}
+ catalog=combined;draft.value='';renderList()
+}
+$('#runList').onclick=()=>playList()
+$('#stopList').onclick=()=>{fm=false;updateBadge();queue=[];shelf.close();say('已恢复全部曲库顺序。')}
+$('#original').onclick=()=>a.pause()
+
+let online=get('online',null),remoteIds=[],loading=false,pending=null
+let held=0
+const stages={playlist_detail:'读取歌单',song_detail:'补齐曲名',song_url_v1:'获取播放地址',audio_host:'检查音频来源',module:'载入模块',local:'本地服务'}
+const outcomes={ok:'成功',paused:'本机暂停，未发出请求',url_ready:'收到地址，尚未确认可听',trial:'仅试听',no_url:'无完整播放地址',invalid:'音频来源未识别',failed:'请求失败','-460':'网易云拒绝 -460'}
+$('#health').onclick=async()=>{
+ const box=$('#report');box.hidden=false
+ try{
+ const d=await (await fetch('/events')).json()
+ const log=d.events.map(x=>new Date(x.time).toLocaleTimeString()+' '+(stages[x.stage]||x.stage)+' · '+(outcomes[x.result]||x.result))
+ box.textContent=['Raven FM 0.7 · '+(d.blocked?'本机已暂停':'未暂停'),'本次服务实际收到 -460 共 '+Number(d.blocked)+' 次','本页拦下 '+held+' 次播放请求',...log.slice(-8),...(!log.length?['当前还没有接口记录。']:[])].join('\n')
+ }catch{box.textContent='请通过新版启动电台.command 打开服务。'}
+}
+async function musicRequest(path){
+ if(restricted)throw Error('当前服务已暂停网易云请求，没有再次访问。')
+ const res=await fetch('/music/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}',signal:AbortSignal.timeout(45000)})
+ const data=await res.json()
+ if(res.status===429){
+ restricted=true;$('#netAlert').textContent='网易云 -460 · 本次服务已暂停在线请求，私人电台改用本地音乐';$('#sync').disabled=true
+ $('#cloudStatus').textContent='网易云 -460 · 在线请求已暂停，保留已同步曲目。'
+ if(path.startsWith('play/')&&path==='play/'+tracks[ix].id)session.failed=true
+}
+ if(!res.ok)throw Object.assign(Error(data.message),{local:data.source==='local'})
+ return data
+}
+function useOnline(data){
+ online=data
+ for(let q of tracks)if(q.id)q.archived=true
+ remoteIds=data.songs.map(s=>{
+ let index=tracks.findIndex(x=>x.id===s.id)
+ if(index<0){index=tracks.length;tracks.push({})}
+ Object.assign(tracks[index],{id:s.id,name:s.title+(s.artist?' · '+s.artist:''),title:s.title,tag:'网易云 · '+(s.artist||'未知歌手'),archived:false})
+ return index
+ })
+ if(fm){active=active.filter(x=>!tracks[x.i].archived);queue=active.map(x=>x.i)}
+ else if(queue.some(i=>tracks[i]?.id))queue=remoteIds.slice()
+}
+function paintCloud(){
+ let box=$('#netrows');box.replaceChildren()
+ $('#cloudStatus').textContent=restricted?'网易云 -460 · 已暂停请求，缓存保留。':online?'已缓存 '+remoteIds.length+' / '+online.total+' 首 · 按需取播放地址':'尚未同步 · 匿名读取公开曲目'
+ let query=$('#findSong').value.toLowerCase()
+ let hits=remoteIds.filter(i=>tracks[i].name.toLowerCase().includes(query))
+ if(!hits.length&&online)box.textContent='没有匹配的歌曲'
+ for(let i of hits){
+ let b=document.createElement('button');b.textContent='▷ '+tracks[i].name
+ b.onclick=()=>{shelf.close();queue=remoteIds.slice();select(i)}
+ box.append(b)
+ }
+}
+
+$('#findSong').oninput=paintCloud
+$('#sync').onclick=async()=>{
+ if(location.protocol!=='http:'){$('#cloudStatus').textContent='请通过启动电台.command 打开。';return}
+ $('#sync').disabled=true;$('#cloudStatus').textContent='正在读取歌单 70679657…'
+ try{
+ const data=await musicRequest('sync')
+ save('online',data);useOnline(data);$('#findSong').value='';paintCloud()
+ }catch(e){$('#cloudStatus').textContent=e.message||'同步失败，缓存保留。'}
+ finally{$('#sync').disabled=restricted}
+}
+function localRescue(local=false){
+ if(!fm){say(local?'本机已暂停，这次没有再请求网易云。':'网易云已拒绝播放请求，请查看连接诊断。');return}
+ const choices=rank(currentStation,true).slice(0,12)
+ if(!choices.length){fm=false;active=[];queue=[];updateBadge();say('在线已暂停，暂无可用本地音乐。');return}
+ active=choices;queue=choices.map(x=>x.i)
+ select(queue[0],true,true)
+ say('网易云 -460 · 已切换到'+(queue[0]<3?'内置音乐':'本地曲库')+'，继续收听。')
+}
+async function start(){
+ const id=token,song=tracks[ix]
+ if(song.id&&(!a.getAttribute('src')||a.error)){
+ if(restricted){held++;return localRescue(true)}
+ if(loading){pending=id;return}
+ loading=true
+ try{
+ const info=await musicRequest('play/'+song.id)
+ if(token!==id)return
+ a.src=info.url
+ }catch(e){if(token===id){if(restricted)localRescue(e.local);else say(e.message)}return}
+ finally{loading=false;let wait=pending;pending=null;if(wait===token){if(restricted){held++;localRescue(true)}else start()}}
+ }
+ try{await a.play()}catch(e){if(id===token&&e.name!=='AbortError')say(e.name==='NotAllowedError'?'请再点一次播放。':'音频无法播放，可换歌或打开网易云。')}
+}
+a.onerror=()=>{session.failed=true;if(tracks[ix]?.id&&a.getAttribute('src'))say('此音频未能加载。请换歌或打开网易云。')}
+function select(i,go=true,keep=false){
+ if(fm&&!keep){fm=false;switchScene(0);if(queue.length===active.length&&queue.every((v,k)=>v===active[k].i))queue=[]}
+ session={seconds:0};lastTick=0
+ token++;window.speechSynthesis?.cancel();a.pause()
+ ix=(i+tracks.length)%tracks.length;show();updateBadge()
+ const song=tracks[ix]
+ if(song.id){a.removeAttribute('src');a.load();$('#seek').value=0;$('#total').textContent='--:--';say('网易云 · '+name())}
+ else a.src=song.url??=music(ix)
+ if(go)start()
+}
+
+const channels=['暮湾 FM','深夜便利店','森林工作室','时光列车','未知频率']
+const notes=['混合收藏、常听歌手和新面孔','优先你夜里听完、标为放松的歌','优先专注标记、钢琴和纯音乐线索','从本站的旧记录里找久未播放的歌','优先本站还没播放过的曲目']
+const book=get('listening5',{}),stamp=()=>Date.now()
+let station=get('station',0),fm=false,active=[],currentStation=0,pack=[],offline=get('offline',false),restricted=false
+let session={seconds:0},lastTick=0
+const keyFor=i=>tracks[i].id?'n:'+tracks[i].id:(i<3?'demo:':'file:')+tracks[i].name
+function entry(i){return book[keyFor(i)]??={plays:0,full:0,skip:0,night:0,last:0}}
+function fav(i){return entry(i).fav??(likes.includes(tracks[i].name)&&tracks.findIndex(q=>q.name===tracks[i].name)===i)}
+function persist(){try{save('listening5',book)}catch{say('存储已满，本次偏好只在当前页面生效。')}}
+function artist(i){let s=tracks[i];return s.id?s.tag.split(' · ')[1]||'':s.name.includes(' - ')?s.name.split(' - ')[0]:''}
+function capture(){
+ let p=a.currentTime,d=p-lastTick;lastTick=p
+ if(!session.running||session.done||a.seeking||a.error||d<=0||d>1.6||a.muted||a.volume===0)return
+ session.seconds+=d
+ if(session.seconds>=2&&!session.counted){
+ session.counted=true;let b=entry(ix);b.plays++;b.last=stamp()
+ recent=[name(),...recent.filter(x=>x!==name())].slice(0,40);save('recent',recent);persist()
+ }}
+function finish(kind){
+ if(session.done)return
+ session.done=true
+ if(!session.counted||a.error||session.failed)return
+ let b=entry(ix)
+ if(kind==='end'&&a.duration>0&&session.seconds>=a.duration*.85){
+ b.full++;b.skip=Math.max(0,b.skip-1);let h=new Date().getHours();if(h>=21||h<6)b.night++
+ }else if(kind==='next'&&session.seconds<15&&session.seconds<a.duration*.6)b.skip++
+ persist()
+}
+function rank(channel=station,local=offline||restricted,random=Math.random){
+ const affinity=new Map(),candidates=[]
+ tracks.forEach((s,i)=>{
+ if(s.archived)return
+ const who=artist(i),b=entry(i)
+ if(who&&who!=='未知歌手')affinity.set(who,(affinity.get(who)||0)+(fav(i)?3:0)+Math.min(4,b.full))
+ if(!(s.id&&local)&&b.rest!==true&&!(b.until>stamp()))candidates.push(i)
+ })
+ const real=candidates.some(i=>i>=3),h=new Date().getHours()
+ return candidates.filter(i=>!real||i>=3).map(i=>{
+ let b=entry(i),s=tracks[i],why=[],score=random()*2.2,who=artist(i)
+ function plus(n,reason){score+=n;why.push(reason)}
+ const text=s.tag+' '+s.name
+ if(fav(i))plus(3,'你收藏过')
+ if(b.full)plus(Math.min(3,b.full),'听完过 '+b.full+' 次')
+ if(affinity.get(who)>0&&!fav(i)&&!b.full)plus(2,'你喜欢的歌手 '+who)
+ if(!b.plays)plus(channel===4?18:1,'本站还没听过')
+ if(channel===3&&b.last)plus(5+Math.min(10,(stamp()-b.last)/86400000),'上次听在 '+new Date(b.last).toLocaleDateString())
+ if(channel===2&&(b.focus||/钢琴|专注|纯音乐|instrumental|piano|lo.fi/i.test(text)))plus(10,b.focus?'你标为专注':'曲名或标签含专注线索')
+ if(channel===1&&(b.calm||/夜|舒缓|睡|moon|quiet/i.test(text)))plus(10,b.calm?'你标为放松':'曲名或标签含夜间线索')
+ if((channel===1||channel===0&&(h>=21||h<6))&&b.night)plus(4,'夜间听完过')
+ if(phase===5&&/雪|snow|冬/i.test(text)||phase===3&&/雨|rain/i.test(text))plus(2,'呼应当前画面')
+ score-=Math.min(6,b.skip*1.5)+(b.last&&stamp()-b.last<1200000?4:0)
+ return {i,score,why:why.reverse().slice(0,2).join(' · ')||'换个口味'}
+ }).sort((u,v)=>v.score-u.score)
+}
+function build(){
+ let pool=rank(),out=[]
+ while(pool.length&&out.length<12){
+ const prev=out.length?artist(out.at(-1).i):''
+ let n=pool.findIndex(x=>!prev||artist(x.i)!==prev)
+ out.push(pool.splice(Math.max(n,0),1)[0])
+ }
+ pack=out
+}
+function stationPlay(index=0){
+ if(!pack.length)return
+ fm=true;active=pack.slice();currentStation=station;switchScene(station);queue=pack.map(x=>x.i);$('#stationPanel').close();tune(index)
+}
+function tune(n){
+ const row=active[n];if(!row)return
+ select(row.i,true,true);if(ix===row.i)say(channels[currentStation]+' · '+row.why+'。')
+}
+function updateBadge(){
+ $('#radio').textContent=fm?'♫ '+channels[currentStation]:'✦ 私人电台'
+ $('#badges').textContent=['focus','calm','rest'].map((k,i)=>entry(ix)[k]?['专注','放松','少放'][i]:'').filter(Boolean).join(' · ')
+}
+function feedback(k){
+ let b=entry(ix)
+ if(k==='today'){let d=new Date();d.setHours(24,0,0,0);b.until=b.until>stamp()?0:+d}
+ else b[k]=!b[k]
+ persist();updateBadge()
+ if(fm&&(b.rest||b.until>stamp())){
+ let preview=station;station=currentStation;build();active=pack.slice();station=preview;queue=active.map(x=>x.i)
+ if(pack.length)tune(0);else{a.pause();fm=false;updateBadge();say('暂时没有合适的歌曲，可以调整偏好。')}
+ }
+}
+function display(){
+ build()
+ $('#stations').replaceChildren();$('#mixRows').replaceChildren()
+ channels.forEach((n,j)=>{let b=document.createElement('button');b.textContent=n;b.className=j===station?'chosen':'';b.onclick=()=>{station=j;save('station',j);display()};$('#stations').append(b)})
+ $('#concept').textContent=notes[station]
+ $('#listen').disabled=!pack.length
+ $('#onlyLocal').checked=offline||restricted;$('#onlyLocal').disabled=restricted
+ $('#reason').textContent=restricted?'网易云暂停，当前只推荐本地音乐。':!pack.length?'没有候选曲目。可恢复少放曲目或导入音乐。':pack.every(x=>x.i<3)?'体验队列 · 仅含内置音乐':'从现有曲库选出 '+pack.length+' 首'
+ pack.forEach((x,n)=>{let b=document.createElement('button');b.textContent=(n+1)+'　'+tracks[x.i].name;let sub=document.createElement('small');sub.textContent=x.why;b.append(sub);b.onclick=()=>stationPlay(n);$('#mixRows').append(b)})
+ let data=Object.values(book),sum=k=>data.reduce((s,v)=>s+(v[k]||0),0)
+ $('#profile5').textContent=data.filter(x=>x.plays).length+' 首听过 · '+sum('full')+' 次听完 · '+sum('skip')+' 次早跳'
+ $('#labels').replaceChildren()
+ for(let [k,title] of [['focus','适合专注'],['calm','适合放松'],['today','今天不听'],['rest','以后少放']]){
+ let b=document.createElement('button');b.textContent=title;b.className=(k==='today'?entry(ix).until>stamp():entry(ix)[k])?'chosen':''
+ b.onclick=()=>{feedback(k);display()};$('#labels').append(b)
+ }
+ $('#nowLabel').textContent='标记当前曲目 · '+name()
+ $('#hiddenRows').replaceChildren()
+ tracks.forEach((s,i)=>{let e=entry(i);if(e.rest||e.until>stamp()){let b=document.createElement('button');b.textContent='恢复 · '+s.name;b.onclick=()=>{e.rest=false;e.until=0;persist();display()};$('#hiddenRows').append(b)}})
+}
+$('#radio').onclick=()=>{display();$('#stationPanel').showModal()}
+$('#listen').onclick=()=>stationPlay()
+$('#newMix').onclick=display
+$('#onlyLocal').onchange=e=>{offline=e.target.checked;save('offline',offline);if(offline&&fm){active=active.filter(x=>!tracks[x.i].id);queue=active.map(x=>x.i);if(!active.length){fm=false;a.pause();updateBadge()}}display()}
+$('#normal').onclick=()=>{fm=false;queue=[];switchScene(0);updateBadge();$('#stationPanel').close();say('已恢复普通播放。')}
+
+if(online)useOnline(online)
+if(location.protocol==='http:')fetch('/status').then(r=>r.json()).then(d=>{if(d.blocked){restricted=true;$('#sync').disabled=true;$('#netAlert').textContent='网易云 -460 · 本次服务已暂停在线请求，私人电台改用本地音乐'}}).catch(()=>{})
+select(0,false)
+</script></html>

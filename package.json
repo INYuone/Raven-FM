@@ -1,0 +1,12 @@
+{
+  "name": "raven-fm",
+  "version": "0.7.0",
+  "private": true,
+  "dependencies": {
+    "NeteaseCloudMusicApi": "4.34.1"
+  },
+  "scripts": {
+    "test": "node check.mjs && node test-radio.cjs",
+    "start": "node server.mjs"
+  }
+}
