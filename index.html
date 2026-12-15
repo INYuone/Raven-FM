@@ -3731,7 +3731,7 @@ function leadScript(i,row,now=new Date(),variant=0,preview=false,en=isEnglishVoi
  // Archetype 1: Dusty Favorites Special Episode
  if(episode.id==='dusty_favorites'&&!safeRow){
   const lines=[
-   pick(greetWord+'，Raven。',greetWord+', Raven.'),
+   pick(greetWord+'。',greetWord+'.'),
    pick('今天我翻了翻你的歌单，发现有些歌，你已经很久没有听过了。','I was digging through your library and found a few songs you have not played in a long time.'),
    pick('所以今晚，我想做一期特别节目，去拜访那些曾经循环、后来慢慢被放进角落的旋律。','So tonight is a special set for the melodies you used to loop, then quietly left behind.'),
    pick('看看第一首响起来的时候，你还记不记得当时的自己。','When this first one comes in, see if you remember who you were back then.')
@@ -3748,8 +3748,8 @@ function leadScript(i,row,now=new Date(),variant=0,preview=false,en=isEnglishVoi
    story.title==='稻香'?pick('有时候，重新出发之前，我们需要先回到小时候。','Sometimes before starting over, we need to visit our childhood for a minute.'):
    story.title==='青花瓷'?pick('我倒想听听，这段旋律里，哪一个音最像光落在瓷面上的那一瞬间。','See if you can find the note that sounds like light catching the glaze.'):
    pick('知道了这件小事，再听熟悉的旋律，会不会像从另一扇门走进了同一个房间？','One small detail can open a whole different door into a familiar song.')
-  const opener=phase===0?pick(greetWord+'，Raven。暮湾的太阳快落到树梢下面了。',greetWord+', Raven. The sun is slipping behind the trees in Dusk Bay.'):
-   pick(greetWord+'，Raven。现在是'+time+'，'+weatherShort+'。',greetWord+", Raven. It's "+time+', and '+weatherShort+'.')
+  const opener=phase===0?pick(greetWord+'。暮湾的太阳快落到树梢下面了。',greetWord+'. The sun is slipping behind the trees in Dusk Bay.'):
+   pick(greetWord+'。现在是'+time+'，'+weatherShort+'。',greetWord+". It's "+time+', and '+weatherShort+'.')
   const closer=variant%2?signOff:launch
   return {lang,lines:[opener,perch,en?story.en:story.zh,reflection,closer],pauses:[400,450,550,450,0],episode,info}
  }
@@ -3757,7 +3757,7 @@ function leadScript(i,row,now=new Date(),variant=0,preview=false,en=isEnglishVoi
  // Archetype 3: Weekday Mood (Monday morning / Friday evening / Weekend morning)
  if(episode.id==='weekday_mood'&&!safeRow){
   const isMon=day===1,isFri=day===5
-  const opener=pick(greetWord+'，Raven。今天是'+tInfo.weekday+'。',greetWord+', Raven. It is '+tInfo.weekday+'.')
+  const opener=pick(greetWord+'。今天是'+tInfo.weekday+'。',greetWord+'. It is '+tInfo.weekday+'.')
   const banter=isMon?pick('我知道，你可能还没准备好面对这个星期。说实话，我也没有。','I know you might not be ready for this week yet. Honestly, neither am I.'):
    isFri?pick('这一周总算走到尾巴上了。肩膀可以先放下来一点。','We finally made it to the tail end of the week. You can drop your shoulders now.'):
    pick('不用赶时间的早晨，连空气都慢半拍。','Mornings with nowhere to rush always move half a beat slower.')
@@ -3767,8 +3767,8 @@ function leadScript(i,row,now=new Date(),variant=0,preview=false,en=isEnglishVoi
  }
 
  // Archetype 4: Station / Late Night / Discovery / Custom AI Row
- const opener=phase===0?pick(greetWord+'，Raven。暮湾的太阳快落到树梢下面了。',greetWord+', Raven. The sun is slipping behind the trees in Dusk Bay.'):
-  pick(greetWord+'，Raven。现在是'+time+'，'+weatherShort+'。',greetWord+", Raven. It's "+time+', and '+weatherShort+'.')
+ const opener=phase===0?pick(greetWord+'。暮湾的太阳快落到树梢下面了。',greetWord+'. The sun is slipping behind the trees in Dusk Bay.'):
+  pick(greetWord+'。现在是'+time+'，'+weatherShort+'。',greetWord+". It's "+time+', and '+weatherShort+'.')
  const stationLines=[
   night?pick('这一期，留给一天快结束、却有点舍不得睡的那几分钟。','This set is for those last few minutes when the day is over but you’re not quite ready for bed.'):
    pick('这期节目，想收集一些被我们匆匆跳过的开头。先把手从切歌键上拿开，我也一样。','Today we’re collecting the beginnings we usually skip. Paws off the buttons. Mine too.'),

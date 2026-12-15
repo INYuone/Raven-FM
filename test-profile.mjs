@@ -11,3 +11,5 @@ try{
  ;['叫我阿星','成都','安静，不聊工作'].forEach((q,survey)=>ask({survey,q}))
  assert.deepEqual(listenerSummary(readProfile(p)),{name:'阿星',city:'成都',style:'安静，',avoid:'工作'})
 }finally{rmSync(dir,{recursive:true})}
+import {readFileSync} from 'node:fs'
+for(const file of ['dj.mjs','dj-persona.md','index.html'])assert.doesNotMatch(readFileSync(file,'utf8'),/[，,] ?Raven[。. ]|叫 Raven|是 Raven 的/)
