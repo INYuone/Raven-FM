@@ -1,10 +1,18 @@
-import {renderVoiceWithMeta,qwenReady,shutdownVoice} from './voice.mjs'
+import {renderVoiceWithMeta,qwenReady,warmupVoice,shutdownVoice} from './voice.mjs'
 import {vault} from './vault.mjs'
+import {createPortraitStore} from './portrait.mjs'
+import {createMemoryStore} from './memory.mjs'
+import {research} from './stories.mjs'
 import http from 'node:http'
 import {readFileSync,appendFileSync,statSync,writeFileSync} from 'node:fs'
+const clips=new Map(['meow','purr'].map(kind=>{
+ const path='/kuro-'+kind+'.mp3'
+ return [path,readFileSync(new URL('.'+path,import.meta.url))]
+}))
 const page=readFileSync(new URL('index.html',import.meta.url))
-import {ready,program} from './dj.mjs'
-const host='127.0.0.1:8786'
+import {acquireRadio,shutdownRadio,ready,engines,program,chat,opening,host as djHost} from './dj.mjs'
+const port=Number(process.env.PORT)||8786
+const host='127.0.0.1:'+port
 import {gateway} from './cloud.mjs'
 const log=new URL('radio-events.jsonl',import.meta.url)
 function record(event){
@@ -13,30 +21,104 @@ function record(event){
 }
 // Do not let the SDK inherit a login, or log upstream replies containing session data.
 delete process.env.NETEASE_COOKIE
+const profilePath=process.env.RADIO_PROFILE_PATH||new URL('.radio-profile.json',import.meta.url)
+const memoryPath=process.env.RADIO_MEMORY_PATH||new URL('.radio-memory.json',import.meta.url)
+const profileStore=createPortraitStore(profilePath)
+// Start on unauthenticated 'default' memory partition until login identity is confirmed.
+const memory=createMemoryStore(memoryPath,'default')
 const cloud=gateway(async()=>{
  const logger=(await import('NeteaseCloudMusicApi/util/logger.js')).default
  logger.error=logger.debug=logger.info=logger.warn=()=>{}
  return (await import('NeteaseCloudMusicApi')).default
-},record,vault())
+},record,vault(),{
+ profileStore,
+ onAccountChange:key=>memory.setAccount(key||'default'),
+ portraitDelayMs:180,
+ portraitCacheTtlMs:86400000,
+ portraitCooldownMs:300000,
+ discoverCacheTtlMs:21600000,
+ discoverCooldownMs:60000
+})
+
+async function readJson(req,limit=16384){
+ let body='';req.setEncoding('utf8')
+ for await(const chunk of req){body+=chunk;if(body.length>limit)throw Object.assign(Error('Payload too large'),{status:413})}
+ if(!body.trim())return {}
+ try{return JSON.parse(body)}catch{throw Object.assign(Error('Invalid JSON'),{status:400})}
+}
+
+function slotOfHour(hour){
+ return hour<6||hour>=21?3:hour<10?0:hour<17?1:2
+}
+
 http.createServer(async(req,res)=>{
 function send(status,data){res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data))}
 if(req.headers.host!==host)return send(403,{})
+if(req.method==='GET'&&clips.has(req.url)){
+ const clip=clips.get(req.url)
+ res.writeHead(200,{'Content-Type':'audio/mpeg','Content-Length':clip.length})
+ return res.end(clip)
+}
 if(req.url==='/'){res.writeHead(200,{'Content-Type':'text/html;charset=utf-8','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer','Cache-Control':'no-store'});return res.end(page)}
 if(req.url==='/events')return send(200,{events:cloud.events(),blocked:cloud.blocked()})
-if(req.url==='/status')return send(200,{ready,blocked:cloud.blocked(),qwenVoice:qwenReady})
-if(req.url.startsWith('/music/')&&req.method==='POST'&&req.headers.origin==='http://'+host&&req.headers['content-type']==='application/json'){
- if(req.url!=='/music/search')return cloud(req.url,send,undefined,req.headers['x-radio-tab'])
- try{
- let body='';req.setEncoding('utf8')
- for await(const part of req){body+=part;if(body.length>1024)return send(413,{})}
- return cloud(req.url,send,JSON.parse(body).query)
- }catch{return send(400,{message:'无法读取搜索词。'})}
+if(req.url==='/status')return send(200,{ready,engines,blocked:cloud.blocked(),qwenVoice:qwenReady})
+if(req.method==='GET'&&req.url==='/portrait')return send(200,{portrait:cloud.cachedPortrait()})
+if(req.method==='GET'&&req.url==='/memory')return send(200,memory.get())
+
+const isSameOriginJson=req.method==='POST'&&req.headers.origin==='http://'+host&&req.headers['content-type']==='application/json'
+
+// A same-origin page holds this connection until it closes or switches engines.
+if(req.url==='/radio/live'&&isSameOriginJson){
+ req.resume()
+ if(!engines.workbuddy)return send(503,{})
+ const release=acquireRadio()
+ res.writeHead(200,{'Content-Type':'text/plain','Cache-Control':'no-store'})
+ res.write('open\n')
+ const tick=setInterval(()=>res.write('\n'),30000)
+ res.once('close',()=>{clearInterval(tick);release()})
+ return
 }
-if((!['/dj','/voice'].includes(req.url))||req.method!=='POST'||req.headers.origin!=='http://'+host||req.headers['content-type']!=='application/json')return send(403,{})
-if(req.url==='/dj'&&!ready)return send(503,{})
+if(req.url==='/portrait/clear'&&isSameOriginJson){
+ cloud.clearPortrait()
+ return send(200,{ok:true})
+}
+
+if(req.url.startsWith('/memory/')&&isSameOriginJson){
+ try{
+  const data=await readJson(req,16384)
+  if(req.url==='/memory/preference')return send(200,{item:memory.addPreference(data),memory:memory.get()})
+  if(req.url==='/memory/preference/update')return send(200,{item:memory.updatePreference(data.id,data),memory:memory.get()})
+  if(req.url==='/memory/preference/delete'){memory.deletePreference(data.id);return send(200,{ok:true,memory:memory.get()})}
+  if(req.url==='/memory/behavior'){const r=memory.recordBehavior(data);return send(200,{ok:true,...r})}
+  if(req.url==='/memory/recommended'){memory.recordRecommendations(data.keys,data.source);return send(200,{ok:true})}
+  if(req.url==='/memory/companion')return send(200,{companion:memory.updateCompanion(data)})
+  if(req.url==='/memory/clear')return send(200,{memory:memory.clear(data.scope||'all')})
+  return send(404,{message:'未知记忆操作。'})
+ }catch(e){
+  return send([400,404,413].includes(e.status)?e.status:500,{message:e.message||'记忆保存失败。'})
+ }
+}
+
+if(req.url.startsWith('/music/')&&isSameOriginJson){
+ if(req.url==='/music/search'){
+  try{
+   const data=await readJson(req,1024)
+   return cloud(req.url,send,data.query)
+  }catch(e){return send(e.status||400,{message:'无法读取搜索词。'})}
+ }
+ if(req.url==='/music/portrait'||req.url==='/music/discover'){
+  try{
+   const data=await readJson(req,2048)
+   return cloud(req.url,send,data,req.headers['x-radio-tab'])
+  }catch(e){return send(e.status||400,{message:'无法读取请求参数。'})}
+ }
+ return cloud(req.url,send,undefined,req.headers['x-radio-tab'])
+}
+
+if((!['/dj','/chat','/voice','/opening','/host'].includes(req.url))||!isSameOriginJson)return send(403,{})
+if(req.url!=='/voice'&&!ready)return send(503,{})
 try{
-let body='';req.setEncoding('utf8');for await(const chunk of req){body+=chunk;if(body.length>(req.url==='/voice'?1024:64000))return send(413,{})}
-let data=JSON.parse(body)
+const data=await readJson(req,req.url==='/voice'?1024:64000)
 const controller=new AbortController()
 res.on('close',()=>{if(!res.writableEnded)controller.abort()})
 if(req.url==='/voice'){
@@ -44,8 +126,47 @@ if(req.url==='/voice'){
  res.writeHead(200,{'Content-Type':'audio/wav','Cache-Control':'no-store','X-Voice-Engine':engine})
  return res.end(wav)
 }
-const plan=await program(data,controller.signal)
+const enriched={...data}
+if(data.usePortrait!==false&&!enriched.profile){
+ const cached=cloud.cachedPortrait()
+ if(cached?.gptSummary)enriched.profile=cached.gptSummary
+}
+if(data.useMemory!==false&&!enriched.memory){
+ const slot=Number.isInteger(data.hour)?slotOfHour(data.hour):slotOfHour(new Date().getHours())
+ enriched.memory=memory.summaryForGpt(Date.now(),{slot,scene:data.scene,consecutiveSkips:data.consecutiveSkips})
+}
+if(req.url==='/chat'){
+ const account=memory.activeAccount()
+ const reply=await chat(enriched,controller.signal)
+ if(controller.signal.aborted||res.destroyed)return
+ let memoryChanges=null
+ if(Array.isArray(reply.memoryUpdates)&&reply.memoryUpdates.length&&data.useMemory!==false){
+  if(account!==memory.activeAccount())return send(409,{})
+  try{memoryChanges=memory.applyMemoryUpdates(reply.memoryUpdates)}
+  catch{return send(200,{...reply,memoryFailed:true})}
+ }
+ const savedMemories=memoryChanges?.applied||[]
+ const hasChanges=memoryChanges&&(memoryChanges.applied.length||memoryChanges.replaced.length||memoryChanges.deleted.length)
+ return send(200,hasChanges?{...reply,savedMemories,memoryChanges}:reply)
+}
+if(req.url==='/opening'){
+ const resData=await opening(enriched,controller.signal)
+ if(controller.signal.aborted||res.destroyed)return
+ return send(200,resData)
+}
+if(req.url==='/host'){
+ const sources=await research(enriched)
+ if(controller.signal.aborted||res.destroyed)return
+ const resData=await djHost(enriched,controller.signal)
+ if(sources.length)resData.sources=sources
+ if(controller.signal.aborted||res.destroyed)return
+ return send(200,resData)
+}
+const plan=await program(enriched,controller.signal)
 send(200,{plan})
-}catch(e){send([400,409,503,504].includes(e.status)?e.status:502,{})}
-}).listen(8786,'127.0.0.1',()=>console.log('暮湾电台 http://'+host))
-for(const sig of ['SIGINT','SIGTERM'])process.on(sig,()=>{shutdownVoice();process.exit(0)})
+}catch(e){send([400,401,409,413,503,504].includes(e.status)?e.status:502,{})}
+}).listen(port,'127.0.0.1',()=>{
+ console.log('暮湾电台 http://'+host)
+ if(process.env.RADIO_NO_WARMUP!=='1')warmupVoice()
+})
+for(const sig of ['SIGINT','SIGTERM'])process.on(sig,()=>{shutdownRadio();shutdownVoice();process.exit(0)})

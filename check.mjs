@@ -55,3 +55,32 @@ const paused=gateway(()=>({search:async()=>({body:{code:-460}})}))
 assert.equal((await paused('/music/search',send,'测试')).status,429)
 assert.equal((await paused('/music/similar/17',send)).data.source,'local')
 console.log('PASS search, similarity, LRC timeline, themes, privacy, pause')
+let simiCalls=0
+const extGw=gateway(()=>({
+ simi_song:async({id})=>{simiCalls++;return {body:{code:200,songs:[{id:Number(id),name:'种子曲',artists:[{name:'甲'}]},{id:Number(id)+100,name:'站外相似'+id,artists:[{name:'乙'}],fee:0},{id:201,name:'重复曲',artists:[{name:'丙'}],fee:0}]}}}
+}))
+const d1=await extGw('/music/discover',send,{seeds:['101','102']})
+assert.equal(d1.status,200);assert.equal(d1.data.cached,false);assert.equal(simiCalls,2)
+assert.equal(d1.data.songs.length,2)
+assert(d1.data.songs.every(s=>s.externalSource==='相似推荐'&&s.id!=='101'&&s.id!=='102'))
+const d2=await extGw('/music/discover',send,{seeds:['101','102']})
+assert.equal(d2.data.cached,true);assert.equal(simiCalls,2)
+const extBlocked=gateway(()=>({simi_song:async()=>({body:{code:-460}})}))
+assert.equal((await extBlocked('/music/discover',send,{seeds:['101']})).status,429)
+assert.equal((await extBlocked('/music/discover',send,{seeds:['101']})).data.source,'local')
+console.log('PASS outside-playlist discover pool, dedup, cache and -460 guard')
+
+const noteApi=gateway(()=>({
+ song_detail:async({ids,timeout,cookie})=>{
+  assert.equal(timeout,3000);assert.equal(cookie,undefined)
+  if(ids==='88')throw {body:{code:-460}}
+  return {body:{code:200,songs:[{id:12,name:'例曲',ar:[{name:'甲'}],al:{name:'样本'},publishTime:Date.UTC(2010,2,4),private:'drop'}]}}
+ },
+ lyric:async()=>({body:{code:200,lrc:{lyric:'[00:00.00]作词：甲\n[00:01]作曲 : 乙\n[00:02]编曲：丙\n[00:03]普通歌词'}}})
+}))
+assert.deepEqual((await noteApi('/music/notes/12',send)).data,{id:'12',title:'例曲',artist:'甲',fee:null,year:2010,album:'样本'})
+assert.equal((await noteApi('/music/notes/13',send)).status,422)
+assert.deepEqual((await noteApi('/music/lyric/12',send)).data.credits,{lyricist:'甲',composer:'乙',arranger:'丙'})
+assert.equal((await noteApi('/music/notes/88',send)).status,429)
+assert.equal((await noteApi('/music/notes/12',send)).data.source,'local')
+console.log('PASS credits, record identity, metadata allowlist and pause')

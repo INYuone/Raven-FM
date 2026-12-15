@@ -5,5 +5,9 @@ radio-events.jsonl
 .DS_Store
 
 .radio-keychain
+.radio-profile.json
+.radio-memory.json
 .qwen-env/
 .qwen-model/
+.buddy-cli/
+

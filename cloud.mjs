@@ -1,7 +1,19 @@
+import {portrait,stripInternalCache} from './portrait.mjs'
 import {account} from './account.mjs'
-import {songList,analyze} from './discovery.mjs'
-export function gateway(load,record=()=>{},store){
+import {songList,analyze,trackInfo,credits} from './discovery.mjs'
+export function gateway(load,record=()=>{},store,options={}){
  const session=account(store)
+ const profileStore=options.profileStore||null
+ const onAccountChange=typeof options.onAccountChange==='function'?options.onAccountChange:null
+ const cacheTtlMs=options.portraitCacheTtlMs??86400000
+ const cooldownMs=options.portraitCooldownMs??0
+ const portraitDelayMs=options.portraitDelayMs??0
+ const discoverCacheTtlMs=options.discoverCacheTtlMs??21600000
+ const discoverCooldownMs=options.discoverCooldownMs??0
+ // Do NOT auto-load any previous account's private portrait before confirming login identity.
+ let activeAccountKey=null
+ let cachedPortrait=null
+ const discoverCache=new Map()
  let busy=false,blocked=false
  const events=[]
  function note(stage,result){
@@ -11,11 +23,38 @@ export function gateway(load,record=()=>{},store){
  }
  function handleStatus(){return blocked}
  async function handle(path,send,query,tab){
- const match=/^\/music\/(qr|cancel|restore|check|disconnect|search|(?:lyric|similar)\/[1-9]\d{0,15}|sync(?:\/[1-9]\d{0,15})?|play\/\d{1,16})$/.exec(path)
+ const match=/^\/music\/(portrait|discover|qr|cancel|restore|check|disconnect|search|(?:lyric|similar|notes)\/[1-9]\d{0,15}|sync(?:\/[1-9]\d{0,15})?|play\/\d{1,16})$/.exec(path)
  const fail=(code,message)=>send(code,{message})
  if(!match)return fail(404,'未知操作')
  if(match[1]==='search'&&(typeof query!=='string'||!query.trim()||query.length>80))return fail(400,'请输入 1 到 80 字的歌名或歌手。')
- if(['disconnect','cancel','restore'].includes(match[1]))return session.run(match[1],tab,null,send)
+ if(['disconnect','cancel','restore'].includes(match[1])){
+  if(match[1]==='disconnect'){
+   if(activeAccountKey)discoverCache.delete(activeAccountKey)
+   activeAccountKey=null
+   cachedPortrait=null
+   profileStore?.unbindTab?.(tab)
+   try{onAccountChange?.('default')}catch{}
+   return session.run(match[1],tab,null,send)
+  }
+  if(match[1]==='restore'){
+   return session.run(match[1],tab,null,(status,data)=>{
+    if(status===200&&data?.state==='connected'){
+     const bound=profileStore?.accountForTab?.(tab)||null
+     if(bound){
+      activeAccountKey=bound
+      cachedPortrait=profileStore?.load?.(bound)||null
+      try{onAccountChange?.(bound)}catch{}
+     }
+    }else if(status===200&&data?.state==='off'){
+     activeAccountKey=null
+     cachedPortrait=null
+     try{onAccountChange?.('default')}catch{}
+    }
+    return send(status,data)
+   })
+  }
+  return session.run(match[1],tab,null,send)
+ }
  if(blocked){note('local','paused');return send(429,{source:'local',message:'本机已暂停，本次没有请求网易云。'})}
  if(busy)return fail(409,'有请求正在进行，请稍后再点。')
  busy=true
@@ -26,9 +65,9 @@ export function gateway(load,record=()=>{},store){
  stage='login_qr'
  return await session.run(match[1],tab,api,send)
  }
- async function call(method,params){
+ async function call(method,params,timeout=12000){
  stage=method
- const response=await api[method]({...params,timeout:12000,randomCNIP:false})
+ const response=await api[method]({...params,timeout,randomCNIP:false})
  if(response.body?.code!==200)throw response
  if(method!=='song_url')note(stage,'ok')
  return response.body
@@ -38,20 +77,83 @@ export function gateway(load,record=()=>{},store){
  const data=await call('search',{keywords:query.trim(),type:1,limit:20})
  return send(200,{songs:songList(data.result?.songs)})
  }
+ if(action==='discover'){
+  const cacheKey=activeAccountKey||'default'
+  const force=Boolean(query&&typeof query==='object'&&query.force)
+  const seeds=Array.isArray(query?.seeds)?query.seeds.map(String).filter(id=>/^[1-9]\d{0,15}$/.test(id)).slice(0,3):[]
+  const prev=discoverCache.get(cacheKey)||null
+  const now=Date.now()
+  if(prev&&!force&&now-prev.time<discoverCacheTtlMs){
+   return send(200,{...prev,cached:true})
+  }
+  if(prev&&force&&discoverCooldownMs>0&&now-prev.time<discoverCooldownMs){
+   return send(200,{...prev,cached:true,cooldown:true})
+  }
+  if(tab&&!session.credentials(tab)){
+   try{await session.run('restore',tab,null,(status,data)=>({status,data}))}catch{}
+  }
+  const cookie=session.credentials(tab)||null
+  const seen=new Set(seeds),songs=[],sources=[]
+  const collect=(raw,sourceLabel,cap=15)=>{
+   let added=0
+   for(const s of songList(raw)){
+    if(seen.has(s.id))continue
+    seen.add(s.id)
+    songs.push({...s,externalSource:sourceLabel})
+    added++
+    if(added>=cap||songs.length>=40)break
+   }
+   if(added>0&&!sources.includes(sourceLabel))sources.push(sourceLabel)
+  }
+  const tryApi=async(method,params,timeout=6000)=>{
+   try{return await call(method,params,timeout)}
+   catch(e){
+    const code=Number(e?.body?.code??e?.response?.data?.code??e?.code)
+    if(code===-460)throw e
+    return null
+   }
+  }
+  if(cookie){
+   const rec=await tryApi('recommend_songs',{cookie})
+   if(rec)collect(rec.data?.dailySongs||rec.recommend,'每日推荐',16)
+   if(portraitDelayMs>0)await new Promise(r=>setTimeout(r,Math.min(120,portraitDelayMs)))
+   const fmRes=await tryApi('personal_fm',{cookie})
+   if(fmRes)collect(fmRes.data,'私人FM',10)
+  }
+  for(const sid of seeds.slice(0,2)){
+   if(songs.length>=40)break
+   if(portraitDelayMs>0)await new Promise(r=>setTimeout(r,Math.min(120,portraitDelayMs)))
+   const sim=await tryApi('simi_song',{id:sid,limit:12})
+   if(sim)collect(sim.songs,'相似推荐',12)
+  }
+  if(!songs.length&&prev){
+   return send(200,{...prev,cached:true})
+  }
+  const result={songs,sources,time:now,cached:false}
+  if(songs.length)discoverCache.set(cacheKey,result)
+  note('discover',songs.length?`ok(${songs.length})`:'empty')
+  return send(200,result)
+ }
  if(action==='similar'){
  const data=await call('simi_song',{id:target,limit:20})
  return send(200,{songs:songList(data.songs,target)})
  }
+ if(action==='notes'){
+ const data=await call('song_detail',{ids:target},3000)
+ const song=data.songs?.find(s=>String(s.id)===target)
+ if(!song?.name)return fail(422,'未取得对应歌曲的资料。')
+ return send(200,trackInfo(song))
+ }
  if(action==='lyric'){
  const data=await call('lyric',{id:target})
- return send(200,data.nolyric?{lines:[],tags:[]}:analyze(data.lrc?.lyric||''))
+ return send(200,data.nolyric?{lines:[],tags:[]}:{...analyze(data.lrc?.lyric||''),credits:credits(data.lrc?.lyric)})
  }
  if(match[1].startsWith('sync')){
  const id=match[1].split('/')[1]||'70679657'
  const {playlist:p}=await call('playlist_detail',{id})
  if(!p||p.id!=null&&String(p.id)!==id)return fail(422,'歌单不可读或编号不匹配，原缓存已保留。')
  const map=new Map(),ids=[...new Set((p.trackIds?.length?p.trackIds:p.tracks||[]).map(s=>String(s.id)).filter(id=>/^\d{1,16}$/.test(id)))]
- function add(s){if(s.name)map.set(String(s.id),{id:String(s.id),title:s.name,fee:s.fee??null,artist:(s.ar||s.artists||[]).map(x=>x.name).join(' / ')})}
+ function add(s){if(s.name)map.set(String(s.id),trackInfo(s))}
  for(const song of p.tracks||[])add(song)
  const missing=ids.filter(id=>!map.has(id))
  for(let n=0;n<missing.length;n+=100){
@@ -69,6 +171,51 @@ export function gateway(load,record=()=>{},store){
  }
  const cookie=session.credentials(tab)
  if(tab&&!cookie)return send(401,{message:'本机登录已失效，请重新扫码。'})
+ if(action==='portrait'){
+ if(!cookie)return fail(401,'请先连接网易云账号。')
+ if(!cachedPortrait&&tab){
+  const bound=profileStore?.accountForTab?.(tab)||null
+  if(bound){
+   activeAccountKey=bound
+   cachedPortrait=profileStore?.load?.(bound)||null
+   try{onAccountChange?.(bound)}catch{}
+  }
+ }
+ const force=Boolean(query&&typeof query==='object'&&query.force)
+ const full=Boolean(query&&typeof query==='object'&&query.full)
+ const incremental=Boolean(force&&!full&&cachedPortrait)
+ const now=Date.now()
+ if(cachedPortrait&&!force&&now-cachedPortrait.time<cacheTtlMs){
+  return send(200,{...stripInternalCache(cachedPortrait),cached:true})
+ }
+ if(cachedPortrait&&force&&cooldownMs>0&&now-cachedPortrait.time<cooldownMs){
+  const waitSec=Math.max(1,Math.ceil((cooldownMs-(now-cachedPortrait.time))/1000))
+  return send(429,{source:'cooldown',message:`画像刚刚更新过，为避免触发风控，请 ${waitSec} 秒后再刷新。`,portrait:stripInternalCache(cachedPortrait)})
+ }
+ try{
+ const result=await portrait(async(method,params)=>{
+  if(session.credentials(tab)!==cookie)throw {code:401}
+  return call(method,{...params,cookie},4000)
+ },{delayMs:portraitDelayMs,incremental,previous:cachedPortrait})
+ if(session.credentials(tab)!==cookie)return fail(401,'已断开登录。')
+ if(result.accountKey&&result.accountKey!==activeAccountKey){
+  activeAccountKey=result.accountKey
+  try{onAccountChange?.(activeAccountKey)}catch{}
+ }
+ cachedPortrait=result
+ profileStore?.save?.(result,activeAccountKey)
+ if(tab&&activeAccountKey)profileStore?.bindTab?.(tab,activeAccountKey)
+ return send(200,{...stripInternalCache(result),cached:false})
+ }catch(e){
+  const code=Number(e?.body?.code??e?.response?.data?.code??e?.code)
+  if(code===-460)throw e
+  if([301,302,401].includes(code)){
+   if(session.credentials(tab)===cookie){session.clear();activeAccountKey=null;cachedPortrait=null;try{onAccountChange?.('default')}catch{}}
+   return fail(401,'本机授权不可用，请重新连接。')
+  }
+  return send(502,{message:'暂时读不到网易云音乐资料，已保留上次有效画像。',portrait:stripInternalCache(cachedPortrait)})
+ }
+ }
  const {data}=await call('song_url',{id,br:128000,...(cookie?{cookie}:{})})
  if(cookie&&session.credentials(tab)!==cookie)return send(401,{message:'已断开登录。'})
  const item=data?.[0]
@@ -88,5 +235,8 @@ export function gateway(load,record=()=>{},store){
  }
  handle.events=()=>events.slice()
  handle.blocked=handleStatus
+ handle.cachedPortrait=()=>activeAccountKey?stripInternalCache(cachedPortrait):null
+ handle.activeAccountKey=()=>activeAccountKey
+ handle.clearPortrait=()=>{cachedPortrait=null;profileStore?.clear?.(activeAccountKey)}
  return handle
 }

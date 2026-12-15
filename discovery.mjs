@@ -1,10 +1,31 @@
+// Track timestamps can describe a reissue. Never present them as a writing date.
+export function trackInfo(s){
+ const a=s.al||s.album||{}
+ const album=typeof a.name==='string'?a.name.trim().slice(0,100):''
+ const date=Number(a.publishTime||s.publishTime)
+ const year=Number.isSafeInteger(date)&&date>1e11&&date<=Date.now()+86400000?new Date(date+28800000).getUTCFullYear():null
+ const info={id:String(s.id),title:s.name,artist:(s.ar||s.artists||[]).map(a=>a.name).join(' / '),fee:s.fee??null}
+ if(album)info.album=album
+ if(year)info.year=year
+ return info
+}
+export function credits(text){
+ const result={}
+ for(const line of String(text||'').slice(0,2200).split(/\r?\n/)){
+  const m=line.replace(/^(?:\[[\d:.]+\]\s*)+/,'').trim().match(/^(作词|作曲|编曲|词|曲|composer|lyricist)\s*[:：]\s*([^<>\[\]\x00-\x1f]{1,52})$/i)
+  if(!m||/未知|佚名|不详|暂无|https?:|@|版权|禁止|出品/i.test(m[2]))continue
+  const key=/^(作曲|曲|composer)$/i.test(m[1])?'composer':m[1]==='编曲'?'arranger':'lyricist'
+  result[key]??=m[2].trim()
+ }
+ return result
+}
 export function songList(raw,exclude){
  const seen=new Set([exclude]),songs=[]
  for(const s of raw||[]){
  const id=String(s.id)
  if(!/^[1-9]\d{0,15}$/.test(id)||seen.has(id)||!s.name)continue
  seen.add(id)
- songs.push({id,title:s.name,artist:(s.ar||s.artists||[]).map(a=>a.name).join(' / '),fee:s.fee??null})
+ songs.push(trackInfo(s))
  if(songs.length===20)break
  }
  return songs

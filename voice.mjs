@@ -13,13 +13,13 @@ const qwenWorkerScript=join(root,'qwen-tts-worker.py')
 
 const sayVoices=new Map([
  ['ting','Tingting'],
+ ['samantha','Samantha'],
  ['mei','Meijia'],
  ['reed','Reed (中文（中国大陆）)']
 ])
 
 const qwenVoices=new Map([
  ['qwen:serena',{speaker:'serena',language:'chinese',fallback:'ting'}],
- ['qwen:vivian',{speaker:'vivian',language:'chinese',fallback:'ting'}],
  ['qwen:aiden',{speaker:'aiden',language:'auto',fallback:'reed'}]
 ])
 
@@ -29,10 +29,36 @@ const rateInstructs=new Map([
  [215,'语速轻快明朗，像私人电台主播愉快播报']
 ])
 
+const sceneTones=new Map([
+ ['黄昏','带着傍晚日落余晖的温暖松弛感'],
+ ['夜晚','声音轻柔沉静，适合深夜陪伴'],
+ ['白天','清爽明朗，带着午后阳光的活力'],
+ ['雨天','轻声舒缓，像雨夜窗边轻声聊天'],
+ ['雪天','安静柔和，带着冬日壁炉般的暖意']
+])
+
+const enRateInstructs=new Map([
+ [165,'Speak slowly and softly like a relaxed late-night FM radio host'],
+ [190,'Speak naturally and warmly like a friendly private FM radio host'],
+ [215,'Speak at an upbeat, breezy pace like a cheerful radio host']
+])
+
+const enSceneTones=new Map([
+ ['黄昏','with a warm golden-hour sunset mood'],
+ ['夜晚','with a calm, gentle midnight vibe'],
+ ['白天','with a bright, fresh afternoon energy'],
+ ['雨天','with a cozy, soft rainy-night intimacy'],
+ ['雪天','with a quiet, warm winter fireside feel']
+])
+
 export const qwenReady=existsSync(qwenPython)&&existsSync(join(qwenModel,'config.json'))&&existsSync(qwenWorkerScript)
 
 function cleanLine(line){
- return line.replace(/[\[\]\p{Cc}]/gu,' ').trim()
+ // Only send words to the voice model. Keep the original bubble text intact.
+ return line.replace(/[（(【\[<*]\s*(?:[轻微浅低偷大苦含干傻忍一]*笑(?:了|着|声|一声|一下|起来)?|带笑|笑着说|停顿|叹气|咯咯笑|laugh(?:s|ing|ter)?|chuckles?|giggles?|pause)\s*[）)】\]>*]/giu,' ')
+  .replace(/(?:哈{2,}|嘿{2,}|嘻{2,}|咯{3,}|\b(?:ha){2,}\b)[，,。！!…～~\s]*/giu,' ')
+  .replace(/[\[\]\p{Cc}\p{Extended_Pictographic}\uFE0F\u200D]/gu,' ')
+  .replace(/\s+/g,' ').trim()
 }
 
 function isAbort(err,signal){
@@ -119,6 +145,7 @@ class QwenWorker{
    const fail=err=>{
     clearTimeout(timer)
     if(!settled){settled=true;reject(err)}
+    if(this.proc!==proc)return
     const cur=this.pending
     this.pending=null
     if(cur)cur.reject(err)
@@ -199,6 +226,11 @@ class QwenWorker{
 
 const defaultWorker=new QwenWorker()
 
+export function warmupVoice(){
+ if(!qwenReady)return
+ defaultWorker.ensureReady().then(()=>defaultWorker.armIdle()).catch(()=>{})
+}
+
 export function shutdownVoice(){
  defaultWorker.close()
 }
@@ -206,32 +238,62 @@ export function shutdownVoice(){
 export function createVoiceRenderer({
  qwenAvailable=()=>qwenReady,
  runQwen=(req,signal)=>defaultWorker.synthesize(req,signal),
- runSay=runMacSay
+ runSay=runMacSay,
+ cacheSize=24
 }={}){
  let busy=0
- async function renderVoiceWithMeta({line,voice,rate},signal){
-  if(typeof line!=='string'||!line.trim()||line.length>120||(!sayVoices.has(voice)&&!qwenVoices.has(voice))||!rateInstructs.has(rate))
+ const cache=new Map()
+ function cacheGet(key){
+  if(!cache.has(key))return null
+  const val=cache.get(key)
+  cache.delete(key);cache.set(key,val)
+  return val
+ }
+ function cacheSet(key,val){
+  if(cacheSize<=0)return
+  if(cache.has(key))cache.delete(key)
+  cache.set(key,val)
+  if(cache.size>cacheSize)cache.delete(cache.keys().next().value)
+ }
+ async function renderVoiceWithMeta({line,voice,rate,scene},signal){
+  if(typeof line!=='string'||!line.trim()||line.length>120||(!sayVoices.has(voice)&&!qwenVoices.has(voice))||!rateInstructs.has(rate)||(scene!==undefined&&!sceneTones.has(scene)))
    throw Object.assign(new Error('invalid voice input'),{status:400})
+  const text=cleanLine(line)
+  if(!text||!/[\p{L}\p{N}]/u.test(text))throw Object.assign(new Error('empty line'),{status:400})
+  const cacheKey=JSON.stringify([voice,rate,scene||'',text])
+  const hit=cacheGet(cacheKey)
+  if(hit)return hit
   if(busy>=2)throw Object.assign(new Error('voice busy'),{status:409})
   busy++
   try{
-   const text=cleanLine(line)
-   if(!text)throw Object.assign(new Error('empty line'),{status:400})
    if(qwenVoices.has(voice)){
     const spec=qwenVoices.get(voice)
+    const useEn=spec.speaker==='aiden'&&!/[\u4e00-\u9fff]/.test(text)
     if(qwenAvailable()){
      try{
-      const wav=await runQwen({line:text,speaker:spec.speaker,language:spec.language,instruct:rateInstructs.get(rate)},signal)
-      return {wav:checkWav(wav),engine:'qwen'}
+      const language=useEn?'english':spec.language
+      const base=useEn?enRateInstructs.get(rate):rateInstructs.get(rate)
+      const tone=scene&&useEn?enSceneTones.get(scene):''
+      const style=tone?(useEn?`${base}, ${tone}`:`${base}，${tone}`):base
+      const instruct=style+(useEn?'. Read only the written words, in a clear steady voice.':'。保持同一位主播的自然音色和稳定语速，普通话，咬字清楚，只朗读原文。')
+      const wav=await runQwen({line:text,speaker:spec.speaker,language,instruct},signal)
+      if(signal?.aborted)throw abortError()
+      const out={wav:checkWav(wav),engine:'qwen'}
+      cacheSet(cacheKey,out)
+      return out
      }catch(err){
       if(isAbort(err,signal))throw err
+      // Avoid switching to a different speaker halfway through a Chinese programme.
+      if(spec.language==='chinese')throw Object.assign(err,{status:503})
      }
     }
-    const wav=await runSay({line:text,voice:spec.fallback,rate},signal)
+    const wav=await runSay({line:text,voice:useEn?'samantha':spec.fallback,rate},signal)
     return {wav:checkWav(wav),engine:'say-fallback'}
    }
    const wav=await runSay({line:text,voice,rate},signal)
-   return {wav:checkWav(wav),engine:'say'}
+   const out={wav:checkWav(wav),engine:'say'}
+   cacheSet(cacheKey,out)
+   return out
   }finally{
    busy--
   }

@@ -1,0 +1,153 @@
+import assert from 'node:assert/strict'
+import {mkdtempSync,rmSync,statSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {createMemoryStore,BEHAVIOR_WEIGHTS} from './memory.mjs'
+
+const dir=mkdtempSync(join(tmpdir(),'raven-memory-'))
+const file=join(dir,'memory.json')
+try{
+ const now=Date.UTC(2026,11,13,22,0,0)
+ const store=createMemoryStore(file)
+
+ // Verify exact behavior weight table
+ assert.equal(BEHAVIOR_WEIGHTS.fav,5)
+ assert.equal(BEHAVIOR_WEIGHTS.repeat,4)
+ assert.equal(BEHAVIOR_WEIGHTS.request,3)
+ assert.equal(BEHAVIOR_WEIGHTS.full,2)
+ assert.equal(BEHAVIOR_WEIGHTS.half,1)
+ assert.equal(BEHAVIOR_WEIGHTS.skip,-2)
+ assert.equal(BEHAVIOR_WEIGHTS.dislike,-5)
+
+ // Add long-term, contextual, and short-term preferences
+ const p1=store.addPreference({kind:'longTerm',polarity:'like',text:'喜欢有点慵懒的爵士',tags:['爵士','舒缓','非法标签'],source:'chat'},now)
+ assert.equal(p1.kind,'longTerm')
+ assert.deepEqual(p1.tags,['爵士','舒缓'])
+ const p2=store.addPreference({kind:'longTerm',polarity:'dislike',text:'不太喜欢摇滚',tags:['摇滚'],source:'manual'},now)
+ const pCtx=store.addPreference({kind:'contextual',polarity:'dislike',context:'工作',text:'工作时尽量不要放有人声的歌',tags:['人声','专注'],source:'chat'},now)
+ assert.equal(pCtx.kind,'contextual')
+ assert.equal(pCtx.context,'工作')
+ const p3=store.addPreference({kind:'shortTerm',polarity:'mood',text:'今晚有点累想听安静的',tags:['舒缓'],source:'chat',ttlHours:12},now)
+ assert(p3.expiresAt===now+12*3600000)
+
+ // Dedup same text updates instead of duplicating
+ const p1Dup=store.addPreference({kind:'longTerm',polarity:'like',text:'喜欢有点慵懒的爵士',tags:['钢琴']},now+1000)
+ assert.equal(p1Dup.id,p1.id)
+ assert(p1Dup.tags.includes('钢琴'))
+
+ // File permissions 0o600
+ assert.equal(statSync(file).mode&0o777,0o600)
+
+ // Behavior weights + single-play dedup (half -> full upgrades +1 -> +2 total, not +3)
+ const rHalf=store.recordBehavior({type:'half',key:'n:1001',playId:'p1',slot:3,scene:'夜晚',channel:1,tags:['爵士','舒缓']},now)
+ assert.equal(rHalf.recorded,true)
+ assert.equal(rHalf.delta,1)
+ assert.equal(rHalf.trackScore,1)
+ const rHalfDup=store.recordBehavior({type:'half',key:'n:1001',playId:'p1',slot:3,scene:'夜晚',channel:1,tags:['爵士']},now+5000)
+ assert.equal(rHalfDup.recorded,false)
+ const rFull=store.recordBehavior({type:'full',key:'n:1001',playId:'p1',slot:3,scene:'夜晚',channel:1,tags:['爵士','舒缓']},now+30000)
+ assert.equal(rFull.recorded,true)
+ assert.equal(rFull.delta,1) // Net upgrade from +1 to +2
+ assert.equal(rFull.trackScore,2)
+ const rFullDup=store.recordBehavior({type:'full',key:'n:1001',playId:'p1',slot:3,scene:'夜晚',channel:1,tags:['爵士']},now+31000)
+ assert.equal(rFullDup.recorded,false)
+
+ // Repeat (+4), fav (+5), request (+3), dislike (-5)
+ const rRep=store.recordBehavior({type:'repeat',key:'n:1001',playId:'p2',slot:3,scene:'夜晚',channel:1,tags:['爵士']},now+60000)
+ assert.equal(rRep.trackScore,6)
+ const rFav=store.recordBehavior({type:'fav',key:'n:1001',playId:'p2',slot:3,scene:'夜晚',channel:1,tags:['爵士']},now+61000)
+ assert.equal(rFav.trackScore,11)
+ const rFavDup=store.recordBehavior({type:'fav',key:'n:1001',playId:'p2',slot:3,scene:'夜晚',channel:1,tags:['爵士']},now+62000)
+ assert.equal(rFavDup.recorded,false)
+ const rReq=store.recordBehavior({type:'request',key:'n:1003',playId:'p3',slot:1,scene:'白天',channel:0,tags:['流行']},now+63000)
+ assert.equal(rReq.trackScore,3)
+ const rDislike=store.recordBehavior({type:'dislike',key:'n:1004',playId:'p4',slot:1,scene:'白天',channel:0,tags:['摇滚']},now+64000)
+ assert.equal(rDislike.trackScore,-5)
+
+ // Non-manual / failed / auto skips MUST NOT count as dislike
+ assert.equal(store.recordBehavior({type:'skip',key:'n:1002',playId:'p5',failed:true},now+100000).recorded,false)
+ assert.equal(store.recordBehavior({type:'skip',key:'n:1002',playId:'p6',auto:true},now+101000).recorded,false)
+ assert.equal(store.recordBehavior({type:'skip',key:'n:1002',playId:'p7',manual:false},now+102000).recorded,false)
+ const rSkip=store.recordBehavior({type:'skip',key:'n:1002',playId:'p8',manual:true,slot:3,scene:'夜晚',channel:1,tags:['轻快']},now+120000)
+ assert.equal(rSkip.recorded,true)
+ assert.equal(rSkip.delta,-2)
+ assert.equal(rSkip.trackScore,-2)
+
+ store.recordRecommendations(['n:1001','n:1003'],'kuro',now+130000)
+
+ // Summary for GPT is sanitized (no raw keys) and includes contextualHabits
+ const summary=store.summaryForGpt(now+140000,{slot:3,scene:'夜晚',consecutiveSkips:3})
+ assert.deepEqual(summary.longTermLikes,['喜欢有点慵懒的爵士'])
+ assert.deepEqual(summary.longTermDislikes,['不太喜欢摇滚'])
+ assert.deepEqual(summary.contextualHabits,['[工作] 工作时尽量不要放有人声的歌'])
+ assert.deepEqual(summary.shortTermMoods,['今晚有点累想听安静的'])
+ assert(summary.slotHabits.includes('爵士'))
+ assert.equal(summary.recentBehavior.recentFullCount,1)
+ assert.equal(summary.recentBehavior.recentRepeatCount,1)
+ assert.equal(summary.recentBehavior.consecutiveSkips,3)
+ assert(!JSON.stringify(summary).includes('n:1001'))
+
+ // Conflict resolution: "现在又开始喜欢摇滚了" replaces old "不太喜欢摇滚"
+ const conflictRes=store.applyMemoryUpdates([{action:'add',kind:'longTerm',polarity:'like',text:'现在又开始喜欢摇滚了',tags:['摇滚']}],now+145000)
+ assert.equal(conflictRes.applied.length,1)
+ assert.equal(conflictRes.replaced.length,1)
+ assert.equal(conflictRes.replaced[0].id,p2.id)
+ assert(!store.get(now+146000).preferences.some(p=>p.id===p2.id))
+ assert(store.get(now+146000).preferences.some(p=>p.text==='现在又开始喜欢摇滚了'))
+
+ // Natural deletion: "忘掉之前说的那个偏好" removes latest updated preference
+ const delRes=store.applyMemoryUpdates([{action:'delete',target:'之前说的那个偏好'}],now+147000)
+ assert.equal(delRes.deleted.length,1)
+ assert.equal(delRes.deleted[0].text,'现在又开始喜欢摇滚了')
+
+ // Targeted deletion by keyword
+ const delCtx=store.applyMemoryUpdates([{action:'delete',kind:'contextual',target:'工作'}],now+148000)
+ assert.equal(delCtx.deleted.length,1)
+ assert.equal(delCtx.deleted[0].id,pCtx.id)
+
+ // Short-term TTL expiry after 13 hours; long-term persists
+ const later=now+13*3600000
+ const afterExpiry=store.summaryForGpt(later,{slot:3,scene:'夜晚'})
+ assert.deepEqual(afterExpiry.shortTermMoods,[])
+ assert.deepEqual(afterExpiry.longTermLikes,['喜欢有点慵懒的爵士'])
+
+ // Account isolation
+ store.setAccount('acct_second',now+150000)
+ assert.equal(store.get(now+150000).preferences.length,0)
+ store.addPreference({kind:'longTerm',polarity:'like',text:'第二账号偏好电子音乐'},now+151000)
+ assert.equal(store.get(now+151000).preferences.length,1)
+ store.setAccount('default',now+152000)
+ assert(store.get(now+152000).preferences.some(p=>p.text==='喜欢有点慵懒的爵士'))
+ assert(!store.get(now+152000).preferences.some(p=>p.text.includes('第二账号')))
+
+ // Restart persistence (p3 expired at later, p1 persists)
+ const reloaded=createMemoryStore(file,'default')
+ const loadedState=reloaded.get(now+153000)
+ assert.equal(loadedState.preferences.length,1)
+ assert.equal(loadedState.preferences[0].id,p1.id)
+ assert.equal(loadedState.behaviors.repeats[0].count,1)
+ assert.equal(loadedState.behaviors.trackScores['n:1001'].score,11)
+ assert.equal(loadedState.recentRecommended.length,2)
+ reloaded.setAccount('acct_second',now+153000)
+ assert.equal(reloaded.get(now+153000).preferences[0].text,'第二账号偏好电子音乐')
+ reloaded.setAccount('default',now+153000)
+
+ // Update & delete & clear
+ reloaded.addPreference({kind:'shortTerm',polarity:'mood',text:'临时测试情绪'},now+153500)
+ assert.equal(reloaded.get(now+153600).preferences.length,2)
+ const updated=reloaded.updatePreference(p1.id,{text:'喜欢舒缓爵士与钢琴',polarity:'like'},now+154000)
+ assert.equal(updated.text,'喜欢舒缓爵士与钢琴')
+ reloaded.clear('shortTerm',now+170000)
+ assert.equal(reloaded.get(now+170000).preferences.length,1)
+ reloaded.clear('all',now+180000)
+ assert.equal(reloaded.get(now+180000).preferences.length,0)
+ assert.equal(reloaded.get(now+180000).recentRecommended.length,0)
+
+ console.log('PASS persistent memory store, 7 weights, playId dedup, 3-tier memory, conflict/delete, isolation, restart')
+}finally{
+ rmSync(dir,{recursive:true,force:true})
+}
+const failing=createMemoryStore(join(dir,'missing','store.json'))
+assert.throws(()=>failing.applyMemoryUpdates([{action:'add',kind:'longTerm',text:'喜欢爵士乐'}]),/Memory write failed/)
+assert.equal(failing.get().preferences.length,0)
+console.log('PASS failed memory write rollback')
