@@ -11,6 +11,8 @@ const clips=new Map(['meow','purr'].map(kind=>{
 }))
 const page=readFileSync(new URL('index.html',import.meta.url))
 import {acquireRadio,shutdownRadio,ready,engines,program,chat,opening,host as djHost} from './dj.mjs'
+import {interview,readProfile,listenerSummary} from './profile.mjs'
+const personal=readProfile(),survey=interview()
 const port=Number(process.env.PORT)||8786
 const host='127.0.0.1:'+port
 import {gateway} from './cloud.mjs'
@@ -116,9 +118,11 @@ if(req.url.startsWith('/music/')&&isSameOriginJson){
 }
 
 if((!['/dj','/chat','/voice','/opening','/host'].includes(req.url))||!isSameOriginJson)return send(403,{})
-if(req.url!=='/voice'&&!ready)return send(503,{})
+
 try{
 const data=await readJson(req,req.url==='/voice'?1024:64000)
+if(req.url==='/chat'&&Object.hasOwn(data,'survey'))return send(200,survey(data))
+if(req.url!=='/voice'&&!ready)return send(503,{})
 const controller=new AbortController()
 res.on('close',()=>{if(!res.writableEnded)controller.abort()})
 if(req.url==='/voice'){
@@ -126,7 +130,7 @@ if(req.url==='/voice'){
  res.writeHead(200,{'Content-Type':'audio/wav','Cache-Control':'no-store','X-Voice-Engine':engine})
  return res.end(wav)
 }
-const enriched={...data}
+const enriched={...data,listener:listenerSummary(personal)}
 if(data.usePortrait!==false&&!enriched.profile){
  const cached=cloud.cachedPortrait()
  if(cached?.gptSummary)enriched.profile=cached.gptSummary

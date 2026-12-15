@@ -2831,11 +2831,26 @@ function showChatOverlay(){
  renderChat(true)
  scheduleChatAutoHide()
 }
+let surveyStep=null,surveyBusy=false,surveyAsked=false
+async function askListener(survey,q){
+ surveyBusy=true
+ try{
+  const res=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({survey,q}),signal:AbortSignal.timeout(3000)})
+  if(!res.ok)throw Error()
+  const info=await res.json()
+  if(!chatOpen)return
+  surveyStep=info.step??null
+  if(info.reply)saveTurn('assistant',info.reply,false)
+ }catch{if(q)saveTurn('assistant','档案保存未确认，请稍后查看。',false)}
+ finally{surveyBusy=false}
+}
 function openChatInput(){
+ if(!surveyAsked&&location.protocol==='http:'){surveyAsked=true;askListener('start')}
  showChatOverlay()
  $('#req').focus?.({preventScroll:true})
 }
 function hideChatOverlay(){
+ surveyStep=null
  clearChatTimer()
  chatOpen=false;chatHovering=false
  if(chatPinned){chatPinned=false;save('chatPinned',false)}
@@ -3041,6 +3056,8 @@ function startShow(){
 $('#runGPT').onclick=startShow
 $('#compose').onclick=()=>{$('#stationPanel').close();if(!ai.checked)return openSettings('voice');return startShow()}
 $('form').onsubmit=async e=>{e.preventDefault();let q=$('#req').value.trim();if(!q)return;if(composing&&!chatThinking)return;$('#req').value='';scheduleChatAutoHide()
+if(surveyBusy){$('#req').value=q;return}
+if(surveyStep!==null){saveTurn('user',q,false);return askListener(surveyStep,q)}
 // Chat in music mode can recommend, but playback requires a player gesture.
 if(!djMode){
  if(ai.checked)return talk(q)
