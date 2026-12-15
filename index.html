@@ -2423,6 +2423,7 @@ async function beginIntro(){
   if(job!==intro||(job.trackToken!=null&&job.trackToken!==token))return
   arm(45000)
   await job.clip.play()
+  if(job===intro&&job.opening)markOpening('voice')
   if(job===intro)job.onAir?.()
   if(job===intro&&!job.preview){
    voicing=true
@@ -5179,6 +5180,7 @@ function localOpeningGreeting(ctx){
  const fresh=candidates.filter(c=>!recentLines.includes(c))
  const greeting=(fresh.length?fresh:candidates)[Math.floor(Math.random()*(fresh.length?fresh.length:candidates.length))]
  const confirmLine=en?'Alright, pressing play.':['好，放给你听。','行，那我们开始吧。','收到，先听这首。'][Math.floor(Math.random()*3)]
+ if(hasLastProgram)return {greeting:(visitKind==='returning'?(en?'Long time no see. ':'好久不见。'):(en?'Welcome back. ':'回来啦。'))+(en?'Continue the last set or try a new one?':'接着上次听，还是换一组？'),confirmLine}
  return {greeting,confirmLine}
 }
 function renderOpeningPrompt(op,autoplayBlocked=false){
@@ -5188,7 +5190,7 @@ function renderOpeningPrompt(op,autoplayBlocked=false){
  $('#pick15').textContent='▶ 好啊，放吧'
  if($('#shuffleOpening15'))$('#shuffleOpening15').hidden=false
  if($('#requestOpening15'))$('#requestOpening15').hidden=false
- if($('#resumeLast15'))$('#resumeLast15').hidden=!(op.visitKind==='repeat_today'&&hasResumablePlayback())
+ if($('#resumeLast15'))$('#resumeLast15').hidden=!hasResumablePlayback()
  $('#pickPortrait15').hidden=true
  $('#guideSetup15').hidden=true
  welcome={opening:true,interactive:true,slot:timeSlot(),day:dayNumber()}
@@ -5311,6 +5313,17 @@ function resumeOpeningProgram(){
  }
  return runResumeOpening()
 }
+let openingStart=null
+function markOpening(stage){
+ if(openingStart!==null)console.debug('opening',stage,Math.round(performance.now()-openingStart),'ms')
+}
+function openingCopy(now,en,visit,weather,list,newCount){
+ openingStart=performance.now()
+ a.addEventListener?.('canplay',()=>markOpening('music'),{once:true})
+ const args={now,visitKind:visit.visitKind,weather,trackCount:list.length,newCount,hasLastProgram:hasResumablePlayback(),recentLines:visit.recentLines}
+ const zh=localOpeningGreeting(args)
+ return {...(en?localOpeningGreeting({...args,en}):zh),greetingZh:zh.greeting}
+}
 async function startInteractiveOpening(){
  if(!djMode)return
  if(userStarted||!a.paused||loading||composing)return
@@ -5327,16 +5340,17 @@ async function startInteractiveOpening(){
  const list=selectOpeningTracks()
  if(!list.length)return noOpeningTracks()
  const newCount=list.filter(x=>x.familiarity==='新发现'||x.familiarity==='站外新发现').length
- const fallbackCopy=localOpeningGreeting({now,en,visitKind:visit.visitKind,weather,trackCount:list.length,newCount,hasLastProgram:hasResumablePlayback(),recentLines:visit.recentLines})
+ const fallbackCopy=openingCopy(now,en,visit,weather,list,newCount)
  pendingOpening={
   awaiting:true,
-  greeting:fallbackCopy.greeting,
+  ...fallbackCopy,
   confirmLine:fallbackCopy.confirmLine,
   lang:en?'en':'zh',
   weather,
   visitKind:visit.visitKind,
   list
  }
+ renderOpeningPrompt(pendingOpening);markOpening("text")
  // Step 1: Kuro notices user, raises head & gently meows
  cat.goal=null;cat.pose='greet';cat.until=t+40
  speakBubble('喵～')
@@ -5364,10 +5378,6 @@ async function startInteractiveOpening(){
  const draft=showDraft?null:draftLead(list[0].i,list.map(x=>x.i),true)
  if(showDraft)pendingOpening.showDraft=showDraft
  if(draft){pendingOpening.draft=draft;openingAbort=draft.ctrl}
- pendingOpening.greeting=visit.visitKind==='repeat_today'?
-  (en?'Back again? I have another set ready. Shall we listen?':'回来啦？又挑了几首，现在一起听吗？'):
-  (en?'I picked a few records for you. Shall we go on air?':'挑了几首歌，想和你一起听。现在开播吗？')
- pendingOpening.greetingZh=visit.visitKind==='repeat_today'?'回来啦？又挑了几首，现在一起听吗？':'挑了几首歌，想和你一起听。现在开播吗？'
  const item=prefetchVoiceLine(pendingOpening.greeting,pendingOpening.lang)
  if(item)item.opening=true
  await meowPromise
@@ -5392,22 +5402,23 @@ async function startInteractiveOpening(){
  }
 }
 function buildOpeningPack(){
- const en=isEnglishVoice(),line=openingScript(new Date(),en)
- const list=selectOpeningTracks()
+ const now=new Date(),en=isEnglishVoice(),list=selectOpeningTracks()
+ const {greeting:line,greetingZh}=openingCopy(now,en,getVisitContext(now,true),resolveVirtualWeather(now),list,list.filter(x=>x.familiarity?.includes('新发现')).length)
+ rememberOpeningLine(line)
  return {
-  line,lang:en?'en':'zh',
-  list:openingQueue(list,line,en?'en':'zh')
+  line,greetingZh,lang:en?'en':'zh',
+  list:openingQueue(list,line,en?'en':'zh').map((r,i)=>i?r:{...r,sayZh:greetingZh})
  }
 }
 function showAutoplayOpeningPrompt(){
  const op=pendingOpening
  if(!op)return
  const box=$('#welcome15'),firstTrack=tracks[op.list[0].i]
- $('#greet15').textContent=(op.lang==='en'?openingScript(new Date(),false):op.line)+'（浏览器拦截了自动播放，点下方按钮即可立刻报时开播）'
+ $('#greet15').textContent=(op.greetingZh||op.line)+'（浏览器拦截了自动播放，点下方按钮即可立刻报时开播）'
  $('#pick15').textContent='▶ 开启今日电台 · '+firstTrack.name
  if($('#shuffleOpening15'))$('#shuffleOpening15').hidden=true
  if($('#requestOpening15'))$('#requestOpening15').hidden=true
- if($('#resumeLast15'))$('#resumeLast15').hidden=true
+ markOpening('text');if($('#resumeLast15'))$('#resumeLast15').hidden=!hasResumablePlayback()
  $('#pickPortrait15').hidden=!portraitData&&!ai.checked
  $('#guideSetup15').hidden=true
  welcome={opening:true,slot:timeSlot(),day:dayNumber()}

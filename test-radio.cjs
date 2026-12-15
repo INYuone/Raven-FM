@@ -372,7 +372,7 @@ assert(zhOpen.includes('12月13日')&&zhOpen.includes('10点48分')&&zhOpen.incl
 const enOpen=openingScript(sampleDate,true)
 assert(enOpen.includes('December 13')&&enOpen.includes('10:48')&&enOpen.includes('Raven FM'))
 const openPack=buildOpeningPack()
-assert(openPack.list.length>=1&&openPack.list[0].say.includes('暮湾电台'))
+assert(openPack.list.length>=1&&openPack.list[0].say===openPack.line&&openPack.greetingZh)
 console.log('PASS balanced familiarity/exploration pool, rec dedup, multi-dim portrait view, restrained skip tease, welcome guide, DJ opening broadcast')
 // v1.9.1 regression tests: stable playId across pause/resume/seek, auto-replay no repeat bonus, voice/cat conflict & chat interruption, enforcePlanRatio
 const recordedBehaviors=[]
@@ -479,6 +479,9 @@ const gSecond=localOpeningGreeting({now:new Date(2026,11,13,22,10,0),en:false,vi
 assert(gSecond.greeting.includes('又见面')||gSecond.greeting.includes('回来'))
 const gReturn=localOpeningGreeting({now:new Date(2026,11,18,20,0,0),en:false,visitKind:'returning',weather:wRain,trackCount:6,newCount:2})
 assert(gReturn.greeting.includes('好久不见')||gReturn.greeting.includes('几天'))
+assert.match(localOpeningGreeting({hasLastProgram:true}).greeting,/接着/)
+assert.doesNotMatch(localOpeningGreeting({visitKind:'repeat_today'}).greeting,/接着|继续/)
+assert.match(localOpeningGreeting({en:true,hasLastProgram:true}).greeting,/Continue/)
 // Weather persistence across refresh & overcast (阴天) phase=6
 phase=6;const wCloudy=weatherForPhase(6)
 assert.equal(wCloudy.label,'阴天')
