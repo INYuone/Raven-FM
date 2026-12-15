@@ -12,6 +12,8 @@ const clips=new Map(['meow','purr'].map(kind=>{
 const page=readFileSync(new URL('index.html',import.meta.url))
 import {acquireRadio,shutdownRadio,ready,engines,program,chat,opening,host as djHost} from './dj.mjs'
 import {interview,readProfile,listenerSummary} from './profile.mjs'
+import {weatherService} from './weather.mjs'
+const conditions=weatherService()
 const personal=readProfile(),survey=interview()
 const port=Number(process.env.PORT)||8786
 const host='127.0.0.1:'+port
@@ -69,6 +71,10 @@ if(req.method==='GET'&&req.url==='/memory')return send(200,memory.get())
 
 const isSameOriginJson=req.method==='POST'&&req.headers.origin==='http://'+host&&req.headers['content-type']==='application/json'
 
+if(req.url==='/weather'&&isSameOriginJson){
+ req.resume()
+ return send(200,{realWeather:await conditions.opening(personal.城市)})
+}
 // A same-origin page holds this connection until it closes or switches engines.
 if(req.url==='/radio/live'&&isSameOriginJson){
  req.resume()
@@ -139,7 +145,7 @@ if(req.url==='/voice'){
  res.writeHead(200,{'Content-Type':'audio/wav','Cache-Control':'no-store','X-Voice-Engine':engine})
  return res.end(wav)
 }
-const enriched={...data,listener:listenerSummary(personal)}
+const enriched={...data,realWeather:data.allowWeather===true?conditions.peek(personal.城市.replace(/市$/,"")):null,listener:listenerSummary(personal)}
 if(data.useMemory!==false&&['/opening','/chat'].includes(req.url))enriched.listener.topics=memory.get().topics.map(t=>t.text)
 if(data.usePortrait!==false&&!enriched.profile){
  const cached=cloud.cachedPortrait()

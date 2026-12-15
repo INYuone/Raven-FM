@@ -35,7 +35,7 @@ export function interview(path=file){
    if(/^(跳过|不答|算了|取消)$/.test(q)){step=-1;return {reply:'好，先听歌。'}}
    if(step===2){
     const [style,avoid]=q.split(/(?:不要聊|不想聊|别聊|不聊|不想提及)/,2)
-    writeProfileField('交流习惯',style,path)
+    writeProfileField('交流习惯',style.replace(/[，,。 ]+$/,''),path)
     if(avoid)writeProfileField('不想被提及的话题',avoid,path)
    }else writeProfileField(step?'城市':'称呼',q.replace(step?/^我(?:住)?在/:/^(?:你可以)?叫我/,'').replace(/吧$/,''),path)
    if(++step===3){step=-1;return {reply:'记下了，下次启动就会用上。'}}

@@ -362,6 +362,7 @@ body.mini{padding:0;min-height:100svh}
    <p id=discoverStatus style="font-size:12px;color:#cbbcd8;margin:2px 0 6px"></p>
    <p id=reason style="font-size:12px;color:#cbbcd8;margin:2px 0 6px"></p>
    <div class=row style="margin:6px 0"><button id=refreshDiscover class=ghost>✦ 刷新站外新歌</button><button id=compose class=ghost>✦ 手动 AI 编排</button><button id=normal class=ghost>切回听歌</button></div>
+   <label><input type=checkbox id=realConditions> 开场查真实天气（向 Open-Meteo 提供档案城市及市级坐标）</label>
    <label style="display:block;margin:4px 0 8px"><input type=checkbox id=onlyLocal> 仅推荐本地音乐</label>
    <pre id=recReport style="font:12px/1.6 monospace;white-space:pre-wrap;background:#18172e;padding:8px;border:1px solid #483f66;max-height:24vh;overflow:auto"></pre>
   </details>
@@ -1859,7 +1860,7 @@ function draftShow(candidateIndices,side='first',greetedRecently=false,ticket=nu
  else if(side==='first')activeShowDraft=draft
  else nextSideDraft=draft
  paintHost()
- draft.ready=fetch('/host',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,engine:engine.value}),signal:ctrl.signal})
+ draft.ready=fetch('/host',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,allowWeather:allowWeather(),engine:engine.value}),signal:ctrl.signal})
  .then(r=>{
   if(!r.ok){if(ticket)ticket.status=r.status;return null}
   return r.json()
@@ -2234,7 +2235,7 @@ function prefetchNextIntro(){
   const job={key:bKey,ctrl}
   session.bridgeAttempt=bKey
   bridgeInFlight=job
-  fetch('/host',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,engine:engine.value}),signal:ctrl.signal})
+  fetch('/host',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,allowWeather:allowWeather(),engine:engine.value}),signal:ctrl.signal})
    .then(r=>r.ok?r.json():null)
    .then(data=>{
     if(bridgeInFlight===job)bridgeInFlight=null
@@ -2961,7 +2962,7 @@ async function talk(q,direct=localChatReply(q,isEnglishVoice())){
    body.djMode=djMode
    body.nowPlaying=playingInfo()
    if(ref>=0)body.reference=tagSong(ref)
-   const res=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,engine:engine.value}),signal:ctrl.signal})
+   const res=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,allowWeather:allowWeather(),engine:engine.value}),signal:ctrl.signal})
    if(!res.ok)throw Object.assign(Error(),{status:res.status})
    result=await res.json()
    clearTimeout(waiting)
@@ -3332,7 +3333,7 @@ $('#health').onclick=async()=>{
  try{
  const d=await (await fetch('/events')).json()
  const log=d.events.map(x=>new Date(x.time).toLocaleTimeString()+' '+(stages[x.stage]||x.stage)+' · '+(outcomes[x.result]||x.result))
- box.textContent=['Raven FM 1.9.12 · '+(d.blocked?'本机已暂停':'未暂停'),'本次服务实际收到 -460 共 '+Number(d.blocked)+' 次','本页拦下 '+held+' 次播放请求',...log.slice(-8),...(!log.length?['当前还没有接口记录。']:[])].join('\n')
+ box.textContent=['Raven FM 3.0.0 · '+(d.blocked?'本机已暂停':'未暂停'),'本次服务实际收到 -460 共 '+Number(d.blocked)+' 次','本页拦下 '+held+' 次播放请求',...log.slice(-8),...(!log.length?['当前还没有接口记录。']:[])].join('\n')
  }catch{box.textContent='本机服务未连接。请通过启动电台.command 打开。'}
  box.textContent+='\n\n本页播放记录（刷新清空）\n'+(playback.join('\n')||'暂无记录，先播放一首歌。')
 }
@@ -3806,7 +3807,7 @@ function draftLead(i,order=listeningOrder(),greetedRecently=false){
   ...hostHistory(),
   usePortrait:$('#useCloud').checked,useMemory:$('#useMemory').checked
  }
- fetch('/host',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,engine:engine.value}),signal:ctrl.signal})
+ fetch('/host',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,allowWeather:allowWeather(),engine:engine.value}),signal:ctrl.signal})
  .then(r=>r.ok?r.json():null).then(data=>{
   const arr=Array.isArray(data?.lines)?data.lines:null
   if(!ctrl.signal.aborted&&arr&&arr.length>=3&&arr.length<=5&&arr.every(x=>x?.text&&x.text.length<=110&&(lang==='en'?!/[一-鿿]/.test(x.text):/[一-鿿]/.test(x.text)))){
@@ -3859,6 +3860,10 @@ async function presentLead(id){
  const lines=useAiLead?aiLines.map(x=>x.text):[...script.lines]
  const bubbleLines=lang!=='en'?lines:useAiLead?aiLines.map(x=>x.zh):
   leadScript(ix,localRow&&{...localRow,lang:'zh',say:localRow.sayZh},now,variant,false,false,true).lines
+ if(!useAiLead&&row?.autoGreeting&&row.say){
+  lines[0]=row.say
+  if(lang==='en')bubbleLines[0]=row.sayZh||row.say
+ }
  const pauses=useAiLead?aiLines.map(x=>x.pauseMs||0):[...(script.pauses||script.lines.map((_,k)=>k<script.lines.length-1?400:0))]
  if(useAiLead&&!activeShow)activeShow={source:'ai',showTitle:script.episode.label,episodeId:script.episode.id,side:row?.side||'first'}
  else if(!useAiLead&&(!activeShow||activeShow.source!=='ai'))activeShow={source:'local',showTitle:'',episodeId:script.episode.id,side:row?.side||'first'}
@@ -3884,6 +3889,7 @@ async function presentLead(id){
    if(!djMode||!$('#voice').checked||!Number($('#vol').value)||!Number($('#level').value))break
    const line=lines[n]
    const shown=bubbleLines[n]||line
+   if(row?.firstOpening&&n===0)markOpening('text')
    $('#airState').textContent='● 开场 '+(n+1)+' / '+lines.length
    $('#play').textContent='Ⅱ'
    showHostBubble(line,shown)
@@ -5031,6 +5037,10 @@ $('#listen').onclick=()=>{
 }
 $('#newMix').onclick=()=>display(true)
 if($('#refreshDiscover'))$('#refreshDiscover').onclick=()=>refreshExternalPool(true)
+let localConditions=null,weatherReady=Promise.resolve()
+const allowWeather=()=>!offline&&$('#realConditions').checked
+$('#realConditions').checked=get('weatherConsent',false)
+$('#realConditions').onchange=e=>{save('weatherConsent',e.target.checked);localConditions=null}
 $('#onlyLocal').onchange=e=>{offline=e.target.checked;save('offline',offline);if(offline&&fm){
  if(tracks[ix].id){token++;a.pause();a.removeAttribute('src');a.load();selectLocal()}
  active=active.filter(x=>!tracks[x.i].id);queue=active.map(x=>x.i);if(!active.length){fm=false;a.pause();updateBadge()}}display();offer()}
@@ -5336,15 +5346,23 @@ function resumeOpeningProgram(){
  return runResumeOpening()
 }
 let openingStart=null
+const openingMarks=new Set()
 function markOpening(stage){
+ if(openingMarks.has(stage))return
+ openingMarks.add(stage)
  if(openingStart!==null)console.debug('opening',stage,Math.round(performance.now()-openingStart),'ms')
 }
 function openingCopy(now,en,visit,weather,list,newCount){
- openingStart=performance.now()
+ openingStart??=performance.now()
  a.addEventListener?.('canplay',()=>markOpening('music'),{once:true})
  const args={now,visitKind:visit.visitKind,weather,trackCount:list.length,newCount,hasLastProgram:hasResumablePlayback(),recentLines:visit.recentLines}
  const zh=localOpeningGreeting(args)
- return {...(en?localOpeningGreeting({...args,en}):zh),greetingZh:zh.greeting}
+ const copy={...(en?localOpeningGreeting({...args,en}):zh),greetingZh:zh.greeting}
+ if(allowWeather()&&localConditions){
+  copy.greetingZh=localConditions.zh+copy.greetingZh
+  copy.greeting=(en?localConditions.en+' ':localConditions.zh)+copy.greeting
+ }
+ return copy
 }
 async function startInteractiveOpening(){
  if(!djMode)return
@@ -5366,7 +5384,6 @@ async function startInteractiveOpening(){
  pendingOpening={
   awaiting:true,
   ...fallbackCopy,
-  confirmLine:fallbackCopy.confirmLine,
   lang:en?'en':'zh',
   weather,
   visitKind:visit.visitKind,
@@ -5400,10 +5417,21 @@ async function startInteractiveOpening(){
  const draft=showDraft?null:draftLead(list[0].i,list.map(x=>x.i),true)
  if(showDraft)pendingOpening.showDraft=showDraft
  if(draft){pendingOpening.draft=draft;openingAbort=draft.ctrl}
+ // Playback controls are already active. Enrich only a still pending invitation.
+ if(allowWeather()&&!localConditions){
+  const op=pendingOpening
+  await weatherReady
+  if(epoch!==openingEpoch||pendingOpening!==op||!op.awaiting||userStarted||!a.paused)return
+  if(allowWeather()&&localConditions){
+   op.greetingZh=localConditions.zh+op.greetingZh
+   op.greeting=(en?localConditions.en+' ':localConditions.zh)+op.greeting
+   renderOpeningPrompt(op)
+  }
+ }
  const item=prefetchVoiceLine(pendingOpening.greeting,pendingOpening.lang)
  if(item)item.opening=true
  await meowPromise
- if(epoch!==openingEpoch||userStarted||!a.paused)return
+ if(epoch!==openingEpoch||userStarted||!a.paused||!pendingOpening?.awaiting)return
  rememberOpeningLine(pendingOpening.greeting)
  renderOpeningPrompt(pendingOpening,autoplayBlocked)
  if((openingVoice!==voiceEpoch||autoplayBlocked)&&preIntro?.opening)clearPreIntro()
@@ -5429,7 +5457,7 @@ function buildOpeningPack(){
  rememberOpeningLine(line)
  return {
   line,greetingZh,lang:en?'en':'zh',
-  list:openingQueue(list,line,en?'en':'zh').map((r,i)=>i?r:{...r,sayZh:greetingZh})
+  list:openingQueue(list,line,en?'en':'zh').map((r,i)=>i?r:{...r,autoGreeting:true,sayZh:greetingZh})
  }
 }
 function showAutoplayOpeningPrompt(){
@@ -5457,6 +5485,8 @@ function triggerOpeningBroadcast(){
 }
 paintPortrait();renderMemoryList();memoryRows();offer()
 if(location.protocol==='http:'){
+ openingStart=performance.now()
+ weatherReady=allowWeather()?fetch('/weather',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}',signal:AbortSignal.timeout(2200)}).then(r=>r.json()).then(d=>{if(allowWeather())localConditions=d.realWeather}).catch(()=>{}):Promise.resolve()
  const bootPortrait=fetch('/portrait').then(r=>r.ok?r.json():null).then(d=>{if(d?.portrait)applyPortrait({...d.portrait,cached:true})}).catch(()=>{})
  const bootMemory=loadMemoryFromServer()
  if(browserKey){
