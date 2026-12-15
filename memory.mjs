@@ -102,6 +102,7 @@ function pruneState(state,now=Date.now()){
  }
  return {
   version:2,
+  topics:(Array.isArray(s.topics)?s.topics:[]).filter(t=>typeof t?.text==='string'&&t.expiresAt>now).slice(-20),
   updatedAt:Number.isFinite(s.updatedAt)?s.updatedAt:now,
   preferences:prefs,
   behaviors:{repeats,scenes,events,trackScores,tagScores,playLedger},
@@ -427,6 +428,22 @@ export function createMemoryStore(filePath,initialAccount='default'){
   return structuredClone(state.companion)
  }
 
+ function changeTopic({text,previous,forget},now=Date.now()){
+  const before=get(now)
+  let topics=before.topics
+  if(forget){
+   topics=topics.filter(t=>!t.text.includes(forget))
+   if(topics.length===before.topics.length)return false
+  }else{
+   text=cleanText(text,80)
+   if(!text||previous&&!topics.some(t=>t.text===previous))return false
+   topics=topics.filter(t=>t.text!==text&&t.text!==previous)
+   topics.push({text,date:now,expiresAt:now+14*DAY_MS})
+  }
+  stateOf().topics=topics.slice(-20)
+  if(!persist(now)){container.accounts[accountKey]=before;throw Error('Memory write failed')}
+  return true
+ }
  function clear(scope='all',now=Date.now()){
   let state=container.accounts[accountKey]=pruneState(stateOf(),now)
   if(scope==='all')state=container.accounts[accountKey]=emptyState(now)
@@ -472,7 +489,7 @@ export function createMemoryStore(filePath,initialAccount='default'){
  }
 
  return {
-  get,setAccount,activeAccount,
+  get,setAccount,activeAccount,changeTopic,
   addPreference,updatePreference,deletePreference,applyMemoryUpdates,
   recordBehavior,recordRecommendations,updateCompanion,clear,summaryForGpt
  }

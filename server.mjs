@@ -122,6 +122,15 @@ if((!['/dj','/chat','/voice','/opening','/host'].includes(req.url))||!isSameOrig
 try{
 const data=await readJson(req,req.url==='/voice'?1024:64000)
 if(req.url==='/chat'&&Object.hasOwn(data,'survey'))return send(200,survey(data))
+if(req.url==='/chat'&&typeof data.q==='string'){
+ const q=data.q.trim()
+ if(/^你记得我什么[？?]?$/.test(q)){
+  const items=Object.entries(personal).filter(([k,x])=>k!=='skipped'&&x).map(([k,x])=>k+'：'+x)
+  return send(200,{reply:[...items,...memory.get().topics.map(t=>t.text)].join('；')||'还没有记录。'})
+ }
+ const forget=q.match(/^忘掉\s*(.+?)$/)
+ if(forget&&forget[1].trim())return send(200,{reply:memory.changeTopic({forget:forget[1].trim()})?'已经忘掉了。':'没有找到匹配的近期话题。'})
+}
 if(req.url!=='/voice'&&!ready)return send(503,{})
 const controller=new AbortController()
 res.on('close',()=>{if(!res.writableEnded)controller.abort()})
@@ -131,6 +140,7 @@ if(req.url==='/voice'){
  return res.end(wav)
 }
 const enriched={...data,listener:listenerSummary(personal)}
+if(data.useMemory!==false&&['/opening','/chat'].includes(req.url))enriched.listener.topics=memory.get().topics.map(t=>t.text)
 if(data.usePortrait!==false&&!enriched.profile){
  const cached=cloud.cachedPortrait()
  if(cached?.gptSummary)enriched.profile=cached.gptSummary
@@ -143,6 +153,13 @@ if(req.url==='/chat'){
  const account=memory.activeAccount()
  const reply=await chat(enriched,controller.signal)
  if(controller.signal.aborted||res.destroyed)return
+ const {topic,topicIndex}=reply
+ delete reply.topic
+ delete reply.topicIndex
+ const topics=enriched.listener.topics
+ if(topics&&topic&&data.q.includes(topic)&&account===memory.activeAccount()&&(topicIndex===-1||topics[topicIndex])){
+  try{memory.changeTopic({text:topic,previous:topics[topicIndex]})}catch{reply.memoryFailed=true}
+ }
  let memoryChanges=null
  if(Array.isArray(reply.memoryUpdates)&&reply.memoryUpdates.length&&data.useMemory!==false){
   if(account!==memory.activeAccount())return send(409,{})

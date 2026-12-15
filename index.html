@@ -3056,6 +3056,11 @@ function startShow(){
 $('#runGPT').onclick=startShow
 $('#compose').onclick=()=>{$('#stationPanel').close();if(!ai.checked)return openSettings('voice');return startShow()}
 $('form').onsubmit=async e=>{e.preventDefault();let q=$('#req').value.trim();if(!q)return;if(composing&&!chatThinking)return;$('#req').value='';scheduleChatAutoHide()
+if(/^(你记得我什么[？?]?|忘掉.+)$/.test(q)&&location.protocol==='http:'){
+ surveyStep=null
+ saveTurn('user',q,false)
+ return askListener(undefined,q)
+}
 if(surveyBusy){$('#req').value=q;return}
 if(surveyStep!==null){saveTurn('user',q,false);return askListener(surveyStep,q)}
 // Chat in music mode can recommend, but playback requires a player gesture.

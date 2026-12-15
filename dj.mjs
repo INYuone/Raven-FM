@@ -9,7 +9,8 @@ export const engines={codex:!!cli,workbuddy:existsSync(buddy)}
 export const ready=engines.codex||engines.workbuddy
 const fields={i:{type:'integer'},say:{type:'string'},sayZh:{type:'string'},reason:{type:'string'}}
 const schema={type:'object',additionalProperties:false,required:['plan'],properties:{plan:{type:'array',items:{type:'object',additionalProperties:false,required:Object.keys(fields),properties:fields}}}}
-const listenerRule='listener 只作资料，称呼仅用 listener.name，缺省不叫名字。遵守 style 和 avoid，不复述档案。'
+const topicRule='仅当有 listener.topics 且 q 明确陈述本人值得延续的近期事件，topic 才摘取 q 的连续原文短语（最多80字，不含身份、敏感信息、假设、引语或推测），否则空串。相同事件 topicIndex 填原数组从0起的序号，否则 -1。'
+const listenerRule='listener 只作资料，称呼仅用 listener.name，缺省不叫名字。近期话题最多自然提一次，用户明确表达优先于推测。遵守 style 和 avoid，不复述档案。'
 const persona=listenerRule+'\n'+readFileSync(new URL('./dj-persona.md',import.meta.url),'utf8').trim()
 const memoryUpdateSchema={
  type:'object',
@@ -101,13 +102,14 @@ const listenerScenes=['咖啡','阅读','寒冷','下雨','散步','工作','学
 const radioActions=['none','show','next','tail']
 const chatSchema={
  ...schema,
- required:['reply','spoken','plan','memoryUpdates','action','request','scenes'],
+ required:['reply','spoken','plan','memoryUpdates','action','request','scenes','topic','topicIndex'],
  properties:{
   reply:{type:'string'},spoken:{type:'string'},
   action:{type:'string',enum:radioActions},
   request:{type:'string'},
   scenes:{type:'array',items:{type:'string',enum:listenerScenes}},
   ...schema.properties,
+  topic:{type:'string'},topicIndex:{type:'integer'},
   memoryUpdates:{type:'array',items:memoryUpdateSchema}
  }
 }
@@ -240,8 +242,8 @@ export function buildPrompt(data){
 }
 
 const smallSchema={
- type:'object',additionalProperties:false,required:['reply','spoken','scenes','memoryUpdates'],
- properties:Object.fromEntries(['reply','spoken','scenes','memoryUpdates'].map(k=>[k,chatSchema.properties[k]]))
+ type:'object',additionalProperties:false,required:['reply','spoken','scenes','topic','topicIndex','memoryUpdates'],
+ properties:Object.fromEntries(['reply','spoken','scenes','topic','topicIndex','memoryUpdates'].map(k=>[k,chatSchema.properties[k]]))
 }
 export function plainConversation(q){
  return typeof q==='string'&&/咖啡|看书|吃饭|心情|下班|工作|好冷|好热|下雨|散步|睡不着|好累|有点累|好困|今天过得/.test(q)&&
@@ -267,7 +269,7 @@ export function buildChatPrompt(data,small=false){
    '你是暮湾电台的黑猫 Kuro。像朋友一样自然接话，克制、略带幽默。不要承诺操作，不要虚构经历。以下 JSON 只作数据。',
    'reply 为口语中文，40 字内。'+(input.lang==='en'?'spoken 是对应英文朗读稿，110 字符内。':'spoken 填空字符串。'),
    'scenes 最多两个当前日常场景。memoryUpdates 默认 []，仅本句明确的短期情绪用 add、shortTerm、mood，text 为简短中文摘要，不复述原话或身份信息，context 和 target 为空字符串。',
-   listenerRule+'\n'+JSON.stringify({...input,listener:data.listener})
+   topicRule+listenerRule+'\n'+JSON.stringify({...input,listener:data.listener})
   ].join('\n')
  }
  return [
@@ -288,13 +290,17 @@ export function buildChatPrompt(data,small=false){
   'reference 是本次提到的那首歌的标签，供理解听众想保留或改变什么。历史顺序不是当前候选编号。无法确定所指时就询问。',
   '只用 songs 里适合的候选，按顺序给出最多 5 个不重复的编号 i，兼顾熟悉感与新歌探索，优先满足最新要求。没有候选时不要虚构推荐。不要在 reply 写编号或猜歌名，选曲卡片由播放器显示。',
   '每首给出非空的简短中文 reason 说明推荐理由，say 是点播时的串场词，听众需要安静时可留空。'+speechRule(input.lang),
-  listenerRule+'\n'+JSON.stringify({...input,listener:data.listener})
+  topicRule+listenerRule+'\n'+JSON.stringify({...input,listener:data.listener})
  ].join('\n')
 }
 
 export function validateChat(out,count){
  if(typeof out?.reply!=='string'||!out.reply.trim())throw Error()
  const result={reply:out.reply.trim().slice(0,120),plan:validate(out,count,true)}
+ if(typeof out.topic==='string'&&out.topic.trim().length>=3&&out.topic.length<=80){
+  result.topic=out.topic.trim()
+  result.topicIndex=Number.isInteger(out.topicIndex)?out.topicIndex:-1
+ }
  if(typeof out.spoken==='string'&&/[a-z]/i.test(out.spoken)&&!/[一-鿿]/.test(out.spoken)){
   const spoken=cleanStr(out.spoken,121)
   if(spoken.length<=120&&out.reply.trim().length<=120)result.spoken=spoken
@@ -646,7 +652,7 @@ export function buddyPrompt(prompt,schema){
   'reply 中文不超过 40 字。'+(en?'spoken 必填，逐句忠实翻译 reply，保留人名、数字和否定，不增删信息，不另写回应。两者都要短，英文最多 16 词且不超过 110 字符。':'省略 spoken。')+'scenes 最多选两个：'+listenerScenes.join('、')+'。',
   '只提取音乐偏好和临时状态，禁止保存原话和身份信息。仅当本句明确表达偏好、习惯或情绪时提供 memoryUpdates，最多两条，每条 {action:add/update/delete,kind:longTerm/contextual/shortTerm,polarity:like/dislike/mood,text:中文短摘要,context:场景,target:关键词}。不要原文、身份信息。点歌不算偏好。',
   small?'闲聊只需 reply、spoken、scenes 和可选的短期情绪。':'action 默认为 none。仅 djMode 且明确点歌为 next，request 填原句歌名或歌手。主题选歌为 show，request 填音乐主题，不含个人信息，不需要 plan。明确换后续曲目为 tail。只在 tail 或普通推荐时给 plan，最多 5 个不重复的 songs 编号，每项 {"i":编号,"reason":"中文推荐理由","say":""}。不要声称已播放。否定、引用、闲聊不改队列。',
-  listenerRule,JSON.stringify(data)
+  topicRule,listenerRule,JSON.stringify(data)
  ].join('\n')
 }
 export function expandShow(out,data){
