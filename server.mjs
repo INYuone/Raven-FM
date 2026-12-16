@@ -11,10 +11,11 @@ const clips=new Map(['meow','purr'].map(kind=>{
 }))
 const page=readFileSync(new URL('index.html',import.meta.url))
 import {acquireRadio,shutdownRadio,ready,engines,program,chat,opening,host as djHost} from './dj.mjs'
-import {interview,readProfile,listenerSummary} from './profile.mjs'
+import {interview,readProfile} from './profile.mjs'
 import {weatherService} from './weather.mjs'
 const conditions=weatherService()
-const personal=readProfile(),survey=interview()
+let personal=readProfile()
+const survey=interview()
 const port=Number(process.env.PORT)||8786
 const host='127.0.0.1:'+port
 import {gateway} from './cloud.mjs'
@@ -51,9 +52,7 @@ async function readJson(req,limit=16384){
  try{return JSON.parse(body)}catch{throw Object.assign(Error('Invalid JSON'),{status:400})}
 }
 
-function slotOfHour(hour){
- return hour<6||hour>=21?3:hour<10?0:hour<17?1:2
-}
+import {buildContext,localContext} from './context.mjs'
 
 http.createServer(async(req,res)=>{
 function send(status,data){res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data))}
@@ -94,6 +93,16 @@ if(req.url==='/portrait/clear'&&isSameOriginJson){
 if(req.url.startsWith('/memory/')&&isSameOriginJson){
  try{
   const data=await readJson(req,16384)
+  if(req.url==='/memory/askStyle'){
+   if(data.proactive&&!personal.称呼&&!personal.skipped)return send(200,{})
+   const {styles}=localContext(personal,memory.get())
+   return send(200,memory.askStyle(styles)||{})
+  }
+  if(req.url==='/memory/answerStyle'){
+   const ok=memory.answerStyle(data.id,data.answer)
+   return send(200,{ok,memory:ok?memory.get():undefined})
+  }
+  if(req.url==='/memory/context')return send(200,localContext(personal,memory.get()))
   if(req.url==='/memory/preference')return send(200,{item:memory.addPreference(data),memory:memory.get()})
   if(req.url==='/memory/preference/update')return send(200,{item:memory.updatePreference(data.id,data),memory:memory.get()})
   if(req.url==='/memory/preference/delete'){memory.deletePreference(data.id);return send(200,{ok:true,memory:memory.get()})}
@@ -127,7 +136,11 @@ if((!['/dj','/chat','/voice','/opening','/host'].includes(req.url))||!isSameOrig
 
 try{
 const data=await readJson(req,req.url==='/voice'?1024:64000)
-if(req.url==='/chat'&&Object.hasOwn(data,'survey'))return send(200,survey(data))
+if(req.url==='/chat'&&Object.hasOwn(data,'survey')){
+ const result=survey(data)
+ if(result.saved)personal=readProfile()
+ return send(200,result)
+}
 if(req.url==='/chat'&&typeof data.q==='string'){
  const q=data.q.trim()
  if(/^你记得我什么[？?]?$/.test(q)){
@@ -145,16 +158,7 @@ if(req.url==='/voice'){
  res.writeHead(200,{'Content-Type':'audio/wav','Cache-Control':'no-store','X-Voice-Engine':engine})
  return res.end(wav)
 }
-const enriched={...data,realWeather:data.allowWeather===true?conditions.peek(personal.城市.replace(/市$/,"")):null,listener:listenerSummary(personal)}
-if(data.useMemory!==false&&['/opening','/chat'].includes(req.url))enriched.listener.topics=memory.get().topics.map(t=>t.text)
-if(data.usePortrait!==false&&!enriched.profile){
- const cached=cloud.cachedPortrait()
- if(cached?.gptSummary)enriched.profile=cached.gptSummary
-}
-if(data.useMemory!==false&&!enriched.memory){
- const slot=Number.isInteger(data.hour)?slotOfHour(data.hour):slotOfHour(new Date().getHours())
- enriched.memory=memory.summaryForGpt(Date.now(),{slot,scene:data.scene,consecutiveSkips:data.consecutiveSkips})
-}
+const enriched=buildContext(req.url,data,{memory,cloud,personal,conditions})
 if(req.url==='/chat'){
  const account=memory.activeAccount()
  const reply=await chat(enriched,controller.signal)

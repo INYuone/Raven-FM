@@ -1,6 +1,6 @@
 import {readFileSync,writeFileSync,existsSync} from 'node:fs'
 const file=new URL('./profile.md',import.meta.url)
-const limits={称呼:24,城市:48,生活背景:200,交流习惯:120,不想被提及的话题:120}
+const limits={称呼:24,城市:48,音乐记忆:300,生活背景:200,交流习惯:120,不想被提及的话题:120}
 const clean=(v,n)=>String(v??'').replace(/[\p{Cc}\p{Cf}<>]/gu,' ').replace(/\s+/g,' ').trim().slice(0,n)
 export function readProfile(path=file){
  const raw=existsSync(path)?readFileSync(path,'utf8'):''
@@ -15,31 +15,45 @@ export function writeProfileField(key,value,path=file){
  const p=readProfile(path)
  if(key!=='skipped'&&!Object.hasOwn(limits,key))throw Error('未知字段')
  p[key]=key==='skipped'?true:clean(value,limits[key])
+ return saveProfile(p,path)
+}
+function saveProfile(p,path){
  writeFileSync(path,['# 听众档案',p.skipped?'<!-- visited -->':'',...Object.keys(limits).map(k=>k+'：'+p[k]),''].join('\n'),{mode:0o600})
  return p
 }
 export function listenerSummary(p){
- return {name:p.称呼,city:p.城市,style:p.交流习惯,avoid:p.不想被提及的话题}
+ return {name:p.称呼,city:p.城市,musicMemory:p.音乐记忆,style:p.交流习惯,avoid:p.不想被提及的话题}
 }
 export function interview(path=file){
- const questions=['我该怎么称呼你？','你在哪个城市？只写城市就好。','你喜欢我多聊还是安静些？有不想聊的也可以写在「不聊」后面。']
- let step=-1
+ const questions=['我该怎么称呼你？','你现在生活在哪座城市？','有没有一首歌，对你来说特别重要？愿意跟我说说为什么吗？']
+ let step=-1,draft={}
  return ({survey,q})=>{
   const p=readProfile(path)
-  if(survey==='start'){
-   if(p.skipped||p.称呼)return {}
-   writeProfileField('skipped',true,path)
+  if(survey==='start'||survey==='restart'){
+   if(survey==='start'&&(p.skipped||p.称呼))return {}
+   if(!existsSync(path))writeProfileField('skipped',true,path)
    step=0
+   draft={}
   }else{
    if(survey!==step||step<0||typeof q!=='string'||!q.trim())return {}
-   if(/^(跳过|不答|算了|取消)$/.test(q)){step=-1;return {reply:'好，先听歌。'}}
+   q=q.trim()
+   if(/^(跳过|不答|算了|取消)$/.test(q)){
+    step=-1;draft={}
+    return {reply:'好，先听歌。这次的回答没有保存。'}
+   }
+   const key=['称呼','城市','音乐记忆'][step]
+   const answer=step===0?q.replace(/^(?:你可以)?叫我/,'').replace(/吧$/,''):step===1?q.replace(/^我(?:住)?在/,'').replace(/[。！]$/,''):q
+   draft[key]=clean(answer,limits[key])
+   if(!draft[key])return {step,reply:questions[step]}
    if(step===2){
-    const [style,avoid]=q.split(/(?:不要聊|不想聊|别聊|不聊|不想提及)/,2)
-    writeProfileField('交流习惯',style.replace(/[，,。 ]+$/,''),path)
-    if(avoid)writeProfileField('不想被提及的话题',avoid,path)
-   }else writeProfileField(step?'城市':'称呼',q.replace(step?/^我(?:住)?在/:/^(?:你可以)?叫我/,'').replace(/吧$/,''),path)
-   if(++step===3){step=-1;return {reply:'记下了，下次启动就会用上。'}}
+    if(/^(暂时没有|没有|暂时不说|不想说|保留原回答)[。！]?$/.test(q))delete draft.音乐记忆
+    saveProfile({...p,...draft,skipped:true},path)
+    step=-1;draft={}
+    return {saved:true,reply:'记下了。以后想改，去设置里的「私人定制」就行。'}
+   }
+   step++
   }
-  return {step,reply:questions[step]+'（仅存本机档案，启用 AI 时会提供摘要。回复“跳过”结束。）'}
+  const note=['三问答完才保存，回复“取消”可退出。启用 AI 时会提供档案摘要。','只填城市名。开场天气开启时会向 Open-Meteo 查询城市及市级坐标。','只说歌名也可以，回复“暂时不说”可保留原来的音乐记忆。']
+  return {step,reply:questions[step]+'（'+note[step]+'）'}
  }
 }

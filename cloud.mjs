@@ -1,3 +1,4 @@
+import {albumStory,interviewStory} from './stories.mjs'
 import {portrait,stripInternalCache} from './portrait.mjs'
 import {account} from './account.mjs'
 import {songList,analyze,trackInfo,credits} from './discovery.mjs'
@@ -14,7 +15,7 @@ export function gateway(load,record=()=>{},store,options={}){
  let activeAccountKey=null
  let cachedPortrait=null
  const discoverCache=new Map()
- let busy=false,blocked=false
+ let busy=false,studying=false,blocked=false
  const events=[]
  function note(stage,result){
  const event={time:new Date().toISOString(),stage,result}
@@ -23,7 +24,7 @@ export function gateway(load,record=()=>{},store,options={}){
  }
  function handleStatus(){return blocked}
  async function handle(path,send,query,tab){
- const match=/^\/music\/(portrait|discover|qr|cancel|restore|check|disconnect|search|(?:lyric|similar|notes)\/[1-9]\d{0,15}|sync(?:\/[1-9]\d{0,15})?|play\/\d{1,16})$/.exec(path)
+ const match=/^\/music\/(portrait|discover|qr|cancel|restore|check|disconnect|search|(?:lyric|similar|notes|background)\/[1-9]\d{0,15}|sync(?:\/[1-9]\d{0,15})?|play\/\d{1,16})$/.exec(path)
  const fail=(code,message)=>send(code,{message})
  if(!match)return fail(404,'未知操作')
  if(match[1]==='search'&&(typeof query!=='string'||!query.trim()||query.length>80))return fail(400,'请输入 1 到 80 字的歌名或歌手。')
@@ -56,8 +57,9 @@ export function gateway(load,record=()=>{},store,options={}){
   return session.run(match[1],tab,null,send)
  }
  if(blocked){note('local','paused');return send(429,{source:'local',message:'本机已暂停，本次没有请求网易云。'})}
- if(busy)return fail(409,'有请求正在进行，请稍后再点。')
- busy=true
+ const background=match[1].startsWith('background/')
+ if(busy||(background&&studying))return fail(409,'有请求正在进行，请稍后再点。')
+ if(background)studying=true;else busy=true
  let stage="module"
  try{
  const api=await load()
@@ -137,6 +139,27 @@ export function gateway(load,record=()=>{},store,options={}){
  if(action==='similar'){
  const data=await call('simi_song',{id:target,limit:20})
  return send(200,{songs:songList(data.songs,target)})
+ }
+ if(background){
+  // Best effort only. Neither credentials nor lyric text leave this handler.
+  // Three sequential lookups fit inside the player's 15-second budget.
+  const lookupTimeout=4500
+  const data=await call('song_detail',{ids:target},lookupTimeout)
+  const song=data.songs?.find(s=>String(s.id)===target)
+  if(!song?.name)return fail(422,'无法核对歌曲')
+  const info=trackInfo(song)
+  const albumId=String(song.al?.id||song.album?.id||'')
+  let story=interviewStory(info)
+  if(!story&&!busy&&!blocked&&/^[1-9]\d{0,15}$/.test(albumId)){
+   try{
+    const record=await call('album',{id:albumId},lookupTimeout)
+    story=albumStory(record.album,song)
+   }catch(e){if(Number(e?.body?.code??e?.response?.data?.code??e?.code)===-460)throw e}
+  }
+  if(story)return send(200,{...info,story})
+  if(busy||blocked)return send(200,info)
+  const lyric=await call('lyric',{id:target},lookupTimeout)
+  return send(200,{...info,credits:credits(lyric.lrc?.lyric)})
  }
  if(action==='notes'){
  const data=await call('song_detail',{ids:target},3000)
@@ -231,7 +254,7 @@ export function gateway(load,record=()=>{},store,options={}){
  if(stage==='login_qr'){session.clear();return fail(502,'扫码服务暂不可用，请稍后重试。')}
  if(stage==='song_url'&&tab&&[301,302,401].includes(Number(code))){session.expireLogin(tab);return fail(401,'登录已过期，请重新扫码。')}
  note(stage,['ENOTFOUND','ECONNREFUSED','ETIMEDOUT','EPERM'].includes(code)?code:'failed');return fail(502,'网易云请求失败，已保留原歌单。请检查网络和安装状态。')
- }finally{busy=false}
+ }finally{if(background)studying=false;else busy=false}
  }
  handle.events=()=>events.slice()
  handle.blocked=handleStatus

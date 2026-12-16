@@ -59,6 +59,7 @@ function emptyState(now=Date.now()){
  }
 }
 
+const cleanAsked=values=>Array.isArray(values)?[...new Set(values.filter(t=>ALLOWED_TAGS.has(t)))]:[]
 function pruneState(state,now=Date.now()){
  const today=dayNumber(now)
  const s=state&&typeof state==='object'?state:emptyState(now)
@@ -102,6 +103,7 @@ function pruneState(state,now=Date.now()){
  }
  return {
   version:2,
+  inquiry:{asked:cleanAsked(s.inquiry?.asked),at:Number(s.inquiry?.at)||0,id:s.inquiry?.id,tag:s.inquiry?.tag},
   topics:(Array.isArray(s.topics)?s.topics:[]).filter(t=>typeof t?.text==='string'&&t.expiresAt>now).slice(-20),
   updatedAt:Number.isFinite(s.updatedAt)?s.updatedAt:now,
   preferences:prefs,
@@ -444,6 +446,35 @@ export function createMemoryStore(filePath,initialAccount='default'){
   if(!persist(now)){container.accounts[accountKey]=before;throw Error('Memory write failed')}
   return true
  }
+ function askStyle(styles,now=Date.now()){
+  const state=stateOf(),seen=state.inquiry||{asked:[],at:0}
+  if(!state.companion.enabled||now-seen.at<3*DAY_MS||state.preferences.filter(p=>p.kind==='longTerm').length>=30)return null
+  const tag=cleanTags(styles).find(t=>!seen.asked.includes(t)&&
+   !state.preferences.some(p=>p.text.includes(t)||p.tags?.includes(t)))
+  if(!tag)return null
+  const id=randomUUID()
+  state.inquiry={asked:[...seen.asked,tag],at:now,id,tag}
+  if(!persist(now)){container.accounts[accountKey].inquiry=seen;return null}
+  return {tag,id}
+ }
+ function answerStyle(id,answer,now=Date.now()){
+  const state=stateOf(),item=state.inquiry
+  if(!id||item?.id!==id||!state.companion.enabled||!['like','sometimes','pass'].includes(answer))return false
+  const before=structuredClone(state)
+  try{
+   delete item.id
+   if(answer!=='pass'){
+    const occasionally=answer==='sometimes',kind=occasionally?'contextual':'longTerm'
+    if(state.preferences.filter(p=>p.kind===kind).length>=(occasionally?20:30)||state.preferences.some(p=>p.text.includes(item.tag)||p.tags?.includes(item.tag)))throw Error()
+    staging=true
+    addPreference({kind,polarity:'like',source:'chat',context:occasionally?'偶尔听':'',text:occasionally?item.tag+'偶尔听就好':'喜欢'+item.tag+'，可以多推荐',tags:[item.tag]},now)
+    staging=false
+   }
+   if(!persist(now))throw Error()
+   return true
+  }catch{container.accounts[accountKey]=before;return false}
+  finally{staging=false}
+ }
  function clear(scope='all',now=Date.now()){
   let state=container.accounts[accountKey]=pruneState(stateOf(),now)
   if(scope==='all')state=container.accounts[accountKey]=emptyState(now)
@@ -489,7 +520,7 @@ export function createMemoryStore(filePath,initialAccount='default'){
  }
 
  return {
-  get,setAccount,activeAccount,changeTopic,
+  get,setAccount,activeAccount,changeTopic,askStyle,answerStyle,
   addPreference,updatePreference,deletePreference,applyMemoryUpdates,
   recordBehavior,recordRecommendations,updateCompanion,clear,summaryForGpt
  }

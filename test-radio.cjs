@@ -120,6 +120,7 @@ fetch=async path=>{requested.push(path);return {ok:true,json:async()=>({url:'htt
 playCloud();await new Promise(done=>setImmediate(done))
 assert.equal(ix,4);assert.deepEqual(requested,['/music/play/102']);assert.equal(queue.join(','),'4')
 console.log('PASS fee filters, playlist start, eligible request')
+assert.equal($('#cadence').value,'smart')
 assert(musicProfile([{artist:'甲',rest:true,full:3,plays:4}]).includes('少放 1 首'))
 assert(!musicProfile([{artist:'甲',rest:true,full:3,plays:4}]).includes('甲'))
 assert(musicProfile([{artist:'乙',fav:true}]).includes('乙'))
@@ -129,6 +130,7 @@ fetch=async(path,options)=>{
  assert(!JSON.stringify(body).includes('secret-cookie'))
  return {ok:true,json:async()=>({plan:body.songs.map((_,i)=>({i,say:'开场'+i,reason:'推荐'}))})}
 }
+$('#cadence').value='1'
 await compose('读书',++token)
 assert.equal(lastProgram.source,'GPT 节目');assert.equal(active.length,3)
 advance(1);a.paused=false;a.onplaying();assert.equal($('#hostText').textContent,'开场1');stopIntro()
@@ -200,7 +202,8 @@ fetch=async(url,opts)=>{
 }
 $('#voice').checked=true;$('#speaker').value='qwen:serena';$('#rate').value='190';$('#vol').value=65;$('#level').value=90
 fm=true;ix=0;active=[{i:0,say:'第一首'},{i:1,say:'第二首串词'}];intro=null;a.paused=false;a.currentTime=5
-assert.equal($('#cadence').value,'1')
+$('#cadence').value='smart'
+assert(!shouldSpeak(1,5,[0,1,2,3,4]))
 $('#cadence').value='3'
 prefetchNextIntro()
 assert.equal(voiceReqs.length,0)
@@ -283,7 +286,7 @@ assert.equal($('#words').textContent,'收到，这就给你找。')
 assert(voiceReq&&voiceReq.line==='收到，这就给你找。'&&voiceReq.voice===$('#speaker').value)
 const oldSpeaker=$('#speaker').value,oldPhase=phase
 $('#speaker').value='qwen:aiden';phase=3
-await talk('你觉得今天天气怎么样？')
+await talk('暮湾天气怎么样？')
 assert.equal(voiceReq.voice,'qwen:aiden')
 assert.match(voiceReq.line,/rain here in Dusk Bay/)
 assert.match($('#words').textContent,/暮湾在下雨/)
@@ -322,10 +325,10 @@ for(let k=1;k<=12;k++)bulkSongs.push({id:String(800+k),title:'Familiar '+k,artis
 for(let k=1;k<=12;k++)bulkSongs.push({id:String(900+k),title:'Explore '+k,artist:'ArtistE'+(k%6),fee:0})
 useOnline({songs:bulkSongs})
 for(let k=1;k<=12;k++){const idx=tracks.findIndex(t=>t.id===String(800+k));entry(idx).fav=true;entry(idx).full=2}
-const expectedExp=[7,2,2,1,8] // 30/70 discovery-first for daily, 80/20, 80/20, 90/10, 20/80 for 10-track queue
+const expectedExp=[4,1,1,1,5] // 30/70 discovery-first for daily, 80/20, 80/20, 90/10, 20/80 for 6-track queue
 for(let ch=0;ch<5;ch++){
  station=ch;build()
- assert.equal(pack.length,10)
+ assert.equal(pack.length,6)
  const expN=pack.filter(x=>x.familiarity==='新发现').length
  assert.equal(expN,expectedExp[ch])
  for(let j=1;j<pack.length;j++)assert.notEqual(artist(pack[j].i),artist(pack[j-1].i))
@@ -482,6 +485,26 @@ assert(gReturn.greeting.includes('好久不见')||gReturn.greeting.includes('几
 assert.match(localOpeningGreeting({hasLastProgram:true}).greeting,/接着/)
 assert.doesNotMatch(localOpeningGreeting({visitKind:'repeat_today'}).greeting,/接着|继续/)
 assert.match(localOpeningGreeting({en:true,hasLastProgram:true}).greeting,/Continue/)
+const resumedAgain=localOpeningGreeting({visitKind:'repeat_today',hasLastProgram:true,recentLines:['你那边晴天。'+gSecond.greeting],now:new Date(2026,11,13,22,10,0)})
+assert.notEqual(resumedAgain.greeting,gSecond.greeting)
+assert.match(resumedAgain.greeting,/接着/)
+const quietDate=new Date(2026,11,13,2)
+assert.equal(weatherDue(quietDate,{visitKind:'first'},true,''),false)
+assert.equal(weatherDue(quietDate,{visitKind:'repeat_today'},false,''),false)
+assert.equal(weatherDue(quietDate,{visitKind:'first'},false,localDateKey(quietDate)),false)
+assert.equal(weatherDue(quietDate,{visitKind:'first'},false,''),true)
+assert(weatherWorthSaying({zh:'你那边有雨'},quietDate))
+assert.equal(localChatReply('今天天气怎么样？',false),'')
+assert.equal(wantsQuiet(2),true)
+console.log('PASS weather eligibility, quiet hours and real versus virtual requests')
+assert.deepEqual(preferredPool([{avoid:true},{avoid:false}]),[{avoid:false}])
+assert.equal(preferredPool([{avoid:true}]).length,1)
+const oldCadence31=$('#cadence').value,oldSkips31=consecutiveSkips
+$('#cadence').value='smart';consecutiveSkips=2
+assert(!shouldSpeak(3,4,[0,1,2,3]))
+$('#cadence').value='1'
+assert(shouldSpeak(3,4,[0,1,2,3]))
+$('#cadence').value=oldCadence31;consecutiveSkips=oldSkips31
 // Weather persistence across refresh & overcast (阴天) phase=6
 phase=6;const wCloudy=weatherForPhase(6)
 assert.equal(wCloudy.label,'阴天')
@@ -494,7 +517,8 @@ $('#autoOnAir').checked=false
 await startInteractiveOpening()
 assert.equal(a.paused,true,'Music must NOT auto-play before user confirms')
 assert(pendingOpening&&pendingOpening.awaiting)
-assert(!$('#shuffleOpening15').hidden&&!$('#requestOpening15').hidden)
+assert($('#shuffleOpening15').hidden&&$('#requestOpening15').hidden)
+assert.match($('#pick15').textContent,/新歌单/)
 const batch1Keys=new Set(pendingOpening.list.map(x=>x.key))
 shuffleOpeningBatch()
 assert(pendingOpening.list.some(x=>!batch1Keys.has(x.key)))
@@ -588,7 +612,21 @@ assert(cat.hitTop<cat.headBottom&&cat.headBottom<cat.hitBottom)
 switchScene(0);assert.equal(cat.spot,'floor');draw()
 console.log('PASS studio interior desk/chair poses and space zero-G astro-cat')
 // Resume last played track (including non-opening track and awaiting async login restore)
-select(2,true,false,true)
+const stored34=new Map(),read34=localStorage.getItem,write34=localStorage.setItem
+localStorage.getItem=k=>stored34.get(k)??read34(k)
+localStorage.setItem=(k,v)=>stored34.set(k,v)
+const offset34=tracks.length
+const legacy34=Array.from({length:504},(_,n)=>{
+ tracks.push({name:'Legacy '+n,tag:'local'})
+ return keyFor(offset34+n)
+})
+save('playedQueue32',{key:legacy34[175],keys:legacy34})
+assert.equal(restoreMusicQueue().ix,offset34+175)
+assert.equal(restoreMusicQueue().queue.length,504)
+tracks.length=offset34
+assert(!episodeSnapshot()||episodeSnapshot().keys.length<=6)
+djMode=true;fm=true;active=[{i:0},{i:2},{i:1}];queue=[0,2,1]
+select(2,true,true,true)
 a.paused=false;a.onplaying()
 assert.equal(lastPlayedKey,keyFor(2))
 select(0,false)
@@ -597,6 +635,30 @@ bootRestore=new Promise(r=>setTimeout(()=>{signedIn=true;r()},10))
 await resumeOpeningProgram()
 assert.equal(ix,2)
 bootRestore=null
+assert.deepEqual(queue,[0,2,1])
+setHostMode(false)
+queue=[1,0,2];ix=1;a.paused=false;rememberLastPlayed()
+const before396={queue:queue.slice(),ix,time:a.currentTime,phase,paused:a.paused}
+const savedVisual396=restoreEpisode().visual
+$('#place').onclick()
+assert.equal(scene,1)
+assert.equal(get('musicScene',-1),1)
+assert.equal(requestedChannel('学习时放点轻音乐'),null)
+assert.deepEqual({queue,ix,time:a.currentTime,phase,paused:a.paused},before396)
+assert.deepEqual(restoreMusicQueue(),{queue:[1,0,2],ix:1})
+assert.equal(restoreEpisode().start,1)
+assert.equal(lastPlayedKey,keyFor(2))
+savedDjState=null
+setHostMode(true)
+assert(fm&&ix===2);assert.deepEqual(queue,[0,2,1])
+assert.equal(scene,savedVisual396)
+assert($('#place').disabled)
+$('#place').onclick();assert.equal(scene,savedVisual396)
+setHostMode(false);assert.equal(scene,1)
+setHostMode(true);assert.equal(scene,savedVisual396)
+console.log('PASS separate music visual, stable playlist, playback and DJ resume')
+localStorage.getItem=read34;localStorage.setItem=write34
+console.log('PASS independent DJ and music snapshots, legacy playlist isolation')
 console.log('PASS resume last played track and await bootRestore')
 // Station reshuffle excludes previous batch, and manual track select preserves chosen scene
 const mixSongs=[]
@@ -605,12 +667,19 @@ useOnline({songs:mixSongs})
 restricted=false;offline=false
 station=2;switchScene(2);display(false)
 const batchA=new Set(pack.map(x=>keyFor(x.i)))
-assert.equal(batchA.size,10)
+assert.equal(batchA.size,6)
 $('#newMix').onclick()
 const batchB=new Set(pack.map(x=>keyFor(x.i)))
-assert.equal(batchB.size,10)
+assert.equal(batchB.size,6)
 assert.equal([...batchB].filter(k=>batchA.has(k)).length,0)
 stationPlay(0,true);assert.equal(scene,2)
+ix=active.at(-1).i
+const ended34=active.map(r=>r.i)
+advance(1,true)
+assert.equal(active.length,6);assert.equal(ix,active[0].i)
+assert(!active.some(r=>ended34.includes(r.i)))
+assert.equal($('#showCount').textContent,'1 / 6')
+console.log('PASS six-track local episode rolls to a fresh six')
 select(2,false);assert.equal(scene,2)
 console.log('PASS station reshuffle disjoint batches and scene persistence')
 // Outside-playlist external discovery pool feeds explore slots in Private Radio & Daily Opening
@@ -633,7 +702,11 @@ a.pause=()=>{pauseCalls1915++;a.paused=true}
 tracks[3].archived=false;tracks[4].archived=false
 pendingOpening=null;fm=true;active=[{i:4,say:'dj'},{i:3,say:'dj2'}];queue=[4,3];ix=4;a.paused=false;a.currentTime=14
 session={seconds:14,playId:'stable199'}
+a.onplay()
 setHostMode(false);hostCurrent()
+assert.equal($('#play').textContent,'▶')
+a.onplay() // delayed play event after pause/load
+assert.equal($('#play').textContent,'▶')
 assert(!intro&&!shouldSpeak(0)&&!$('#airGroup').hidden&&$('#hostCompose').hidden&&a.paused&&pauseCalls1915>0&&!fm)
 setHostMode(true)
 assert(fm&&queue[0]===4&&$('#showCount').textContent==='1 / 2')
@@ -649,18 +722,29 @@ setHostMode(false)
 assert(!intro&&hostJob.controller.signal.aborted&&$('#hostText').hidden&&a.paused)
 setHostMode(true)
 assert.deepEqual(queue,[4,3])
+session.inLead=true;session.running=true;a.paused=true
+$('#play').textContent='Ⅱ'
+setHostMode(false)
+assert.equal($('#play').textContent,'▶')
+assert(!session.running&&!session.inLead)
+setHostMode(true)
+assert.equal($('#play').textContent,'▶')
+console.log('PASS mode switch without pause event, stale play and DJ lead')
 a.pause=origPause1915
 assert.match(hostLine(1,1,3,null),/sixty beats/)
 assert.equal(hostLine(4,0,2,{say:'First up.',lang:'en'}),'First up.')
 console.log('PASS listening and DJ modes, queue identity, one narration per track, English and interrupt')
 const noteSample={id:'186016',title:'晴天',artist:'周杰伦',name:'晴天'}
-assert.equal(storyCards.length,16)
-for(const card of storyCards){
- assert(card.zh.length<=120&&card.en.length<=120&&card.url.startsWith('https://'))
- assert.equal(storyFor({title:card.title.split('|')[0],artist:card.artist.split('|')[0]}),card)
-}
-assert.match(noteLine(noteSample,true),/Panasonic/)
-assert.match(noteLine({...noteSample,title:'青花瓷'},false),/青铜器/)
+assert.equal(storyFor(noteSample),null)
+assert(!briefSegment('长'.repeat(49),false))
+assert(!briefSegment('word '.repeat(23),true))
+const example36={...noteSample,id:'777036',title:'测试曲',name:'测试曲',artist:'示例歌手'}
+const exampleStory={url:'https://music.163.com/album?id=36',facts:'《测试曲》的录音保留了第一遍演唱。'}
+storeBackground(example36,{...example36,story:exampleStory})
+assert.equal(storyFor(example36).facts,exampleStory.facts)
+assert.equal(storyFor({...example36,title:'测试曲 (Live)'}),null)
+assert.equal(storyFor({...example36,artist:'翻唱歌手'}),null)
+assert.equal(noteLine(example36,true),'')
 assert.equal(storyFor({...noteSample,title:'晴天 (Live)'}),null)
 assert.equal(storyFor({...noteSample,artist:'其他人'}),null)
 const unknownSample={...noteSample,id:'888812',title:'未收录歌曲'}
@@ -672,10 +756,10 @@ storeNote(unknownSample,{composer:'测试作曲',lyrics:'discard'},true)
 assert.match(noteLine(unknownSample,false),/测试作曲/)
 notesCache.get(unknownSample.id).expires=0
 assert.equal(noteLine(unknownSample,false),'')
-console.log('PASS 16 sourced bilingual cards, variant exclusion, credits and expiry')
+console.log('PASS dynamic album sources, length caps, variant exclusion, credits and expiry')
 setHostMode(true)
 phase=3
-const leadSong=tracks.push({...noteSample,title:'青花瓷',name:'青花瓷'})-1
+const leadSong=tracks.push(example36)-1
 for(const voice of ['qwen:aiden','qwen:serena']){
  $('#speaker').value=voice
  const script=leadScript(leadSong,{dailyOpening:true,say:'confirmation only'},new Date(2026,11,14,21,30))
@@ -683,7 +767,7 @@ for(const voice of ['qwen:aiden','qwen:serena']){
  assert.equal(script.pauses.length,script.lines.length)
  assert.equal(script.pauses.at(-1),0)
  assert(script.lines.every(x=>x&&x.length<=120&&!x.includes('confirmation only')))
- assert.match(script.lines[2],voice==='qwen:aiden'?/bronze/:/青铜器/)
+ assert.equal(publicTrackPayload(leadSong,false).verifiedStory,exampleStory.facts)
  if(voice==='qwen:aiden')assert(!/[一-鿿]/.test(script.lines.join('')))
 }
 const oldBegin=beginIntro
@@ -769,12 +853,15 @@ ix=2;session={seconds:0};hostCurrent()
 await new Promise(r=>setTimeout(r,30))
 assert.deepEqual(segHeard,['中段第一句。','中段第二句。'])
 
+currentStation=0;useDjScene(3)
 // B-side AI show auto-handoff on advance wrap
 nextSideDraft={show:{showTitle:'B 面新企划',episodeId:'late_night',side:'next',rows:[
  {i:1,key:keyFor(1),lang:'zh',aiShow:true,side:'next',speak:true,lines:[{text:'翻面一',pauseMs:0},{text:'翻面二',pauseMs:0}]},
  {i:0,key:keyFor(0),lang:'zh',aiShow:true,side:'next',speak:false,lines:[]}
 ]}}
+assert.equal(scene,3)
 advance(1,true)
+assert.equal(scene,1)
 assert.equal(activeShow.source,'ai')
 assert.equal(activeShow.showTitle,'B 面新企划')
 assert.equal(activeShow.side,'next')
@@ -853,11 +940,45 @@ fetch=async(path,opts)=>{
  const body=JSON.parse(opts.body)
  mailCalls.push(body)
  return {ok:true,json:async()=>path==='/chat'?{reply:'好呀。',plan:[],...mailReply}:body.mode==='bridge'?{line:'慢慢翻书吧。'}:{
- showTitle:'夜色',episodeId:'regular',items:[0,1,2,3,4].map(i=>({i,speak:i%2===0,lines:i%2===0?[{text:'节目台词'}]:[]}))
+ showTitle:'夜色',episodeId:'regular',items:Array.from({length:body.targetCount},(_,i)=>({i,speak:i%2===0||i===body.targetCount-1,lines:i%2===0||i===body.targetCount-1?[{text:'节目台词'}]:[]}))
  }}
 }
 const tickMail=()=>new Promise(r=>setImmediate(r))
 const beforeGap=$('#cadence').value
+// A late source changes only the intended upcoming segment, never the queue.
+{
+ const oldFetch=fetch,oldQuiet=wantsQuiet,oldDuration=a.duration
+ const oldPre=prefetchVoiceLine,oldStation=currentStation
+ const oldSession=session,previousActive=active
+ wantsQuiet=()=>false
+ prefetchVoiceLine=()=>null
+ currentStation=0;session={seconds:9,running:true};a.duration=200
+ active=queue.map(i=>({i,key:keyFor(i),aiShow:true,speak:true,lang:'zh',say:'旧稿',lines:[{text:'旧稿'}]}))
+ const target36=tracks[queue[2]]
+ let calls36=0
+ fetch=async(path,opts)=>{
+  calls36++
+  if(path.startsWith('/music/background/'))return {ok:true,json:async()=>({...target36,id:String(target36.id),story:exampleStory})}
+  assert.equal(path,'/host')
+  assert.equal(JSON.parse(opts.body).track.verifiedStory,exampleStory.facts)
+  return {ok:true,json:async()=>({line:'这次录音，留下的是第一遍演唱。'})}
+ }
+ $('#cadence').value='1'
+ await prepareBackground();await prepareBackground()
+ assert.equal(calls36,1)
+ ix=queue[1];clearPreIntro();prefetchNextIntro();await tickMail()
+ assert.equal(calls36,2)
+ assert.equal(active[2].lines.length,1)
+ assert.match(active[2].say,/第一遍演唱/)
+ assert.equal(active[3].say,'旧稿')
+ assert.deepEqual(queue,startQueue)
+ assert(!a.paused)
+ notesCache.delete(String(target36.id))
+ ix=queue[0];session=oldSession;active=previousActive
+ currentStation=oldStation;a.duration=oldDuration;fetch=oldFetch
+ wantsQuiet=oldQuiet;prefetchVoiceLine=oldPre
+ console.log('PASS researched bridge replaces a single segment without stopping playback')
+}
 $('#cadence').value='1'
 active[1]={...active[1],aiShow:true,speak:false,lang:'zh',lines:[]}
 prefetchNextIntro();await tickMail()
@@ -919,7 +1040,7 @@ mailReply={action:'show',request:'发呆的轻音乐'}
 const beforeShow=queue.slice()
 await talk('刚忙完有点累，放几首适合发呆的');await tickMail()
 assert.deepEqual(queue,beforeShow)
-assert.equal(listenerDraft.show.rows.length,5)
+assert.equal(listenerDraft.show.rows.length,6)
 assert.equal(mailCalls.at(-1).theme,'发呆的轻音乐')
 const nBeforeFast=mailCalls.length
 await talk('想听一点新的歌');await tickMail()
@@ -932,6 +1053,18 @@ assert.equal($('#level').value,80)
 $('#level').oninput()
 assert.equal($('#djPercent').textContent,'80%')
 console.log('PASS single request for new music, unchanged queue, live DJ volume label')
+assert.equal(requestedChannel('我在工作，需要一些适合专注的歌'),2)
+assert.equal(requestedChannel('要学习了，放点钢琴曲'),2)
+assert.equal(requestedChannel('工作结束了，想听老歌'),3)
+assert.equal(requestedChannel('想听点没听过的歌'),4)
+assert.equal(requestedChannel('睡前想听几首慢歌'),1)
+for(const q of ['今天工作好累','学习需要时间','不要放工作音乐','如果要学习，推荐什么歌','放《工作》'])assert.equal(requestedChannel(q),null)
+mailReply={action:'show',request:'轻音乐',scenes:['工作']}
+await talk('我正在工作，放点轻音乐');await tickMail()
+assert.equal(scene,2);assert.equal(listenerDraft.channel,2)
+assert.equal(mailCalls.at(-1).station,'森林工作室')
+assert.deepEqual(queue,beforeShow)
+console.log('PASS requested activity outranks AI theme, no switch for idle or negative chat')
 const savedLaunch=stationPlay
 let launchCount=0
 stationPlay=(n,manual,lead)=>{assert(lead&&manual&&n===0);launchCount++}
@@ -947,6 +1080,148 @@ assert(manualShow&&lastProgram.rows.every(r=>r.aiShow))
 assert(mailCalls.some(x=>x.mode==='show'&&x.theme==='晚风'))
 playProgram=savedManualPlay
 console.log('PASS manual DJ compose uses director')
+const fetch35=fetch
+let respond35
+fetch=()=>new Promise(resolve=>{respond35=(ok=true)=>resolve({ok,json:async()=>({showTitle:'海风',items:[0,1,2,3,4,5].map(i=>({i,speak:i===0,lines:i===0?[{text:'听听今天的海风。'}]:[]}))})})})
+cancelShowDrafts()
+fm=false;activeShow=null
+pendingOpening={awaiting:true,list:mailLibrary.slice(1,7).map(i=>({i})),lang:'zh',greeting:'你好'}
+const first35=draftShow(mailLibrary,'first')
+pendingOpening.showDraft=first35
+assert.match($('#airState').textContent,/策划中/)
+setHostMode(false)
+cancelOpeningTask()
+const order35=queue.slice(),index35=ix
+a.paused=false
+assert(!first35.ctrl.signal.aborted)
+respond35();await first35.ready
+assert(!a.paused&&!djMode&&$('#welcome15').hidden)
+assert.deepEqual(queue,order35);assert.equal(ix,index35)
+assert.match($('#airState').textContent,/已就绪/)
+setHostMode(true)
+assert.equal($('#airState').textContent,'● ON AIR')
+assert.equal(pendingOpening.list,first35.show.rows)
+setHostMode(false);setHostMode(true)
+assert.equal(pendingOpening.list,first35.show.rows)
+stationPlay=()=>{}
+confirmOpeningPlay()
+stationPlay=savedLaunch
+assert.equal(pack,first35.show.rows)
+fm=true;active=pack.slice();queue=active.map(r=>r.i);ix=queue[2]
+const next35=draftShow(mailLibrary,'next')
+setHostMode(false)
+respond35();await next35.ready
+assert.equal(nextSideDraft.show.showTitle,'海风')
+setHostMode(true)
+assert.equal(ix,mailLibrary[2]);assert.equal(nextSideDraft,next35)
+assert.match($('#airState').textContent,/下期就绪/)
+setHostMode(false);setHostMode(true)
+assert.equal(nextSideDraft,next35)
+cancelShowDrafts()
+fm=false;activeShow=null
+pendingOpening={awaiting:true,list:mailLibrary.slice(0,6).map(i=>({i})),lang:'zh'}
+const failed35=draftShow(mailLibrary,'first')
+pendingOpening.showDraft=failed35
+setHostMode(false)
+respond35(false);await failed35.ready
+setHostMode(true)
+assert.match($('#airState').textContent,/策划失败/)
+assert(!$('#hostCompose').hidden)
+const original37=fetch
+let checks37=0,plans37=0
+fetch=async(path,opts)=>{
+ if(path==='/status'){checks37++;return {ok:true,json:async()=>({ready:true,engines:{codex:true,workbuddy:true}})}}
+ if(path!=='/host')return {ok:false}
+ plans37++
+ if(plans37===1)return {ok:false,status:504}
+ const body=JSON.parse(opts.body)
+ return {ok:true,json:async()=>({showTitle:'重连测试',items:body.candidates.slice(0,6).map((_,i)=>({i,lines:[]}))})}
+}
+const retry37=retryKuro()
+assert.match($('#compactMode').textContent,/重连/)
+await Promise.all([retry37,retryKuro()])
+assert.equal(checks37,1);assert.equal(plans37,1)
+assert.match($('#airState').textContent,/超时/)
+await retryKuro()
+assert.equal(pendingOpening.showDraft.show.showTitle,'重连测试')
+assert.equal($('#airState').textContent,'● ON AIR')
+cancelOpeningTask();pendingOpening=null
+active=mailLibrary.slice(0,6).map(i=>({i}));fm=true;queue=active.map(r=>r.i)
+ix=queue[2];a.paused=false;a.currentTime=45
+showIssue={side:'first',reason:'策划失败'}
+await retryKuro()
+assert.deepEqual(queue.slice(0,3),mailLibrary.slice(0,3))
+assert.equal(ix,mailLibrary[2]);assert.equal(a.currentTime,45);assert(!a.paused)
+assert.equal(activeShow.showTitle,'重连测试')
+assert.equal(queue.length,6)
+showIssue={side:'next',reason:'策划失败'}
+const before37=queue.slice()
+await retryKuro()
+assert.deepEqual(queue,before37)
+assert.equal(nextSideDraft.show.showTitle,'重连测试')
+cancelShowDrafts()
+fetch=original37
+console.log('PASS Kuro reconnect, duplicate click, timeout, opening, track position and next episode')
+{
+ const realFetch=fetch,normalWait=waitForPlan
+ const delays=[]
+ let calls=0
+ fetch=async()=>{calls++;return {ok:false,status:409}}
+ waitForPlan=async(job,ms)=>{
+  delays.push(ms)
+  job.waitUntil=Date.now()+ms
+  paintHost()
+  assert.match($('#airState').textContent,/等待策划/)
+  job.waitUntil=0
+ }
+ markResponse()
+ const stalled=draftShow(mailLibrary,'first')
+ await stalled.ready
+ assert.deepEqual(delays,[5000,10000,20000]);assert.equal(calls,4)
+ assert.match($('#airState').textContent,/重试已用尽/)
+ assert.equal($('#miniPresence').textContent,'在线')
+ assert.equal($('#compactMode').textContent,'在线陪伴中')
+ assert.match($('#kuroHealth').textContent,/重试已用尽/)
+ waitForPlan=normalWait
+ const cancelled=draftShow(mailLibrary,'first')
+ await tickMail()
+ assert.match($('#airState').textContent,/5s 后重试/)
+ cancelShowDrafts();await cancelled.ready
+ assert.equal(calls,5);assert(!showIssue)
+ const savedShow=activeShow
+ activeShow={source:'ai'}
+ brain.state='offline';paintHost()
+ assert.equal($('#miniPresence').textContent,'离线')
+ assert.equal($('#airState').textContent,'● ON AIR')
+ activeShow=savedShow
+ fetch=async()=>({ok:true,json:async()=>({ready:true,engines:{codex:true,workbuddy:true}})})
+ await checkKuro()
+ assert.equal($('#miniPresence').textContent,'就绪')
+ let tries38=0
+ fetch=async()=>{if(++tries38===1)throw Error('network');return {ok:true}}
+ waitForPlan=async(job,ms)=>{assert.equal(ms,5000);assert.equal($('#miniPresence').textContent,'重连中')}
+ await kuroRequest('/host',{signal:new AbortController().signal},{})
+ markResponse()
+ assert.equal(tries38,2);assert.equal($('#miniPresence').textContent,'在线')
+ waitForPlan=normalWait
+ fetch=realFetch
+ console.log('PASS separate mini presence, programme status, 5/10/20s retries and cancellation')
+}
+const manual35=compose('夜晚散步',token)
+assert.match($('#airState').textContent,/策划中/)
+setHostMode(false)
+a.paused=false
+const music35=queue.slice()
+respond35();await manual35
+assert(!djMode&&!a.paused);assert.deepEqual(queue,music35)
+assert.equal(savedDjState.activeShow.showTitle,'海风')
+assert.match($('#airState').textContent,/已就绪/)
+setHostMode(true)
+assert.equal(activeShow.showTitle,'海风')
+assert.equal($('#airState').textContent,'● ON AIR')
+assert.equal(queue.length,6)
+fetch=fetch35
+console.log('PASS DJ plans survive switching, silent background completion, next side and local fallback')
 let finishMail
 fetch=()=>new Promise(resolve=>{finishMail=()=>resolve({ok:true,json:async()=>({action:'next',request:'稻香',reply:'收到',plan:[]})})})
 const staleMail=talk('下一首想听《稻香》')
@@ -968,6 +1243,152 @@ assert(!localStorage.getItem('bay.kuroTurns'))
 console.log('PASS page-only chat lifecycle')
 console.log('PASS DJ listener mail, B side, requests, tail, opt-in show, stale and music-mode isolation')
 
+intro=null;voicing=false;chatOpen=false;session.inLead=false;session.startingLead=false;djMode=true
+cueButton.style={}
+$('#catEnabled').checked=true
+$('#vol').value=40;$('#catLevel').value=50
+let questionSounds=0
+Audio=function(){this.play=async()=>{questionSounds++};this.pause=()=>{}}
+pendingStyle={id:'cue-test',tag:'爵士'}
+signalQuestion()
+assert.equal(questionSounds,1);assert.equal(catSound.volume,.2)
+cueStart=performance.now()-1000;cueFrame()
+assert(questionTilt>0&&!cueButton.hidden)
+cueStart=performance.now()-11000;cueFrame()
+assert(!questionTilt&&!cueButton.hidden)
+cueStart=performance.now()-31000;cueFrame()
+assert(cueButton.hidden&&pendingStyle);assert.equal(questionSounds,1)
+endCue();$('#catEnabled').checked=false;signalQuestion()
+assert(!cueButton.hidden);assert.equal(questionSounds,1)
+assert.equal(typeof $('#miniChat').onclick,'function')
+$('#miniChat').onclick()
+assert(chatOpen&&cueButton.hidden)
+cueButton.onclick()
+revealQuestion()
+assert.equal(turns.filter(turn=>turn.styleId==='cue-test').length,1)
+dismissQuestion()
+console.log('PASS Kuro question timing, volume, silent cue and chat click')
+{
+ const prevFetch39=fetch
+ ai.checked=true;$('#gptOpening').checked=true;$('#voice').checked=true;$('#cadence').value='smart'
+ $('#speaker').value='qwen:aiden';$('#vol').value=65;$('#level').value=90
+ djMode=true;fm=true;intro=null;catSound=null;a.paused=false;a.currentTime=5;chatThinking=false
+ activeShowDraft=null;nextSideDraft={show:{rows:[]}};listenerDraft=null;clearPreIntro();cancelBridgeDraft();bridgeCache.clear()
+ queue=[0,1,2];active=queue.map(i=>({i,key:keyFor(i),lang:'en',aiShow:true,speak:false,lines:[]}))
+ ix=0;lastTrackOutcome='skipped';silentStreak=1;consecutiveSkips=1
+ saveTurn('user','Just finished a long meeting',true)
+ const liveCalls=[]
+ fetch=async(url,opts)=>{
+  const p=new URL(url,'http://127.0.0.1').pathname
+  if(p==='/host'){
+   const body=JSON.parse(opts.body)
+   liveCalls.push(body)
+   if(liveCalls.length===1)return {ok:true,json:async()=>({speak:false,lines:[]})}
+   return {ok:true,json:async()=>({speak:true,lines:[
+    {text:'Fair enough, shaking that last one off.',zh:'行吧，把上一首甩掉。',pauseMs:300},
+    {text:'This next groove sits way nicer.',zh:'下一首节奏顺多了。',pauseMs:0}
+   ]})}
+  }
+  return {ok:true,headers:{get:()=>'qwen'},blob:async()=>new Blob(['RIFF'])}
+ }
+ session={running:true,hostSeen:false};prefetchNextIntro()
+ await new Promise(r=>setTimeout(r,20))
+ assert.equal(liveCalls.length,1)
+ assert.equal(liveCalls[0].mode,'bridge')
+ assert.equal(liveCalls[0].allowSilence,false)
+ assert.equal(liveCalls[0].prev.outcome,'skipped')
+ assert.equal(liveCalls[0].silentStreak,1)
+ assert.equal(liveCalls[0].recentChat.at(-1).text,'Just finished a long meeting')
+ // AI chose silence: hostCurrent must stay completely silent and increment silentStreak
+ ix=1;session={running:true,hostSeen:false}
+ const beforeSeq=hostSequence
+ hostCurrent()
+ assert.equal(hostSequence,beforeSeq)
+ assert.equal(silentStreak,2)
+ // Next track: AI chooses multi-line English segue
+ a.currentTime=5;clearPreIntro()
+ prefetchNextIntro()
+ await new Promise(r=>setTimeout(r,20))
+ assert.equal(liveCalls.length,2)
+ assert.equal(liveCalls[1].silentStreak,2)
+ ix=2;session={running:true,hostSeen:false}
+ hostCurrent()
+ assert.equal(hostSequence,beforeSeq+1)
+ assert.equal(silentStreak,0)
+ $('#speaker').value='qwen:serena';fetch=prevFetch39
+ console.log('PASS 3.9.0 live bridge signals, AI silence, and multi-line English segue')
+}
+{
+ const prevFetch391=fetch
+ ai.checked=true;$('#gptOpening').checked=true;$('#voice').checked=true;djMode=true;fm=true
+ a.paused=false;a.currentTime=5;activeShowDraft=null;nextSideDraft=null;manualPlan=null;kuroCheck=null;bridgeInFlight=null
+ queue=[0,1,2];active=queue.map(i=>({i,key:keyFor(i),lang:'zh'}));ix=0;showIssue=null
+ // 1) Hard error (401) must NOT auto-retry silently
+ fetch=async()=>({ok:false,status:401})
+ const hardDraft=draftShow(mailLibrary,'first')
+ await hardDraft.ready
+ assert(showIssue&&showIssue.transient===false)
+ assert.equal(maybeRecoverShow(),false)
+ // 2) Transient timeout (504) silently auto-recovers after cooldown without manual click
+ let autoCalls=0
+ fetch=async(url,opts)=>{
+  autoCalls++
+  if(autoCalls===1)return {ok:false,status:504}
+  const body=JSON.parse(opts.body)
+  return {ok:true,json:async()=>({showTitle:'静默自愈',items:body.candidates.slice(0,5).map((_,i)=>({i,speak:i===0,lines:i===0?[{text:'回来了。',pauseMs:0}]:[]}))})}
+ }
+ const tDraft=draftShow(mailLibrary,'first')
+ await tDraft.ready
+ assert(showIssue&&showIssue.transient===true&&showIssue.retryAt>stamp())
+ assert.equal(maybeRecoverShow(),false) // still cooling down
+ showIssue.retryAt=stamp()-1
+ assert.equal(maybeRecoverShow(),true)
+ assert(activeShowDraft)
+ await activeShowDraft.ready
+ assert.equal(autoCalls,2)
+ assert(!showIssue)
+ assert.equal(activeShow.showTitle,'静默自愈')
+ // 3) Persistent transient failures stop after 2 silent retries
+ fetch=async()=>({ok:false,status:504})
+ showIssue={side:'first',reason:'策划超时',transient:true,autoTries:2,retryAt:stamp()-1}
+ assert.equal(maybeRecoverShow(),false)
+ showIssue=null;fetch=prevFetch391
+ console.log('PASS 3.9.1 silent auto-recovery for transient timeouts and hard-error isolation')
+}
+{
+ const prevFetch392=fetch
+ const voiceCalls=[]
+ fetch=async(url,opts)=>{
+  const p=new URL(url,'http://127.0.0.1').pathname
+  if(p==='/voice'){voiceCalls.push(JSON.parse(opts.body).line);return {ok:true,headers:{get:()=>'qwen'},blob:async()=>new Blob(['RIFF'])}}
+  return {ok:true,json:async()=>({})}
+ }
+ djMode=true;fm=true;ai.checked=true;$('#gptOpening').checked=true;$('#voice').checked=true
+ $('#speaker').value='qwen:aiden';$('#vol').value=65;$('#level').value=90
+ a.paused=false;a.currentTime=5;intro=null;catSound=null;session={running:true,hostSeen:false};clearPreIntro();activeShowDraft=null;nextSideDraft=null;bridgeCache.clear()
+ // 1) Cold start: Track 1 local, Track 2 AI opening (isOpening: true)
+ queue=[0,1,2];active=[
+  {i:0,key:keyFor(0),lang:'en'},
+  {i:1,key:keyFor(1),lang:'en',aiShow:true,speak:true,isOpening:true,lines:[{text:'Good evening, letting track one warm up.',zh:'晚上好，先用第一首暖个场。',pauseMs:0}]},
+  {i:2,key:keyFor(2),lang:'en',aiShow:true,speak:true,lines:[{text:'Smooth handoff into this next one.',zh:'顺滑接下一首。',pauseMs:0}]}
+ ]
+ // Cadence '0' (只播开场): Track 2 (isOpening) MUST speak, Track 3 MUST stay silent
+ $('#cadence').value='0'
+ assert.equal(shouldSpeak(1,3,[0,1,2]),true)
+ assert.equal(shouldSpeak(2,3,[0,1,2]),false)
+ // Cadence 'smart': Track 2 opening & Track 3 pre-written AI segue MUST speak even when consecutiveSkips===2
+ $('#cadence').value='smart';consecutiveSkips=2
+ assert.equal(shouldSpeak(1,3,[0,1,2]),true)
+ assert.equal(shouldSpeak(2,3,[0,1,2]),true)
+ // 2) On last track of current episode, prefetchNextIntro pre-synthesizes nextSideDraft Track 1 opening voice
+ ix=2;consecutiveSkips=0
+ nextSideDraft={lang:'en',show:{rows:[{i:0,key:keyFor(0),lang:'en',aiShow:true,speak:true,isOpening:true,lines:[{text:'Flipping to Side B now.',zh:'翻到 B 面继续。',pauseMs:0}]}]}}
+ prefetchNextIntro()
+ await new Promise(r=>setTimeout(r,20))
+ assert.equal(voiceCalls.at(-1),'Flipping to Side B now.')
+ nextSideDraft=null;$('#speaker').value='qwen:serena';fetch=prevFetch392
+ console.log('PASS 3.9.2 track-2 cold-start opening, cadence modes, skip resilience, and next-side TTS prefetch')
+}
 console.log('PASS v1.9.3 interrupt, confirmation, failed playback, history, resume and blocked cloud')
 })()
 `,env).catch(e=>{console.error(e);process.exitCode=1})

@@ -163,3 +163,26 @@ try{
  for(let i=0;i<22;i++)store.changeTopic({text:'事件'+i})
  assert.equal(store.get().topics.length,20)
 }finally{rmSync(sandbox,{recursive:true})}
+const questionDir=mkdtempSync(join(tmpdir(),'fm-inquiry-'))
+try{
+ const path=join(questionDir,'test.json'),s=createMemoryStore(path),now=Date.now()
+ const q=s.askStyle(['爵士'],now)
+ assert(q.id)
+ assert(!s.askStyle(['钢琴'],now+1))
+ assert.equal(s.get().preferences.length,0)
+ assert(!s.answerStyle('invalid','like',now))
+ assert(s.answerStyle(q.id,'like',now))
+ assert(!s.answerStyle(q.id,'like',now))
+ const reopened=createMemoryStore(path)
+ assert.equal(reopened.get().preferences[0].polarity,'like')
+ const later=now+4*86400000
+ assert(!reopened.askStyle(['爵士'],later))
+ const next=reopened.askStyle(['钢琴'],later)
+ assert(reopened.answerStyle(next.id,'pass',later))
+ assert.equal(reopened.get(later).preferences.length,1)
+ assert(!reopened.askStyle(['钢琴'],later+4*86400000))
+ const rare=reopened.askStyle(['民谣'],later+4*86400000)
+ assert(reopened.answerStyle(rare.id,'sometimes',later+4*86400000+3600000))
+ assert.equal(createMemoryStore(path).get().preferences.find(p=>p.kind==='contextual').context,'偶尔听')
+ console.log('PASS confirmed style only, cooldown, restart and no repeat')
+}finally{rmSync(questionDir,{recursive:true})}

@@ -65,6 +65,8 @@ dialog[open]{display:flex;flex-direction:column}
 dialog::backdrop{background:#0f0d20c4}
 .dlg-head{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid #443b63;background:#221e3a}
 .dlg-head h3{margin:0;font-size:16px;color:#ffeac6}
+#settingsHub .tabs{flex-wrap:wrap}
+#settingsHub .tabs button{padding:10px 7px}
 .tabs{display:flex;gap:4px;padding:0 16px;background:#221e3a;border-bottom:2px solid #4a4069}
 .tabs button{background:transparent;border:none;border-bottom:2px solid transparent;margin-bottom:-2px;padding:10px 14px;color:#b8a8c7;font-size:14px}
 .tabs button.active{color:#ffc887;border-bottom-color:#ffc887;font-weight:bold}
@@ -203,9 +205,11 @@ form.chat-input #req::placeholder{color:#d1c8e4}
 #modeStrip button{font-size:13px;padding:5px 10px}
 #modeStrip [aria-pressed=true]{background:#ffd08e;color:#29203b;border-color:#ffe5b4}
 #modeStrip[data-mode="music"] #musicMode[aria-pressed=true]{background:#cfe8ef;color:#1b2434;border-color:#e5f5f9}
-#airGroup{flex:1;justify-content:flex-end}
+#airGroup{flex:1;justify-content:flex-end;flex-wrap:wrap}
+#modeStrip #hostCompose{white-space:nowrap;color:#ffd08e;border-color:#ffd08e80}
 #airGroup[hidden]{display:none}
 #airState{color:#ff9991;white-space:nowrap}
+@media(max-width:580px){#modeStrip #airGroup{flex-basis:100%;justify-content:flex-start}#showTitle{margin-left:auto}}
 #modeStrip[data-mode="music"] #airState{color:#9ad1d4}
 #showTitle{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#ffe5b4}
 #showCount{white-space:nowrap}
@@ -229,6 +233,17 @@ body.mini{padding:0;min-height:100svh}
 .mini main{position:relative;width:min(100vw,384px);margin:auto;border:0;box-shadow:0 0 0 1px #665379,0 12px 36px #0f0c2480}
 .mini main>header{padding:4px 10px;gap:4px;background:#24203b}
 .mini main>header button.ghost{padding:4px 6px;font-size:12px}
+.mini #miniChat{margin-right:auto;gap:5px;padding:1px 7px 1px 2px;border-radius:16px;background:#ffffff0c}
+.mini #miniChat .kuro-face{width:22px;height:22px}
+.mini #miniChat svg{width:20px;height:20px;stroke:none}
+.mini #miniPresence{font-size:11px;white-space:nowrap}
+.chat-status:before{background:var(--presence,#ada6c2)}
+.chat-status[data-state=online]{--presence:#94eac2}
+.chat-status[data-state=checking],.chat-status[data-state=ready]{--presence:#ffda87}
+.chat-status[data-state=recovering]{--presence:#ffac69}
+.chat-status[data-state=offline]{--presence:#ff9087}
+@media(max-width:306px){.mini main>header{padding:4px;gap:1px}.mini main>header button.ghost{padding:4px 2px}.mini .top-right{gap:0}}
+#place:disabled{opacity:1;cursor:default}
 .mini #place{color:#ffcc95;font-weight:600}
 .mini main>header time,.mini #view,.mini #quickSettings,.mini #modeStrip,.mini #toggleChat,.mini #hostText,.mini #welcome15,.mini main>footer,.mini .vol-inline,.mini #sourceLabel,.mini #badges,.mini .inline-actions,.mini #gptStatus,.mini .notices p:empty{display:none}
 .mini .miniOnly{display:inline-flex;align-items:center;justify-content:center}
@@ -251,15 +266,49 @@ body.mini{padding:0;min-height:100svh}
 .mini .bar small{font-size:11px;letter-spacing:0}
 .mini .notices{padding:0 12px}
 .mini .notices p:not(:empty){font-size:12px}
+/* The first screen belongs to the listener until a track is selected. */
+main:is(.choosing,:has(#welcome15.invitation:not([hidden]))) :is(#verseBox,#external,#showTitle,#showCount,#hostText,#gptStatus),
+main:is(.choosing,:has(#welcome15.invitation:not([hidden])))>section,
+main:is(.choosing,:has(#welcome15.invitation:not([hidden])))>.bar,
+main.choosing #welcome15:not(.invitation){display:none!important}
+main #welcome15.invitation:not([hidden]){display:block;margin:14px 18px;padding:16px 18px}
+#welcome15.invitation #greet15{font-size:16px;line-height:1.55;margin:0 0 12px}
+#welcome15.invitation .row{gap:10px;flex-wrap:wrap}
+#welcome15.invitation .row>button{flex:1;min-height:42px}
+#welcome15.invitation #resumeLast15{order:-1}
+#welcome15.invitation .row>button:not(#resumeLast15):not(#pick15){display:none!important}
+.mini main #welcome15.invitation:not([hidden]){margin:5px 8px;padding:6px 9px}
+.mini #welcome15.invitation #greet15{font-size:12px;margin:0}
+.mini #welcome15.invitation .row>button{padding:4px;font-size:12px;min-height:30px}
+#askKuro{position:absolute;z-index:3;width:clamp(33px,6.4%,58px);aspect-ratio:22/24;transform:translateX(-50%);background:none;border:0;padding:0;box-shadow:none;cursor:pointer;filter:drop-shadow(0 2px 0 #17122960)}
+#askKuro[hidden]{display:none}
+#askKuro svg{width:100%;display:block;animation:kuroFloat 1.7s ease-in-out infinite}
+@keyframes kuroFloat{50%{transform:translateY(-4px)}}
+@media(prefers-reduced-motion:reduce){#askKuro svg{animation:none}}
+#djMode.question-dot,#miniChat.question-dot{position:relative}
+.question-dot::after{content:"";position:absolute;top:5px;right:6px;width:8px;height:8px;background:#ffd76d;border-radius:50%;box-shadow:0 0 0 2px #382644,0 0 9px #ffbf54}
+#miniChat.question-dot::after{width:6px;height:6px;top:0;right:0}
 </style>
 <main>
  <header>
   <button id=place class=ghost title="只切换画面，不改变选曲">暮湾电台 ↻</button>
+  <button id=miniChat type=button class="ghost miniOnly" aria-controls=chatOverlay aria-label="和 Kuro 聊聊">
+   <span class=kuro-face><svg viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true"><use href="#kuroPixels"/></svg></span>
+   <span id=miniPresence class=chat-status>本地</span>
+  </button>
   <time></time>
-  <div class=top-right><button id=miniChat class="ghost miniOnly">聊天</button><button id=miniQueue class="ghost miniOnly">歌单</button><button id=miniToggle class=ghost>迷你 ↘</button><button id=view class=ghost></button><button id=quickSettings class=ghost aria-label="设置" title="设置">⚙</button></div>
+  <div class=top-right><button id=miniQueue class="ghost miniOnly">歌单</button><button id=miniToggle class=ghost>迷你 ↘</button><button id=view class=ghost></button><button id=quickSettings class=ghost aria-label="设置" title="设置">⚙</button></div>
  </header>
  <figure class=stage>
   <canvas width=400 height=156 title="摸头听呼噜 · 点身体聊天 · 点河堤叫它过来"></canvas>
+  <button type=button id=askKuro hidden title="Kuro 有个问题" aria-label="打开聊天，回答 Kuro 的问题">
+   <svg viewBox="0 0 22 24" shape-rendering="crispEdges" aria-hidden="true">
+    <path fill="#271c38" d="M4 0H18V2H20V4H22V16H20V18H18V20H13V22H11V24H8V20H4V18H2V16H0V4H2V2H4Z"/>
+    <path fill="#ffd36e" d="M4 2H18V4H20V16H18V18H12V20H10V18H4V16H2V4H4Z"/>
+    <path fill="#fff3bd" d="M4 2H18V4H4ZM2 4H4V9H2Z"/>
+    <path fill="#39243b" d="M8 4H14V5H16V10H14V11H12V13H9V10H12V9H13V7H9V9H6V6H8ZM9 14H12V17H9Z"/>
+   </svg>
+  </button>
   <button id=skipDJ class=ghost hidden>跳过语音</button>
   <article id=kuro hidden><b>✦ KURO</b><span role=status id=words></span></article>
   <article id=verseBox hidden>
@@ -270,7 +319,7 @@ body.mini{padding:0;min-height:100svh}
   <button id=toggleChat type=button aria-controls=chatOverlay aria-expanded=false aria-label="和 Kuro 聊聊" title="和 Kuro 聊聊（/）">
    <span class=chat-title>
     <span class=kuro-face><svg viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true"><use href="#kuroPixels"/></svg></span>
-    <span><strong>Kuro</strong><span id=compactMode class=chat-status>在线陪伴中</span></span>
+    <span><strong>Kuro</strong><span id=compactMode class=chat-status>本地陪伴</span></span>
    </span>
    <span class=chat-invite><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-13 8l-5 1 1-5a9 9 0 1 1 17-4Z"/><path d="M8 12h.2m3.8 0h.2m3.8 0h.2"/></svg> 聊天</span>
   </button>
@@ -280,7 +329,7 @@ body.mini{padding:0;min-height:100svh}
      <button id=helloKuro type=button title="和 Kuro 打招呼" aria-label="和 Kuro 打招呼">
       <svg viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true"><g id="kuroPixels"><path fill="#1a1933" d="M3 4h2v2h2v2h10V6h2V4h2v7h1v7h-2v2H4v-2H2v-7h1Z"/><path fill="#ffe397" d="M6 12h3v3H6zm9 0h3v3h-3z"/><path fill="#ff9989" d="M11 16h2v1h-2Z"/><path fill="#db5466" d="M7 20h10v2H7z"/><path fill="#fff5a2" d="M12 20h2v2h-2z"/></g></svg>
      </button>
-     <div><strong>Kuro</strong><span id=chatModePill class=chat-status>在线陪伴中</span></div>
+     <div><strong>Kuro</strong><span id=chatModePill class=chat-status>本地陪伴</span></div>
     </div>
     <div class=chat-head-actions>
      <button id=pinChat type=button class=ghost title="钉住聊天" aria-label="钉住聊天"><svg viewBox="0 0 24 24"><path d="m15 3 6 6-3 1-5 5v4l-8-8h4l5-5zM9 15l-6 6"/></svg></button>
@@ -299,7 +348,7 @@ body.mini{padding:0;min-height:100svh}
  </figure>
  <div id=modeStrip>
   <button id=musicMode>♫ 听歌</button><button id=djMode>◉ DJ 电台</button>
-  <div id=airGroup><small id=airState></small><button class=ghost id=showTitle title="查看当前歌单"></button><small id=showCount></small><button id=hostCompose hidden>✦ AI 编排</button></div>
+  <div id=airGroup><small id=airState role=status></small><button class=ghost id=showTitle title="查看当前歌单"></button><small id=showCount></small><button id=hostCompose class=ghost hidden>↻ 重连 Kuro</button></div>
  </div>
  <p id=hostText hidden aria-live=polite></p>
  <section>
@@ -361,12 +410,11 @@ body.mini{padding:0;min-height:100svh}
    <p id=mixStrategy style="font-size:12px;color:#9ad1d4;margin:4px 0"></p>
    <p id=discoverStatus style="font-size:12px;color:#cbbcd8;margin:2px 0 6px"></p>
    <p id=reason style="font-size:12px;color:#cbbcd8;margin:2px 0 6px"></p>
-   <div class=row style="margin:6px 0"><button id=refreshDiscover class=ghost>✦ 刷新站外新歌</button><button id=compose class=ghost>✦ 手动 AI 编排</button><button id=normal class=ghost>切回听歌</button></div>
-   <label><input type=checkbox id=realConditions> 开场查真实天气（向 Open-Meteo 提供档案城市及市级坐标）</label>
+   <div class=row style="margin:6px 0"><button id=refreshDiscover class=ghost>✦ 刷新站外新歌</button><button id=compose class=ghost>✦ 手动 Kuro 编排</button><button id=normal class=ghost>切回听歌</button></div>
    <label style="display:block;margin:4px 0 8px"><input type=checkbox id=onlyLocal> 仅推荐本地音乐</label>
    <pre id=recReport style="font:12px/1.6 monospace;white-space:pre-wrap;background:#18172e;padding:8px;border:1px solid #483f66;max-height:24vh;overflow:auto"></pre>
   </details>
-  <details id=showPlan hidden><summary id=planTitle>最近 AI 节目</summary><article id=planRows></article></details>
+  <details id=showPlan hidden><summary id=planTitle>最近 Kuro 节目</summary><article id=planRows></article></details>
   <details><summary>当前歌曲标签与听歌档案</summary>
    <p id=nowLabel></p>
    <article id=labels class=row></article>
@@ -425,6 +473,7 @@ body.mini{padding:0;min-height:100svh}
  <div class=dlg-head><h3>⚙ 设置</h3><button class=ghost onclick="this.closest('dialog').close()" aria-label="关闭">×</button></div>
  <div class=tabs role=tablist>
   <button data-stab=voice class=active>声音与偏好</button>
+  <button data-stab=personal>私人定制</button>
   <button data-stab=taste>听歌画像</button>
   <button data-stab=account>账号与连接</button>
  </div>
@@ -440,11 +489,12 @@ body.mini{padding:0;min-height:100svh}
     <label><input type=checkbox id=autoOnAir> 打开电台时直接自动播放音乐（默认使用 Kuro 互动开场，等你确认再播）</label>
     <div class=field-grid>
      <label>声音 <select id=speaker><optgroup label="本机 Qwen 语音"><option value="qwen:serena">Serena · 温柔女声</option><option value="qwen:aiden">Aiden · 英文男声</option></optgroup><optgroup label="Mac 系统语音"><option value=ting>婷婷 · 普通话</option><option value=reed>Reed · 普通话</option><option value=mei>美佳 · 台湾国语</option></optgroup></select></label>
-     <label>节目串场 <select id=cadence><option value=3>每三首一次</option><option value=0>只播开场</option><option value=1>每首</option></select></label>
+     <label>节目串场 <select id=cadence><option value=smart>智能 · 按场景留白</option><option value=3>每三首一次</option><option value=0>只播开场</option><option value=1>每首</option></select></label>
      <label>语速 <select id=rate><option value=165>舒缓</option><option value=190>自然</option><option value=215>轻快</option></select></label>
      <label>DJ音量 <span id=djPercent></span><input type=range aria-label="DJ音量" id=level max=100></label>
      <label>说话时的音乐音量 <span id=bedPercent></span><input type=range aria-label="说话时的音乐音量" id=bed max=100></label>
     </div>
+    <p>智能串场会在专注、深夜或连续跳歌时减少说话。想固定频率，可在「节目串场」中选择。</p>
     <div class=row><button id=preview>试听声音</button><small id=voiceState role=status></small></div>
     <label><input type=checkbox id=catEnabled> Kuro 的猫咪音效</label>
     <label>猫咪音量 <input type=range id=catLevel max=100></label>
@@ -453,20 +503,41 @@ body.mini{padding:0;min-height:100svh}
     <p>Dan Crosby 录制的 <a href="https://commons.wikimedia.org/wiki/File:Meow.ogg" target="_blank" rel="noreferrer">Silas 的喵声</a> 和 Sgerbic 录制的 <a href="https://commons.wikimedia.org/wiki/File:Cat_Purring.ogg" target="_blank" rel="noreferrer">Ariadne 的呼噜声</a>。经剪辑、均衡、淡入淡出和转码，原录音及改编片段均采用 <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noreferrer">CC BY-SA 3.0</a> 授权。</p></details>
    </div>
    <div class=group>
-    <label><input type=checkbox id=gptOpening> 用 AI 定制节目主题（后台准备，不延迟开播）</label>
-    <label><input type=checkbox id=ai> 启用 AI 聊天和编排</label>
-    <label>AI 引擎 <select id=engine><option value=codex>Codex</option><option value=workbuddy>WorkBuddy</option><option value=auto>自动切换 · Codex 优先</option></select></label>
+    <label><input type=checkbox id=gptOpening> 用 Kuro 定制节目主题（后台准备，不延迟开播）</label>
+    <label><input type=checkbox id=ai> 启用 Kuro 聊天和编排</label>
+    <label>Kuro 引擎 <select id=engine><option value=codex>Codex</option><option value=workbuddy>WorkBuddy</option><option value=auto>自动切换 · Codex 优先</option></select></label>
     <small id=engineNote></small>
+    <details class=note><summary>Kuro 运行状态</summary>
+     <p id=kuroHealth style="white-space:pre-line;line-height:1.7"></p>
+     <button id=probeKuro type=button class=ghost>重新检查连接</button>
+    </details>
     <p id=info aria-live=polite style="font-size:13px;color:#cdb8db;margin:4px 0"></p>
     <button id=runGPT hidden style="margin:6px 0">✦ 立即编排并播放</button>
     <label>听歌习惯<textarea id=taste rows=2 placeholder="工作时喜欢钢琴曲"></textarea></label>
-    <details class=note><summary>AI 与隐私说明</summary><p>所选服务会收到输入、最近最多 6 条对话、候选及在播歌曲公开资料、场景和已启用的画像与记忆摘要。自动切换时，Codex 失败后同一请求会转交 WorkBuddy，可能消耗双方额度。请勿输入敏感信息。</p></details>
+    <details class=note><summary>Kuro 与隐私说明</summary><p>所选服务会收到输入、最近最多 6 条对话、候选及在播歌曲公开资料、场景和已启用的画像与记忆摘要。自动切换时，Codex 失败后同一请求会转交 WorkBuddy，可能消耗双方额度。请勿输入敏感信息。</p></details>
+   </div>
+  </div>
+  <div class=tab-pane data-spane=personal hidden>
+   <div class=group>
+    <label><input type=checkbox id=realConditions> 适时播报真实天气</label>
+    <p>开场向 Open-Meteo 查询档案城市及市级坐标。每天最多主动提一次，深夜和专注时不打扰。随时可以问「今天天气怎么样」。未填写城市、仅推荐本地音乐或查询失败时跳过。</p>
+   </div>
+   <div class=group>
+    <label><input type=checkbox id=learnQuestions> 允许 Kuro 偶尔在聊天里询问音乐偏好</label>
+    <label><input type=checkbox id=questionCue checked> 用问号、聊天黄点和一声猫叫提醒我</label>
+    <p>猫叫跟随猫咪音效开关和音量。关闭提醒后仍可在聊天里看到问题。</p>
+    <p>最多三天一次。确认后才写入长期偏好，可在听歌画像中修改或删除。</p>
+   </div>
+   <div class=group>
+    <b>和 Kuro 重新认识一下</b>
+    <p>聊聊你的称呼、所在城市，以及一首对你很重要的歌。三问答完才更新档案，随时可以取消。</p>
+    <button id=restartInterview type=button class=primary>重新访谈</button>
    </div>
   </div>
   <div class=tab-pane data-spane=taste hidden>
    <div class=group>
     <h4>网易云音乐画像</h4>
-    <p>分析结果以受保护文件保存在本机，<strong>重启后自动载入，无需每次手动分析</strong>；仅向 AI 提供脱敏摘要，不发送账号、歌名与原始流水。</p>
+    <p>分析结果以受保护文件保存在本机，<strong>重启后自动载入，无需每次手动分析</strong>；仅向 Kuro 提供脱敏摘要，不发送账号、歌名与原始流水。</p>
     <div class=row><button id=readCloud>分析我的网易云</button><button id=refreshCloud hidden>增量刷新</button><button id=fullRefreshCloud class=ghost hidden>完整刷新</button><button id=forgetCloud class=ghost hidden>清除分析</button></div>
     <p id=portraitStatus role=status></p>
     <div id=tasteSummaryBox class=taste-box hidden>
@@ -479,7 +550,7 @@ body.mini{padding:0;min-height:100svh}
     </div>
     <p id=portraitActionMsg role=status style="font-size:12px;color:#ffdfad;margin:4px 0 0"></p>
     <article id=cloudSummary></article>
-    <label><input type=checkbox id=useCloud checked> 用网易云画像微调推荐并向 AI 提供脱敏摘要</label>
+    <label><input type=checkbox id=useCloud checked> 用网易云画像微调推荐并向 Kuro 提供脱敏摘要</label>
     <details class=note><summary>取样与缓存说明</summary>喜欢最多 1000 首，自建及收藏歌单合计最多 100 张。累计、最近一周、最近播放各最多 100 首，最近歌单、收藏歌手及专辑各最多 50 条。曲风、年代等维度仅基于接口真实返回，无法获取的数据会明确标注。本机缓存 24 小时，手动刷新间隔 5 分钟以防触发风控。</details>
    </div>
    <div class=group>
@@ -684,6 +755,49 @@ function drawStudioChairBack(){
   r(tx,ty,5,2,ink);r(tx+4,ty,1,2,'#463345')
  }
 }
+const cueButton=$('#askKuro')
+const reduceCueMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)')
+let cueStart=null,questionTilt=0
+function showCueDot(on){
+ for(const sel of ['#toggleChat','#miniChat']){
+  $(sel).classList?.toggle('question-dot',on)
+  $(sel).setAttribute?.('aria-label',on?'Kuro 有个问题，打开聊天回复':'和 Kuro 聊聊')
+  $(sel).setAttribute?.('data-question',String(on))
+ }
+}
+function endCue(){
+ cueStart=null;questionTilt=0
+ cueButton.hidden=true
+ showCueDot(false)
+ if(catSound?.effect==='question')silenceCat()
+}
+function cueFrame(){
+ if(cueStart===null)return
+ const age=performance.now()-cueStart
+ const busy=voicing||intro||session.inLead||session.startingLead||chatOpen
+ cueButton.hidden=busy||age>=30000||!djMode
+ if(busy&&catSound?.effect==='question')silenceCat()
+ questionTilt=cueButton.hidden||age>=10000||reduceCueMotion?.matches?0:
+  Math.min(1,age/450,(10000-age)/500)*(.19+.045*Math.sin(age/460))
+ if(!cueButton.hidden){
+  cueButton.style.left=Math.max(7,Math.min(93,cat.x/4))+'%'
+  cueButton.style.top=Math.max(1,Math.min(78,(cat.topY-3)/1.56-20))+'%'
+ }else if(age>=30000)cueStart=null
+}
+function tiltHead(x,y){
+ if(!questionTilt)return
+ C.save()
+ C.translate(x,y-2);C.rotate(questionTilt*cat.dir);C.translate(-x,-y)
+}
+function finishTilt(){if(questionTilt)C.restore()}
+function signalQuestion(){
+ cueStart=performance.now()
+ showCueDot(true)
+ cat.goal=null;cat.goalY=null;cat.targetSpot=null
+ cat.pose='greet';cat.until=t+80
+ cueFrame()
+ if(!cueButton.hidden)catEffect('question')
+}
 function kitty(wintertime){
  let c=cat
  positionBubble()
@@ -739,6 +853,7 @@ function kitty(wintertime){
   box(-6,-12,13,2,'#7c779c');box(-2,-12,5,2,gold)
   // Cat-ear transparent glass space helmet
   let hx=moving?2:0,hy=(sleep?-17:greeting?-20:-19)+(happy?-1:0)
+  tiltHead(X,Y+hy)
   // Glass outer rim & pointed cat-ear domes (back layer)
   ball(hx,hy,11,9,'#8ca6c9');ball(hx,hy,10,8,'#242c54')
   // Two triangular-domed cat ears on top of helmet
@@ -756,7 +871,7 @@ function kitty(wintertime){
     else box(hx+ex+(moving?1:0),hy,2,3,gold)
    }
    box(hx,hy+3,1,1,'#ff9794')
-   if((voicing||catSound?.effect==='meow')&&t%4<2)box(hx-1,hy+4,3,2,'#ffad9e')
+   if((voicing||['meow','question'].includes(catSound?.effect))&&t%4<2)box(hx-1,hy+4,3,2,'#ffad9e')
   }
   // Translucent visor sheen & specular glass glints
   ball(hx,hy,10,8,'#bfd5eb24')
@@ -768,6 +883,7 @@ function kitty(wintertime){
    box(hx+10,hy-2,3,5,'#3d3357');box(hx+11,hy-1,1,3,gold)
    box(hx+11,hy-7,1,5,'#8ca6c9');box(hx+10,hy-9,3,2,t%8<4?gold:'#8fe7c4')
   }
+  finishTilt()
   if(sleep){C.fillStyle=snow;C.fillText('z',X+11,Y-24-t%12/3)}
   if(t<c.love){let yy=hy-19-Math.floor((18-c.love+t)/3);['0110110','1111111','1111111','0111110','0011100','0001000'].forEach((row,j)=>[...row].forEach((v,i)=>{if(+v)box(i-3,yy+j,1,1,'#ff526e')}))}
   c.headBottom=Y+hy+9;c.hitTop=Y+hy-15;c.hitBottom=Y+6;c.topY=Y+hy-13
@@ -802,7 +918,7 @@ function kitty(wintertime){
   let X=STUDIO_CHAIR.x,Y=STUDIO_CHAIR.y-jump
   function box(x,y,w,h,col=ink){r(X+x,Y+y,w,h,col)}
   function ball(x,y,w,h,col=ink){oval(X+x,Y+y,w,h,col)}
-  let writing=(t%38)<26&&!happy,scribble=writing?Math.round(Math.sin(t*1.6)*3):0
+  let writing=(t%38)<26&&!happy&&!questionTilt,scribble=writing?Math.round(Math.sin(t*1.6)*3):0
   let headTilt=writing?0:(t%38<32?-2:2)
   let bob=djPose?(t%8<4?1:0):(t%24<10?1:0)
   // Warm desk-lamp rim light on right shoulder & head edge
@@ -818,6 +934,7 @@ function kitty(wintertime){
   box(-8,-19+bob,17,3,'#ed574d')
   // Big close-up back of head + big pointed ears
   let hx=headTilt,hy=-28+bob
+  tiltHead(X,Y+hy)
   ball(hx+2,hy,12,9,'#5c3e4f');ball(hx,hy,12,9,ink)
   for(let j=0;j<9;j++){box(hx-11,hy-15+j,j+2,1);box(hx+11-j-1,hy-15+j,j+2,1)}
   if(djPose){
@@ -825,6 +942,7 @@ function kitty(wintertime){
    box(hx-14,hy-5,4,8,'#3d3357');box(hx-13,hy-3,2,4,gold)
    box(hx+11,hy-5,4,8,'#3d3357');box(hx+12,hy-3,2,4,gold)
   }
+  finishTilt()
   if(t<c.love){let yy=hy-22-Math.floor((18-c.love+t)/3);['0110110','1111111','1111111','0111110','0011100','0001000'].forEach((row,j)=>[...row].forEach((v,i)=>{if(+v)box((i-3)*2,yy+j*2,2,2,'#ff526e')}))}
   c.x=X;c.y=Y;c.headBottom=Y+hy+9;c.hitTop=Y+hy-17;c.hitBottom=Y+10;c.topY=Y+hy-15
   return
@@ -848,6 +966,7 @@ function kitty(wintertime){
   ball(0,(sleep?-8:-11)+bob,sleep?16:13,sleep?7:10,ink)
   // Big close-up head + pointed ears
   let hx=sleep?8:0,hy=(sleep?-10:greeting?-27:-25)+bob+(wash&&t%8<4?3:0)
+  tiltHead(X,Y+hy)
   ball(hx+(D===-1?-1:1),hy,12,9,'#543949');ball(hx,hy,12,9,ink)
   for(let j=0;j<9;j++){box(hx-11,hy-15+j,j+2,1);box(hx+11-j-1,hy-15+j,j+2,1)}
   if(djPose){
@@ -861,11 +980,12 @@ function kitty(wintertime){
     else box(hx+ex+1,hy-2,3,4,gold)
    }
    box(hx+1,hy+3,2,2,'#ff9794')
-   if((voicing||catSound?.effect==='meow')&&t%4<2)box(hx,hy+5,4,3,'#ffad9e')
+   if((voicing||['meow','question'].includes(catSound?.effect))&&t%4<2)box(hx,hy+5,4,3,'#ffad9e')
   }
   if(!sleep){box(hx-8,hy+8,17,3,'#ed574d');box(hx+3,hy+9,3,3,gold)}
   if(wash)ball(7,-16-(t%8<4?3:0),3,4,'#423959')
   if(sleep){C.fillStyle=snow;C.fillText('z',X+14,Y-24-t%12/3)}
+  finishTilt()
   if(t<c.love){let yy=hy-22-Math.floor((18-c.love+t)/3);['0110110','1111111','1111111','0111110','0011100','0001000'].forEach((row,j)=>[...row].forEach((v,i)=>{if(+v)box((i-3)*2,yy+j*2,2,2,'#ff526e')}))}
   c.x=X;c.y=Y;c.headBottom=Y+hy+9;c.hitTop=Y+hy-17;c.hitBottom=Y+12;c.topY=Y+hy-15
   return
@@ -889,6 +1009,7 @@ function kitty(wintertime){
  if(sleep){x=-10+j;y=-2-Math.cos(j/3)}
  box(Math.round(x),Math.round(y)-2,3,3)}
  let hx=moving?9:sleep?6:0,hy=(moving?-14:sleep?-6:greeting?-17:-16)+bob+(wash&&t%8<4?2:0)
+  tiltHead(X,Y+hy)
  c.headBottom=Math.min(Y-7,Y+hy+5)
  c.hitTop=Y+hy-12;c.hitBottom=Y+8;c.topY=Y+hy-10
  ball(hx,hy,8,6)
@@ -903,7 +1024,8 @@ function kitty(wintertime){
  for(let x of [-4,3]){
  if(sleep||happy||wash||(greeting?t%14<2:t%39<2)){box(hx+x,hy,3,1,gold);if(happy)box(hx+x+1,hy-1,1,1,gold)}
  else box(hx+x+(moving?2:1),hy-1,2,3,gold)}
- box(hx+1,hy+2,1,1,'#ff9794');if((voicing||catSound?.effect==='meow')&&t%4<2)box(hx,hy+3,3,2,'#ffad9e')}
+ box(hx+1,hy+2,1,1,'#ff9794');if((voicing||['meow','question'].includes(catSound?.effect))&&t%4<2)box(hx,hy+3,3,2,'#ffad9e')}
+ finishTilt()
  if(!sleep){box(hx-5,hy+5,11,2,'#ed574d');box(hx+2,hy+6,2,2,gold)}
  if(wash)ball(5,-10-(t%8<4?2:0),2,3,'#423959')
  if(sleep){C.fillStyle=snow;C.fillText('z',X+9,Y-17-t%12/3)}
@@ -913,6 +1035,7 @@ cv.onclick=e=>{
  let b=cv.getBoundingClientRect(),x=(e.clientX-b.left)*400/b.width,y=(e.clientY-b.top)*156/b.height
  const hitW=scene===2?28:22
  if(Math.abs(x-cat.x)<hitW&&y>=cat.hitTop&&y<=cat.hitBottom){
+  if(cueStart!==null){openChatInput();return}
   if(y<cat.headBottom)pet()
   else if(e!==closingChatClick)openChatInput()
  }
@@ -1178,11 +1301,45 @@ function world(k,p,far,near,L){
  }
 }
 
-let scene=0
+const sceneNames=['暮湾电台','深夜便利店','森林工作室','时光列车','未知频率']
+const validScene=n=>Number.isInteger(n)&&n>=0&&n<sceneNames.length
+let scene=0,djScene=0,musicScene=get('musicScene',0)
+if(!validScene(musicScene))musicScene=0
+function sceneForTheme(text=''){
+ if(/工作|学习|专注|写作|办公|看书|读书|阅读|复习|备考|写代码|赶稿|自习|森林工作室|写作业|上班|加班|写论文/.test(text))return 2
+ if(/怀旧|老歌|经典回顾|尘封|青春回忆|时光列车/.test(text))return 3
+ if(/睡前|助眠|失眠|深夜|夜晚|入睡|晚安|睡觉/.test(text))return 1
+ if(/探索|新歌|没听过|新的歌|未知频率|冷门/.test(text))return 4
+ if(/日常|暮湾|随便听听/.test(text))return 0
+ return null
+}
+function requestedChannel(q){
+ if(!djMode)return null
+ const text=q.replace(/《[^》]*》/g,'').replace(/工作结束了?|下班了?|学完了?|结束工作|结束学习|学习结束了?/g,'')
+ if(/如果|假如|比如|不想|不需要|不用|别放|别换|不要|不在工作|不工作|不学习|他说|她说|昨天|刚才|为什么/.test(text))return null
+ if(/^(好[呀啊的吧]?|可以|行|来吧|换吧|放吧|嗯)[。！!]*$/.test(text)&&/换|推荐|来点|放几首/.test(turns.at(-1)?.text||''))return sceneForTheme(sceneTags().join(''))
+ if(!/想听|放[点些一几首个]|来[点些一几首个]|换[成点几一]|播放|推荐|听[点些几一]|帮我选|给我选|安排.{0,6}[歌音乐]|播[点几首]|(?:需要|想要|适合).{0,20}(?:歌|音乐|曲子|旋律|电台|节目)/.test(text))return null
+ return sceneForTheme(text)
+}
+function programmeScene(channel,show,rows){
+ if(channel>0&&validScene(channel))return channel
+ const theme=sceneForTheme(show?.showTitle||'')
+ if(theme!==null)return theme
+ const id=show?.episodeId||detectEpisode(rows.map(r=>r.i),new Date(),0).id
+ return ({dusty_favorites:3,discovery_box:4,late_night:1})[id]??0
+}
+function useDjScene(value){
+ djScene=validScene(value)?value:0
+ if(djMode)switchScene(djScene)
+}
+
 function switchScene(index){
  const prev=scene
  scene=index
- $('#place').textContent=['暮湾电台','深夜便利店','森林工作室','时光列车','未知频率'][scene]+' ↻'
+ const place=$('#place')
+ place.textContent=sceneNames[scene]+(djMode?'':' ↻')
+ place.disabled=djMode
+ place.title=djMode?'场景跟随当前节目':'只切换画面，不改变选曲'
  if(scene===4&&prev!==4){
   cat.spot='space';cat.targetSpot=null;cat.goal=null;cat.goalY=null;cat.y=92;cat.until=t+45
  }else if(scene===2&&prev!==2){
@@ -1193,7 +1350,12 @@ function switchScene(index){
   cat.spot='floor';cat.targetSpot=null;cat.goal=null;cat.y=128
  }
 }
-$('#place').onclick=()=>switchScene((scene+1)%5)
+$('#place').onclick=()=>{
+ if(djMode)return
+ musicScene=(scene+1)%sceneNames.length
+ switchScene(musicScene)
+ try{save('musicScene',musicScene)}catch{}
+}
 const VIRTUAL_WEATHERS={
  sunny:{id:'sunny',label:'晴天',phase:2,tags:['轻快','流行','民谣'],lines:['暮湾这边是个大晴天','暮湾这边阳光正好']},
  cloudy:{id:'cloudy',label:'阴天',phase:6,tags:['独立音乐','电子','流行'],lines:['暮湾这边今天有点阴','暮湾上空飘着灰蓝色的云']},
@@ -1225,6 +1387,12 @@ function resolveVirtualWeather(now=new Date()){
  return w
 }
 let djMode=get('djMode',true),hostSequence=0
+switchScene(djMode?djScene:musicScene)
+function choosing(value){
+ $('main').classList?.toggle('choosing',value)
+ $('#welcome15').classList?.toggle('invitation',value)
+}
+if(location.protocol==='http:'&&djMode&&!get('autoOnAir',false))$('main').classList?.add('choosing')
 function draw(){
 seed=28;t++;let d=new Date(),h=d.getHours(),p=phase===4?(h<6||h>=19?1:h>=16?0:2):phase
 $('time').textContent=d.toTimeString().slice(0,5)+' · '+(a.paused?'FM 87.6':djMode?'DJ · KURO':'♫ MUSIC')
@@ -1258,6 +1426,7 @@ r(0,128,400,6,ink);r(0,128,400,2,'#965364');for(let i=0;i<400;i+=47)r(i,132,4,26
 if(p===5)winter()
 }
 kitty(p===5&&scene!==2&&scene!==4)
+cueFrame()
 if(scene===2&&cat.spot==='chair')drawStudioChairBack()
 if(p===5&&scene!==2&&scene!==4)flakes()
 if(p===3&&scene!==2&&scene!==4)for(let i=0;i<200;i++){let x=rand(400),y=(rand(158)+t*5)%158;r(x,y,1,4,'#b6c3e580')}
@@ -1296,7 +1465,10 @@ function say(text){
 }
 const fmt=n=>Math.floor(n/60)+':'+String(Math.floor(n%60)).padStart(2,'0')
 function show(){$('#sourceLabel').textContent=tracks[ix].id?'网易云音乐':ix<3?'内置体验曲':'本地文件';$('h2').textContent=name();$('#heart').textContent=fav(ix)?'♥':'♡';$('#artist').textContent=tracks[ix].tag}
-a.onplay=()=>{$('#play').textContent='Ⅱ'}
+function syncPlayButton(){
+ $('#play').textContent=a.paused?'▶':'Ⅱ'
+}
+a.onplay=syncPlayButton
 a.onplaying=()=>{session.waiting=false;lastTick=a.currentTime;session.running=true;rememberLastPlayed();commitOpeningPlayback()
  if(!session.startingLead&&!session.inLead)hostCurrent()
  mix();beginIntro()}
@@ -1307,7 +1479,7 @@ a.onwaiting=()=>{
 }
 a.onseeking=()=>{if(intro&&!intro.chat&&!intro.preview)stopIntro();session.running=false}
 a.onseeked=()=>{session.tail=a.duration>0&&a.currentTime>=a.duration*.7?a.currentTime:null;lastTick=a.currentTime;session.running=!a.paused}
-a.onpause=()=>{if(session.inLead&&a.paused)stopIntro();paintHost();if(a.paused&&intro&&!intro.preview&&!intro.chat)stopIntro();session.running=false;$('#play').textContent='▶'}
+a.onpause=()=>{if(!a.paused)return;if(session.inLead)stopIntro();paintHost();if(intro&&!intro.preview&&!intro.chat)stopIntro();session.running=false;syncPlayButton()}
 
 a.ontimeupdate=a.onloadedmetadata=()=>{capture();followVerse();prepareNotes();prefetchNextIntro();$('#elapsed').textContent=fmt(a.currentTime);$('#total').textContent=fmt(a.duration||0);$('#seek').value=a.currentTime/(a.duration||1)*1000}
 $('#seek').oninput=e=>{if(a.duration)a.currentTime=e.target.value*a.duration/1000}
@@ -1324,6 +1496,7 @@ function favorite(i){
  likes=entry(i).fav?[...new Set([...likes,title])]:likes.filter(x=>x!==title)
  save('likes',likes);saveDiscovery(i);show();renderChoices()
  recordBehavior(entry(i).fav?'fav':'unfav',i)
+ if(entry(i).fav&&i===ix)lastTrackOutcome='liked'
 }
 $('#heart').onclick=()=>favorite(ix)
 
@@ -1381,7 +1554,12 @@ async function catEffect(kind){
  if(!$('#catEnabled').checked||!catVolume()||typeof Audio==='undefined')return
  if(catSound?.effect===kind&&!catSound.ended)return
  silenceCat()
- const clip=new Audio('kuro-'+kind+'.mp3')
+ const clip=new Audio('kuro-'+(kind==='question'?'meow':kind)+'.mp3')
+ if(kind==='question'){
+  clip.preservesPitch=false
+  clip.playbackRate=1.12
+  clip.ontimeupdate=()=>{clip.playbackRate=Math.min(1.52,1.12+clip.currentTime*.6)}
+ }
  catSound=clip;clip.effect=kind;clip.volume=catVolume()
  clip.onended=()=>{if(catSound===clip)silenceCat()}
  try{
@@ -1389,6 +1567,7 @@ async function catEffect(kind){
  }catch(err){
   if(catSound!==clip)return
   silenceCat()
+  if(kind==='question')return
   if(err.name==='NotAllowedError'&&kind==='meow'){
    $('#helloKuro').title='点击听 Kuro 打招呼'
   }else $('#catNote').textContent='猫咪录音未能播放，请检查本机服务。'
@@ -1438,7 +1617,8 @@ function showIdentity(){
  if(h<11)return ['Slow Morning','慢慢醒来']
  return ['Dusk Bay Radio',fm?'暮湾精选':'我的歌单']
 }
-let savedDjState=null,savedMusicState=null
+const episodeSize=6
+let savedDjState=null,savedMusicState=null,savedOpening=null
 function userPlaylistOrder(){
  const pl=(typeof library!=='undefined'?library:[]).find(p=>p.id===scope)
  if(pl?.songs?.length){
@@ -1463,38 +1643,186 @@ function displayOrder(){
  if(!djMode)return queue.length?queue:userPlaylistOrder()
  return pendingOpening?.awaiting?pendingOpening.list.map(r=>r.i):listeningOrder()
 }
+let kuroCheck=null,showIssue=null
+const backoff=[5000,10000,20000]
+const brain={state:'local',last:0,error:'',attempt:0,timer:null,epoch:0}
+const presence={
+ local:['本地陪伴','本地'],checking:['正在连接…','连接中'],ready:['引擎就绪','就绪'],
+ recovering:['正在重连…','重连中'],offline:['暂时离线','离线'],online:['在线陪伴中','在线']
+}
+function planLabel(job,next=false){
+ const prefix=next?'下期':''
+ if(job.waitUntil)return prefix+'等待策划 · '+Math.max(0,Math.ceil((job.waitUntil-Date.now())/1000))+'s 后重试'
+ return (next?'下期':'Kuro ')+'策划中 · '+Math.max(0,Math.floor((Date.now()-job.started)/1000))+'s'
+}
+function reportBrain(){
+ const [label,short]=presence[brain.state]
+ for(const id of ['#compactMode','#chatModePill','#miniPresence']){
+  const el=$(id)
+  el.textContent=id==='#miniPresence'?short:label
+  el.setAttribute?.('data-state',brain.state)
+ }
+ const mini=$('#miniChat')
+ mini.title='Kuro · '+label+' · 点击聊天'
+ if(mini.getAttribute?.('data-question')!=='true')mini.setAttribute?.('aria-label',mini.title)
+ const job=activeShowDraft||manualPlan
+ const task=job?planLabel(job):nextSideDraft&&!nextSideDraft.show?planLabel(nextSideDraft,true):chatThinking?'聊天回复':bridgeInFlight?'准备串场':kuroCheck?'检查连接':'空闲'
+ $('#kuroHealth').textContent=['引擎　'+({codex:'Codex',workbuddy:'WorkBuddy',auto:'自动切换'}[engine.value]||engine.value),
+  '连接　'+label,'最近成功响应　'+(brain.last?new Date(brain.last).toLocaleTimeString():'本次尚无'),
+  '当前任务　'+task,'最近失败　'+(brain.error||'无')].join('\n')
+ $('#probeKuro').disabled=!!kuroCheck
+}
+function resetBrain(){
+ brain.epoch++
+ clearTimeout(brain.timer)
+ if(kuroCheck){kuroCheck.ctrl.abort();kuroCheck=null}
+ Object.assign(brain,{state:'local',last:0,error:'',attempt:0,timer:null})
+ reportBrain()
+}
+function recoverBrain(reason){
+ brain.error=reason
+ if(!get('gptEnabled',true)){brain.state='local';reportBrain();return}
+ if(brain.timer)return
+ const delay=backoff[brain.attempt]
+ brain.state=delay?'recovering':'offline'
+ if(delay){
+  brain.attempt++
+  brain.timer=setTimeout(()=>{brain.timer=null;checkKuro(false,true)},delay)
+ }
+ reportBrain()
+}
+function markResponse(){
+ clearTimeout(brain.timer)
+ Object.assign(brain,{last:Date.now(),state:'online',attempt:0,timer:null})
+ reportBrain()
+}
+function waitForPlan(job,ms,signal){
+ job.waitUntil=Date.now()+ms
+ paintHost()
+ return new Promise(resolve=>{
+  const timer=setTimeout(done,ms)
+  function done(){
+   clearTimeout(timer);signal.removeEventListener('abort',done)
+   job.waitUntil=0;resolve()
+  }
+  signal.addEventListener('abort',done,{once:true})
+  if(signal.aborted)done()
+ })
+}
+async function kuroRequest(path,options,job=null){
+ const epoch=brain.epoch
+ for(let attempt=0;;attempt++){
+  const signal=options.signal
+  if(signal.aborted||epoch!==brain.epoch)throw Error('cancelled')
+  let res
+  try{res=await fetch(path,options)}
+  catch(err){
+   if(signal.aborted||epoch!==brain.epoch)throw err
+   if(!job){recoverBrain('服务未连接');throw err}
+   res={ok:false,status:0}
+  }
+  if(epoch!==brain.epoch||signal.aborted)throw Error('cancelled')
+  if(res.ok)return res
+  if(res.status&&brain.state==='recovering'&&!brain.timer&&!kuroCheck){brain.state='ready';reportBrain()}
+  if((res.status===409||res.status===0)&&job&&attempt<backoff.length){
+   if(res.status===0){
+    brain.error='服务未连接';brain.state='recovering';reportBrain()
+   }
+   await waitForPlan(job,backoff[attempt],signal)
+   if(!signal.aborted)paintHost()
+   continue
+  }
+  if(res.status===0){brain.state='offline';brain.error='服务未连接';reportBrain()}
+  if(res.status===503)recoverBrain('引擎不可用')
+  if(res.status===401){clearTimeout(brain.timer);brain.timer=null;brain.state='offline';brain.error='需要登录所选引擎';reportBrain()}
+  if(res.status===504){brain.error='请求超时';reportBrain()}
+  return res
+ }
+}
+setInterval(()=>{
+ if(activeShowDraft||manualPlan||nextSideDraft&&!nextSideDraft.show)paintHost()
+ else if($('#kuroHealth').parentElement?.open)reportBrain()
+},1000)
+function planFailure(draft){
+ if(draft.ctrl.signal.aborted||draft.status===504)return '策划超时'
+ return ({401:'请先登录 '+(engine.value==='codex'?'Codex':'WorkBuddy'),409:'策划未完成，重试已用尽',503:'引擎不可用',429:'请求受限',0:'服务未连接'})[draft.status]||'策划失败'
+}
+function localPlanAvailable(){
+ return djMode&&aiDirectorEnabled()&&(pendingOpening?.awaiting?!pendingOpening.showDraft?.show:fm&&activeShow?.source==='local')
+}
+function programmeStatus(){
+ const opening=djMode?(pendingOpening?.awaiting?pendingOpening:null):savedOpening
+ if(activeShowDraft||manualPlan)return planLabel(activeShowDraft||manualPlan)
+ if(opening?.showDraft?.show||(!opening&&activeShow?.source==='ai'))return '● ON AIR'+(showIssue?.side==='first'?' · '+showIssue.reason:'')
+ if(kuroCheck?.retry)return '正在恢复策划…'
+ if(showIssue?.side==='first')return (opening||a.paused?'本地待播':'本地播放')+' · '+showIssue.reason
+ if(location.protocol==='http:'){
+  if(!ai.checked)return get('gptEnabled',true)?(a.paused?'本地待播':'本地播放'):'本地 · Kuro 未启用'
+  if(!$('#gptOpening').checked||!$('#voice').checked)return '本地 · 节目定制未开启'
+ }
+ if(opening?.list?.length)return '本地推荐'
+ const source=djMode?activeShow?.source:savedDjState?.activeShow?.source
+ if(source==='resume')return '上期续播'
+ if(djMode&&!a.paused)return '本地播放'
+ return source==='local'?'待播 · 本地':'待播'
+}
 function paintHost(){
+ reportBrain()
  $('#musicMode').setAttribute?.('aria-pressed',String(!djMode))
  $('#djMode').setAttribute?.('aria-pressed',String(djMode))
  $('#modeStrip')?.setAttribute?.('data-mode',djMode?'dj':'music')
  $('#airGroup').hidden=false
- $('#hostCompose').hidden=true
+ const retry=$('#hostCompose')
+ retry.textContent=showIssue?(brain.state==='offline'?'↻ 重连 Kuro':'↻ 重试'):'请 Kuro 策划'
+ retry.hidden=!djMode||(!showIssue&&!localPlanAvailable())||!!kuroCheck||!!activeShowDraft||!!manualPlan||!!nextSideDraft||location.protocol!=='http:'
+ retry.disabled=!!kuroCheck
+ retry.title=showIssue?.side==='next'?'重新策划下一期，继续播放当前歌曲':'重新检查引擎并策划，当前歌曲继续播放'
+ const status=programmeStatus()
+ const ready=!djMode&&!!(savedOpening?.showDraft?.show||savedDjState?.newPlan||nextSideDraft?.show)
+ $('#djMode').classList?.toggle('question-dot',ready)
+ $('#djMode').title=ready?(nextSideDraft?.show?'下一期节目已就绪':'本期节目已就绪'):'DJ 电台'
  const order=displayOrder(),pos=(djMode&&pendingOpening?.awaiting)?-1:order.indexOf(ix)
  if(!djMode){
-  $('#airState').textContent=a.paused?'Ⅱ 已暂停':'▶ 播放中'
+  const background=activeShowDraft||manualPlan?planLabel(activeShowDraft||manualPlan):showIssue?showIssue.reason:
+   nextSideDraft?.show?'下期已就绪':nextSideDraft?planLabel(nextSideDraft,true):
+   savedDjState?.newPlan&&savedDjState.activeShow?.source==='local'?'本地推荐':
+   ready?'Kuro 已就绪':savedOpening?'本地推荐':''
+  $('#airState').textContent=(a.paused?'Ⅱ 已暂停':'▶ 播放中')+(background?' · '+background:'')
   $('#showTitle').textContent=musicQueueTitle()
   $('#showCount').textContent=pos<0?order.length+' 首':(pos+1)+' / '+order.length
   return
  }
- const aiTag=activeShow?.source==='ai'?' · AI 策划':activeShowDraft?' · AI 策划中':''
- $('#airState').textContent=(a.paused?'待播':'● ON AIR')+aiTag
- $('#showTitle').textContent=showIdentity().join(' · ')
+ $('#airState').textContent=status+(nextSideDraft?(nextSideDraft.show?' · 下期就绪':' · '+planLabel(nextSideDraft,true)):showIssue?.side==='next'?' · 下期'+showIssue.reason:'')
+ $('#showTitle').textContent=pendingOpening?.awaiting&&pendingOpening.showDraft?.show?.showTitle||showIdentity().join(' · ')
  $('#showCount').textContent=pos<0?order.length+' 首':(pos+1)+' / '+order.length
 }
 function setHostMode(enabled){
  if(enabled===djMode)return
+ // A source change can discard queued pause events, including during a lead.
+ token++
+ session.running=false
+ session.inLead=false
+ session.startingLead=false
  djMode=enabled
- resetListener()
+ switchScene(djMode?djScene:musicScene)
+ if(!enabled)dismissQuestion()
+ if(manualPlan)manualPlan.switched=true
+ resetListener(true)
  try{save('djMode',enabled)}catch{}
  if(!enabled){
   // Save DJ radio state, pause DJ playback & voice, switch to user's own playlist
-  savedDjState={fm,active:active.slice(),queue:queue.slice(),ix,currentStation,activeShow,currentEpisode}
+  savedDjState=fm&&active.some(r=>r.i===ix)?{fm,active:active.slice(),queue:queue.slice(),ix,currentStation,activeShow,currentEpisode}:null
+  savedMusicState??=restoreMusicQueue()
   session.needsLead=false;cancelLeadDraft()
-  cancelShowDrafts()
+  // Detach the invitation before normal music selections clear the player.
+  savedOpening=pendingOpening?.awaiting?pendingOpening:null
+  pendingOpening=null
+  if(savedOpening)openingAbort=null
   cancelOpeningTask()
+  silenceCat()
   hostSequence=0
   clearPreIntro()
-  if(intro?.trackToken!=null||intro?.opening)stopIntro()
+  if(intro?.trackToken!=null||intro?.opening||intro?.lead)stopIntro()
   if(!a.paused)a.pause()
   hideHostBubble()
   $('#welcome15').hidden=true
@@ -1509,25 +1837,43 @@ function setHostMode(enabled){
   // Save music mode state, pause music playback, restore DJ radio queue
   savedMusicState={queue:queue.slice(),ix}
   if(!a.paused)a.pause()
-  if(savedDjState){
+  fm=false;queue=[]
+  if(savedOpening){
+   pendingOpening=savedOpening;savedOpening=null
+   openingAbort=pendingOpening.draft?.ctrl||null
+   renderOpeningPrompt(pendingOpening)
+   syncPlayButton();mix();updateBadge()
+   return
+  }
+  if(!savedDjState){
+   const restored=restoreEpisode()
+   const rows=restored?.rows||selectOpeningTracks()
+   fm=!!rows.length;active=rows;queue=rows.map(r=>r.i)
+   currentStation=restored?.station||0
+   activeShow=null;currentEpisode=null
+   useDjScene(restored?.visual??programmeScene(currentStation,null,rows))
+   if(restored)activeShow={source:'resume'}
+   if(rows.length)select(rows[restored?.start||0].i,false,true,false,true)
+  }else{
    fm=savedDjState.fm
    active=savedDjState.active.slice()
    queue=savedDjState.queue.slice()
    currentStation=savedDjState.currentStation
    activeShow=savedDjState.activeShow
    currentEpisode=savedDjState.currentEpisode
-   if(Number.isInteger(savedDjState.ix)&&tracks[savedDjState.ix]&&savedDjState.ix!==ix){
-    select(savedDjState.ix,false,fm,false,true)
+   useDjScene(savedDjState.visual??djScene)
+   if(Number.isInteger(savedDjState.ix)&&tracks[savedDjState.ix]&&(savedDjState.ix!==ix||savedDjState.newPlan)){
+    select(savedDjState.ix,false,fm,false,true,false,!!savedDjState.newPlan&&savedDjState.ix===queue[0])
    }
   }
   cat.pose='dj';cat.until=t+60
   say('已切回 DJ 电台模式 · 按播放继续本期节目')
  }
- mix();paintHost();updateBadge()
+ syncPlayButton();mix();paintHost();updateBadge()
 }
 $('#musicMode').onclick=()=>setHostMode(false)
 $('#djMode').onclick=()=>setHostMode(true)
-$('#hostCompose').onclick=()=>ai.checked?startShow():openSettings('voice')
+$('#hostCompose').onclick=retryKuro
 $('#showTitle').onclick=()=>{
  const body=$('#airTracks')
  body.replaceChildren()
@@ -1561,68 +1907,50 @@ function rememberSources(data){
   }
  }
 }
-const storyCards=[]
-function card(artist,title,source,url,zh,en,kind='创作故事'){
- storyCards.push({artist,title,source,url,zh,en,kind})
-}
-const jay='周杰伦|周杰倫|Jay Chou'
-const mv=(id)=>'https://www.youtube.com/watch?v='+id
-const exploder=artist=>'https://songexploder.net/'+artist
-card(jay,'青花瓷','周杰伦官方 MV · 方文山谈选材',mv('Z8Mqw0b9ADs'),
- '方文山听到旋律前，还在想用青铜器写爱情。曲子一响，他觉得还是瓷器的温润更合适。',
- 'Vincent Fang considered bronze for this love song. The gentle melody drew him toward porcelain instead.')
-card(jay,'稻香','周杰伦官方 MV · 拍摄手记',mv('sHD_z90ZKV0'),
- '听见开头的蟋蟀了吗？拍《稻香》时，周杰伦还特意找了乡下的四合院，把童年搬回镜头里。',
- 'Listen for the crickets. Jay Chou filmed the video in a rural courtyard to bring childhood memories back.')
-card(jay,'七里香','周杰伦官方 MV · 专辑选曲',mv('Bbp9ZaJD_eA'),
- '《以父之名》开场那么壮阔，轮到《七里香》，周杰伦和方文山却用一首现代诗般的情歌打头阵。',
- 'For this lead single, Jay Chou and Vincent Fang went for the intimacy of a modern love poem.')
-card(jay,'晴天','周杰伦官方 MV · 歌曲介绍',mv('DYptgVvkVLQ'),
- '《晴天》还曾是松下的广告歌。广告可能早就记不清了，这段旋律倒是一下就能认出来。',
- 'This Jay Chou song once featured in a Panasonic ad. Funny how a melody can outlast a commercial.','歌曲背景')
-card('陈奕迅|陳奕迅|Eason Chan','孤勇者','红网 · 唐恬访谈整理','https://hn.rednet.cn/content/2022/03/30/11067395.html',
- '写《孤勇者》时，唐恬心里想的是那些话不多、独自走夜路的普通人。这首，送给回家路上的你。',
- 'Lyricist Tang Tian had quiet, ordinary people walking alone at night in mind. This one is for the walk home.')
-const mayday='五月天|Mayday'
-const sina='https://ent.sina.com.cn/p/p/2004-11-25/ba579452.shtml'
-card(mayday,'倔强|倔強','新浪音乐 · 五月天访谈',sina,
- '阿信聊起《倔强》时，说到了一群人把乐团坚持下去有多难。听这首歌，我总想起排练室的灯。',
- 'When talking about this song, Ashin spoke about how hard it is to keep a band together.')
-card(mayday,'晚安地球人','新浪音乐 · 五月天访谈',sina,
- '《晚安地球人》有个有趣的起点。五月天想，假如站在外星人的位置看我们，人和人的界线还那么重要吗？',
- 'Mayday imagined looking at Earth through alien eyes. Would all those divisions between people still matter?')
-card('Billie Eilish','everything i wanted','Song Exploder · Billie 和 Finneas 访谈','https://songexploder.net/transcripts/billie-eilish-transcript.pdf#page=4',
- '这首歌写在 Finneas 儿时的卧室里。电脑循环听累了，他就回到祖辈留下的那架旧立式钢琴前，慢慢试和弦。',
- 'Finneas had his grandfather’s old upright piano in his childhood room. That’s where they worked on this song.')
-card('Lorde','Sober','Song Exploder · Lorde 访谈',exploder('lorde'),
- '从 Lorde 和 Jack Antonoff 的早期小样，到现在听到的《Sober》，中间隔了好几个月的反复打磨。',
- 'Lorde and Jack Antonoff kept reshaping Sober for months after those first demos.')
-card('Dua Lipa','Levitating','Song Exploder · Dua Lipa 与 Koz 访谈',exploder('dua-lipa'),
- '《Levitating》里也有童年的影子。Dua Lipa 和制作人 Koz 聊过，那些小时候的记忆怎么变成了这首歌的声音。',
- 'Dua Lipa drew on childhood memories to shape the sound of Levitating with producer Koz.')
-card('Glass Animals','Heat Waves','Song Exploder · Dave Bayley 访谈',exploder('glass-animals'),
- '《Heat Waves》刚开始只有 Dave 一个人在做。后来队友们加入，前后几个月，才有了现在这一版。',
- 'Dave started Heat Waves on his own. His bandmates joined in as the song took shape over several months.')
-card('The Postal Service','The District Sleeps Alone Tonight','Song Exploder · Jimmy Tamborello 访谈',exploder('the-postal-service'),
- '留意一下 Jenny Lewis 的和声。Jimmy 把它做成循环，其实是一次意外。有的失误真该留下。',
- 'Listen for Jenny Lewis singing in the background. Jimmy made a loop of her vocals by accident.')
-card(jay,'夜曲','周杰伦官方 MV · 创作介绍',mv('6Q0Pd53mojY'),
- '《夜曲》是这张专辑里最早完成的作品。歌名借自肖邦，你会先听到古典的影子，还是流行的节拍？',
- 'Named after Chopin’s nocturnes, this was the first song Jay Chou finished for the album.')
-card('The Beatles','Yesterday','Paul McCartney 官网 · 创作回顾','https://www.paulmccartney.com/news/paul-duets-on-jimmy-fallon-album',
- '保罗从梦里带回了《Yesterday》的旋律。正式歌词还没来时，他先拿炒鸡蛋试唱。现在听，是不是有点饿了？',
- 'Paul woke up with this melody in his head. Before he had the lyrics, he sang about scrambled eggs.')
-card('Laufey','From The Start','Song Exploder · Laufey 访谈',exploder('laufey'),
- 'Laufey 小时候学过钢琴和大提琴。今晚这首《From The Start》，收在她的第二张专辑《Bewitched》里。',
- 'Laufey grew up studying piano and cello. From the Start comes from her second album, Bewitched.','歌曲背景')
-card('The Killers','Rut','Song Exploder · The Killers 访谈',exploder('the-killers'),
- '《Rut》在 The Killers 的《Wonderful Wonderful》里。主唱和鼓手还一起上过节目，聊它是怎么做出来的。',
- 'Rut is on Wonderful Wonderful. Brandon Flowers and Ronnie Vannucci talked through its making on Song Exploder.','歌曲背景')
 function noteKey(v){return String(v||'').normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase()}
 function storyFor(s){
- if(!s?.title||!s.artist)return null
- const matches=(aliases,value)=>aliases.split('|').some(a=>noteKey(a)===noteKey(value))
- return storyCards.find(c=>matches(c.title,s.title)&&matches(c.artist,s.artist))||null
+ if(!s?.id||!s.title||!s.artist)return null
+ const story=factsFor(s).story
+ if(!story||story.identity!==interviewKey(s)||typeof story.facts!=='string')return null
+ if(/^https:\/\/songexploder\.net\/[a-z0-9-]+$/i.test(story.url))return {...story,source:'Song Exploder',kind:'创作者访谈'}
+ if(/^https:\/\/music\.163\.com\/album\?id=\d+$/.test(story.url))return {...story,source:'网易云专辑介绍',kind:'创作背景'}
+ return null
+}
+function creatorInfo(s){
+ const facts=factsFor(s)
+ return !!(storyFor(s)||facts.composer||facts.arranger||facts.lyricist)
+}
+function storeBackground(s,data){
+ if(!s?.id||String(s.id)!==data?.id||interviewKey(s)!==interviewKey(data))return
+ storeNote(s,data)
+ const record=notesCache.get(data.id)
+ if(data.story?.facts&&typeof data.story.facts==='string'){
+  record.story={facts:data.story.facts.slice(0,350),url:data.story.url,identity:interviewKey(s)}
+  if(!storyFor(s))delete record.story
+ }
+ record.recheck=Date.now()+(record.story||Object.keys(data.credits||{}).length?notesTTL:86400000)
+ storeNote(s,data.credits||{},true)
+}
+let studyingSong=false
+async function prepareBackground(){
+ if(studyingSong||!fm||!djMode||!session.running||!(session.seconds>=8)||restricted||offline)return
+ if(!$('#voice').checked||$('#cadence').value==='0'||!Number($('#vol').value)||!Number($('#level').value)||wantsQuiet())return
+ const pos=active.findIndex(r=>r.i===ix)
+ if(pos<0||pos>1)return
+ // Research in the gaps after playback starts, never on the launch path.
+ const slot=pos===0&&!active[2]?.studied?2:3
+ if(slot===3&&pos===0&&session.seconds<16)return
+ const row=active[slot]
+ const song=tracks[row?.i]
+ if(!row||row.studied)return
+ row.studied=true
+ if(!song?.artist||!song.title||!/^\d+$/.test(song.id)||recentSong(row.i))return
+ if(factsFor(song).recheck>Date.now()||storyFor(song))return
+ studyingSong=true
+ try{
+  const data=await sendMusicRequest('background/'+song.id)
+  storeBackground(song,data)
+ }catch{}finally{studyingSong=false}
 }
 const notesCache=new Map(),noteInFlight=new Map()
 const notesTTL=30*86400000
@@ -1664,11 +1992,11 @@ function loadNote(s){
 }
 function noteLine(s,en,includeStory=true,matchEnglish=en){
  const story=includeStory&&storyFor(s)
- if(story)return en?story.en:story.zh
+ if(story&&story.source==='网易云专辑介绍'&&!matchEnglish&&story.facts.length<=42)return story.facts
  if(!s.id)return ''
  const {album,year,composer,lyricist,arranger}=factsFor(s)
  const canSay=v=>typeof v==='string'&&v.length<=35&&(!matchEnglish||/^[\x20-\x7e]+$/.test(v))&&!/[<>\r\n]/.test(v)
- if(composer&&composer===lyricist)return ''
+ if(canSay(composer)&&composer===lyricist&&!arranger)return en?composer+' wrote both the words and the melody.':'这首歌，'+composer+'既写了词，也谱了曲。'
  if(canSay(lyricist)&&!composer)return en?'The lyrics are by '+lyricist+'.':'这首的词是'+lyricist+'写的。听听哪一句会让你停一下。'
  if(canSay(arranger))return en?'The arrangement is by '+arranger+'. Listen for what changes in the background.':'编曲是'+arranger+'。这一遍，试着听听人声背后有什么变化。'
  if(canSay(composer))return en?'The music was written by '+composer+'. Listen for the shape of that melody.':'这首歌的旋律出自'+composer+'。听听它在哪儿转了个弯。'
@@ -1681,6 +2009,7 @@ function noteLine(s,en,includeStory=true,matchEnglish=en){
 }
 function prepareNotes(){
  if(!djMode||a.paused||!session.hostSeen||musicPending||loading||restricted||offline||location.protocol!=='http:'||a.currentTime<1.2)return
+ prepareBackground()
  if(session.checkedNext&&session.checkedCurrent)return
  const order=listeningOrder(),pos=order.indexOf(ix)
  if(pos<0)return
@@ -1698,7 +2027,7 @@ function drawNotes(s){
  const story=storyFor(s),facts=factsFor(s)
  $('#notesTitle').textContent=s.artist?s.title+' · '+s.artist:s.name
  $('#storyHeading').textContent=story?.kind||'创作故事'
- $('#storyBody').textContent=story?.zh||'还没有核实到这个版本的创作故事。'
+ $('#storyBody').textContent=story?.facts||'还没有核实到这个版本的创作故事。'
  const link=$('#storySource')
  const interview=interviewLinks.get(interviewKey(s))
  link.hidden=!story&&!interview
@@ -1736,7 +2065,7 @@ function builtinDetail(i,en){
  return details[i]
 }
 let currentEpisode=null,leadPauseTimer=null,leadPauseCancel=null,bridgeInFlight=null
-let activeShow=null,activeShowDraft=null,nextSideDraft=null
+let activeShow=null,activeShowDraft=null,nextSideDraft=null,manualPlan=null
 const bridgeCache=new Map()
 function aiDirectorEnabled(){
  return Boolean(ai.checked&&$('#gptOpening').checked&&djMode&&$('#voice').checked&&location.protocol==='http:')
@@ -1749,8 +2078,13 @@ function cancelBridgeDraft(){
  if(bridgeInFlight){try{bridgeInFlight.ctrl.abort()}catch{}bridgeInFlight=null}
 }
 function cancelShowDrafts(){
+ showIssue=null
+ if(kuroCheck?.retry){kuroCheck.ctrl.abort();brain.state=kuroCheck.previous==='recovering'?'offline':kuroCheck.previous;kuroCheck=null}
+ if(manualPlan){manualPlan.ctrl?.abort();manualPlan=null}
+ if(savedOpening){savedOpening.draft?.ctrl.abort();savedOpening=null}
  if(activeShowDraft){try{activeShowDraft.ctrl.abort()}catch{}activeShowDraft=null}
  if(nextSideDraft){try{nextSideDraft.ctrl.abort()}catch{}nextSideDraft=null}
+ paintHost()
 }
 function trackLabel(s){
  const raw=String(s?.name||s?.title||'').trim()
@@ -1800,7 +2134,7 @@ function weightedSample(list,count,pickedSet,artistCounts,maxPerArtist=2){
  return chosen
 }
 function buildShowCandidates(preferred=[],excludeKeys=new Set(),limit=16){
- const ranked=rank(fm?currentStation:0,false).filter(r=>!excludeKeys.has(keyFor(r.i))&&eligible(r.i)&&!unavailable.has(tracks[r.i]?.id))
+ const ranked=preferredPool(rank(fm?currentStation:0,false).filter(r=>!excludeKeys.has(keyFor(r.i))&&eligible(r.i)&&!unavailable.has(tracks[r.i]?.id)))
  const picked=new Set(),artistCounts=new Map(),out=[]
  const addOne=idx=>{
   if(!Number.isInteger(idx)||!tracks[idx]||picked.has(idx)||out.length>=limit)return
@@ -1826,8 +2160,46 @@ function buildShowCandidates(preferred=[],excludeKeys=new Set(),limit=16){
  for(const r of ranked){if(out.length>=limit)break;addOne(r.i)}
  return out.slice(0,limit)
 }
-// Session-only broadcast history. Never include the listener's chat text.
+// Keep text in the session. Store only bounded fingerprints for replay suppression.
+let djSignals={styles:[],song:'',quiet:false}
+const memoryOn=()=>Boolean($('#useMemory').checked)
+function signature(text){
+ let h=2166136261
+ for(const c of noteKey(text).replace(/[\p{P}\s]/gu,''))h=Math.imul(h^c.codePointAt(0),16777619)
+ return (h>>>0).toString(36)
+}
+function broadcastHistory(){
+ if(!memoryOn())return []
+ const history=get('broadcast31',[])
+ return Array.isArray(history)?history.filter(x=>x&&stamp()-x.at<7*86400000).slice(-60):[]
+}
+function rememberBroadcast(text,row,i){
+ if(!memoryOn())return
+ const history=broadcastHistory()
+ history.push({at:stamp(),line:signature(text),topic:row?.aiShow&&row.reason?signature(row.reason):'',song:signature(keyFor(i)),personal:importantSong(i)||/你提过|你说过|你上次|你最近/.test(text)})
+ try{save('broadcast31',history.slice(-60))}catch{}
+}
+function recentSong(i){
+ return broadcastHistory().some(x=>x.song===signature(keyFor(i)))
+}
+function importantSong(i){
+ if(!memoryOn()||!djSignals.song||!tracks[i])return false
+ const title=tracks[i].title||tracks[i].name.replace(/\.[a-z0-9]{2,4}$/i,'')
+ return title.trim().toLowerCase()===djSignals.song.toLowerCase()
+}
+function wantsQuiet(hour=new Date().getHours()){
+ return hour>=23||hour<6||sceneTags().some(x=>['工作','阅读','学习','失眠'].includes(x))||
+  (fm&&currentStation===2)||(memoryOn()&&djSignals.quiet)
+}
+async function refreshSignals(){
+ const ctx=memoryOn()?await memoryPost('context',{}):null
+ djSignals=memoryOn()&&ctx?.styles?ctx:{styles:[],song:'',quiet:false}
+}
 const aired=[]
+function hostInputs(body){
+ return {...body,engine:engine.value,consecutiveSkips,
+  recentMemory:broadcastHistory().some(x=>x.personal&&stamp()-x.at<3*86400000)}
+}
 function hostHistory(){
  return {recentLines:aired.slice(-12).map(x=>x.text),recentTopics:[...new Set(aired.map(x=>x.topic).filter(Boolean))].slice(-10)}
 }
@@ -1835,34 +2207,39 @@ function repeatedCopy(line){
  const phrase=v=>noteKey(v).replace(/[\p{P}\s]/gu,'')
  const value=phrase(line)
  return /词和曲都出自|歌词和旋律是怎么贴|wrote both the words and the music/i.test(line)||
-  (value.length>=8&&aired.slice(-20).some(x=>phrase(x.text)===value))
+  (value.length>=8&&(aired.slice(-20).some(x=>phrase(x.text)===value)||broadcastHistory().some(x=>x.line===signature(line))))
 }
-function draftShow(candidateIndices,side='first',greetedRecently=false,ticket=null){
+function draftShow(candidateIndices,side='first',greetedRecently=false,ticket=null,retryTheme=''){
  if(!aiDirectorEnabled()||!Array.isArray(candidateIndices)||candidateIndices.length<2)return null
  const ctrl=new AbortController(),en=isEnglishVoice(),lang=en?'en':'zh'
- const now=new Date(),tInfo=formatOpeningTime(now,en),stationIdx=fm?currentStation:0
+ const now=new Date(),tInfo=formatOpeningTime(now,en),stationIdx=ticket?.channel??(fm?currentStation:0)
  const episode=detectEpisode(candidateIndices,now,stationIdx)
- const draft={ctrl,lang,side,candidates:[...candidateIndices],episode,show:null}
- const timer=setTimeout(()=>ctrl.abort(),engine.value==='auto'?111000:84000)
+ const draft={started:Date.now(),ctrl,lang,side,candidates:[...candidateIndices],episode,show:null}
+ const timer=setTimeout(()=>ctrl.abort(),engine.value==='auto'?120000:95000)
  const body={
-  mode:'show',requested:!!ticket,side,lang,hour:now.getHours(),theme:ticket?.theme,strategy:ticket?.strategy,scenes:sceneTags(),
-  targetCount:Math.min(5,candidateIndices.length),
-  station:en?showIdentity()[0]:channels[stationIdx],
+  mode:'show',requested:!!ticket||!!retryTheme,side,lang,hour:now.getHours(),theme:ticket?.theme||retryTheme||undefined,strategy:ticket?.strategy,scenes:sceneTags(),
+  targetCount:Math.min(episodeSize,candidateIndices.length),
+  station:ticket?.channel!=null?channels[stationIdx]:en?showIdentity()[0]:channels[stationIdx],
   scene:voiceScene(),weather:weatherForPhase(phase,now.getHours()).label,
   weekday:tInfo.weekday,timeText:tInfo.timeText,
   episode,
   candidates:candidateIndices.map(i=>publicTrackPayload(i,en)),
   greetedRecently,
+  recentChat:recentChatTurns(),
   ...hostHistory(),
   usePortrait:$('#useCloud').checked,useMemory:$('#useMemory').checked
  }
+ if(!ticket)showIssue=null
  if(ticket)ticket.ctrl=ctrl
- else if(side==='first')activeShowDraft=draft
+ else if(side==='first'){
+  activeShowDraft?.ctrl.abort()
+  activeShowDraft=draft
+ }
  else nextSideDraft=draft
  paintHost()
- draft.ready=fetch('/host',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,allowWeather:allowWeather(),engine:engine.value}),signal:ctrl.signal})
+ draft.ready=kuroRequest('/host',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(hostInputs(body)),signal:ctrl.signal},ticket?.manual?manualPlan:draft)
  .then(r=>{
-  if(!r.ok){if(ticket)ticket.status=r.status;return null}
+  if(!r.ok){draft.status=r.status;if(ticket)ticket.status=r.status;return null}
   return r.json()
  })
  .then(data=>{
@@ -1876,19 +2253,33 @@ function draftShow(candidateIndices,side='first',greetedRecently=false,ticket=nu
    rows.push({
     i:realIdx,key:keyFor(realIdx),lang,reason:item.reason||'',
     speak:Boolean(item.speak)&&lines.length>0,
+    isOpening:rows.length===0&&Boolean(item.speak)&&lines.length>0,
     lines,say:lines[0]?.text||'',sayZh:lines[0]?.zh,aiShow:true,side
    })
   }
   if(rows.length<2)return
+  markResponse()
+  if(!ticket){
+   for(const i of candidateIndices){
+    if(rows.length>=episodeSize)break
+    if(!rows.some(r=>r.i===i)&&canResumeIndex(i))rows.splice(rows.length-1,0,{i,key:keyFor(i),lang,side})
+   }
+  }
   const show={showTitle:data.showTitle||episode.label,episodeId:data.episodeId||episode.id,side,rows}
   if(ticket?.manual){draft.show=show;return}
   if(ticket){
-   if(ticket===listenerDraft&&rows.length>=5&&rows.length<=6&&new Set(rows.map(r=>r.i)).size===rows.length&&rows[0].speak&&rows.at(-1).speak&&rows.slice(1,-1).some(r=>r.speak))ticket.show=show
+   if(ticket===listenerDraft&&rows.length>=5&&rows.length<=6&&new Set(rows.map(r=>r.i)).size===rows.length&&rows[0].speak)ticket.show=show
    return
   }
+  if((side==='first'?activeShowDraft:nextSideDraft)!==draft)return
   draft.show=show
   if(side==='first'){
-   if(activeShowDraft===draft)activeShowDraft=null
+   activeShowDraft=null
+   if(savedOpening?.showDraft===draft){
+    savedOpening.list=rows
+    paintHost()
+    return
+   }
    if(pendingOpening?.awaiting&&pendingOpening.showDraft===draft){
     pendingOpening.list=rows
     renderOpeningPrompt(pendingOpening)
@@ -1896,35 +2287,62 @@ function draftShow(candidateIndices,side='first',greetedRecently=false,ticket=nu
      const warm=prefetchVoiceLine(rows[0].lines[0].text,lang)
      if(warm)warm.warmLead=true
     }
-   }else if(!pendingOpening?.awaiting&&djMode&&!a.paused){
-    // Late arrival: keep current track 0 playing, seamlessly take over tracks 1..N!
-    const rest=rows.filter(r=>r.i!==ix).slice(0,5)
-    if(rest.length){
-     const curRow=(fm?active.find(r=>r.i===ix):null)||{i:ix,key:keyFor(ix),lang,say:'',reason:'本期开场'}
-     fm=true
-     active=[curRow,...rest]
-     queue=active.map(r=>r.i)
-     activeShow={source:'ai',showTitle:show.showTitle,episodeId:show.episodeId,side:'first'}
-     currentEpisode={id:show.episodeId,label:show.showTitle}
-     renderProgram();paintHost()
-     say('✦ Kuro 已接管本期后续歌单与串场')
+   }else if(!pendingOpening?.awaiting){
+    // An early start keeps the current song, even if DJ playback is parked.
+    const parked=djMode?null:savedDjState
+    const current=parked?.ix??ix
+    const curRow=(parked?.active??active).find(r=>r.i===current)
+    if(curRow&&(djMode?fm:parked?.fm)){
+     const before=parked?.active??active
+     const prefix=before.slice(0,before.indexOf(curRow)+1)
+     const used=new Set(prefix.map(r=>r.i))
+     const remaining=before.slice(prefix.length)
+     const extra=[]
+     for(const row of [...remaining.filter(r=>r.listenerRequest),...rows,...remaining]){
+      if(!used.has(row.i)&&canResumeIndex(row.i)){used.add(row.i);extra.push(row)}
+     }
+     const list=[...prefix,...extra.slice(0,Math.max(remaining.filter(r=>r.listenerRequest).length,episodeSize-prefix.length))]
+     const state={active:list,queue:list.map(r=>r.i),activeShow:{source:'ai',showTitle:show.showTitle,episodeId:show.episodeId,side:'first'},currentEpisode:{id:show.episodeId,label:show.showTitle}}
+     const visual=programmeScene(parked?.currentStation??currentStation,show,list)
+     if(parked)Object.assign(parked,state,{newPlan:true,visual})
+     else{
+      ;({active,queue,activeShow,currentEpisode}=state)
+      useDjScene(visual)
+      rememberQueue(keyFor(ix))
+      renderProgram()
+      if(!a.paused){
+       say('✦ Kuro 已接管本期后续歌单与串场')
+       const nextOpening=active[prefix.length]
+       if(!intro&&!preIntro&&nextOpening?.lines?.[0]?.text)prefetchVoiceLine(nextOpening.lines[0].text,lang)
+      }
+     }
     }
+    paintHost()
    }
-  }else if(nextSideDraft===draft){
+  }else if(side==='next'){
+   const order=listeningOrder()
+   if(djMode&&!a.paused&&!intro&&!preIntro&&order.length&&order.indexOf(ix)===order.length-1&&rows[0]?.lines?.[0]?.text){
+    prefetchVoiceLine(rows[0].lines[0].text,lang)
+   }
    paintHost()
   }
  })
- .catch(()=>{
-  if(activeShowDraft===draft){activeShowDraft=null;paintHost()}
-  if(nextSideDraft===draft){nextSideDraft=null;session.sideRetryAt=stamp()+30000}
- })
+ .catch(()=>{draft.status=0})
  .finally(()=>{
   clearTimeout(timer)
-  if(activeShowDraft===draft&&!draft.show){activeShowDraft=null;paintHost()}
-  if(nextSideDraft===draft&&!draft.show){nextSideDraft=null;session.sideRetryAt=stamp()+30000}
+  if(brain.state==='recovering'&&!brain.timer&&!kuroCheck&&!draft.show&&ai.checked)recoverBrain('服务未连接')
+  if(!draft.show&&(activeShowDraft===draft||nextSideDraft===draft)){
+   const hard=draft.status===401||draft.status===503
+   const prevTries=draft.autoTries||0
+   showIssue={side,reason:planFailure(draft),theme:retryTheme,transient:!hard,autoTries:prevTries,retryAt:hard?0:stamp()+45000}
+   brain.error=showIssue.reason
+   if(activeShowDraft===draft)activeShowDraft=null
+   if(nextSideDraft===draft){nextSideDraft=null;session.sideRetryAt=stamp()+30000}
+  }
+  if(!ticket)paintHost()
   if(ticket&&ticket===listenerDraft){
    if(!ticket.show){
-    const reason=ctrl.signal.aborted?'编排超时':({409:'DJ 正在忙',401:'请先登录 WorkBuddy',503:'引擎不可用',504:'编排超时',502:'AI 未返回完整节目'})[ticket.status]||'节目不完整'
+    const reason=ctrl.signal.aborted?'编排超时':({409:'重试已用尽',401:'请先登录 WorkBuddy',503:'引擎不可用',504:'编排超时',502:'Kuro 未返回完整节目'})[ticket.status]||'节目不完整'
     ticket.error=reason+' · 点击重试'
    }
    renderChat()
@@ -1934,10 +2352,30 @@ function draftShow(candidateIndices,side='first',greetedRecently=false,ticket=nu
  return draft
 }
 function prefetchNextSide(){
- if(!aiDirectorEnabled()||nextSideDraft||bridgeInFlight||session.sideRetryAt>stamp())return
+ if(kuroCheck||!aiDirectorEnabled()||nextSideDraft||bridgeInFlight||session.sideRetryAt>stamp())return
+ if(showIssue&&!showIssue.transient)return
  const exclude=new Set(listeningOrder().slice(-6).map(i=>keyFor(i)))
  const cands=buildShowCandidates([],exclude,14)
  if(cands.length>=3)draftShow(cands,'next',false)
+}
+function maybeRecoverShow(){
+ if(!djMode||!aiDirectorEnabled()||!showIssue?.transient||kuroCheck||activeShowDraft||nextSideDraft||manualPlan||bridgeInFlight)return false
+ if((showIssue.autoTries||0)>=2||stamp()<(showIssue.retryAt||0))return false
+ const issue=showIssue
+ if(issue.side==='next'){
+  const exclude=new Set(listeningOrder().slice(-6).map(i=>keyFor(i)))
+  const cands=buildShowCandidates([],exclude,14)
+  if(cands.length<3)return false
+  const next=draftShow(cands,'next',false)
+  if(next)next.autoTries=(issue.autoTries||0)+1
+  return !!next
+ }
+ const exclude=new Set([keyFor(ix)])
+ const cands=buildShowCandidates([],exclude,14)
+ if(cands.length<2)return false
+ const next=draftShow(cands,'first',true,null,issue.theme||'')
+ if(next)next.autoTries=(issue.autoTries||0)+1
+ return !!next
 }
 function isDustyFavorite(i,nowMs=Date.now()){
  if(!Number.isInteger(i)||i<3||!tracks[i])return false
@@ -1953,7 +2391,7 @@ function detectEpisode(order,now=new Date(),stationIndex=0){
  if((Number.isInteger(first)&&isDustyFavorite(first,now.getTime()))||dustyCount>=2){
   return {id:'dusty_favorites',label:en?'Dusty Favorites':'尘封收藏',detail:en?'Reconnecting with saved songs you have not played in a long time':'翻到收藏里很久没听过的旋律'}
  }
- if(s&&storyFor(s)?.kind==='创作故事'){
+ if(s&&storyFor(s)){
   return {id:'story_night',label:en?'Behind the Song':'歌曲故事',detail:en?'Opening tonight with the story behind this record':'从一首歌背后的小故事慢慢进入今晚'}
  }
  if((day===1&&h>=6&&h<12)||(day===5&&h>=17&&h<22)||((day===0||day===6)&&h>=7&&h<12)){
@@ -1984,8 +2422,8 @@ function publicTrackPayload(i,en){
  if(facts.album)out.album=facts.album.slice(0,60)
  if(facts.year)out.year=facts.year
  for(const k of ['composer','lyricist','arranger'])if(facts[k])out[k]=facts[k].slice(0,60)
- if(aired.some(x=>x.key===keyFor(i)))out.skipStory=true
- else if(story)out.verifiedStory=(en?story.en:story.zh).slice(0,160)
+ if(recentSong(i)||aired.some(x=>x.key===keyFor(i)))out.skipStory=true
+ else if(story)out.verifiedStory=story.facts
  if(i<3){out.isBuiltin=true;out.cue=builtinDetail(i,en)}
  if(isDustyFavorite(i)){
   out.dustyFavorite=true
@@ -1999,10 +2437,11 @@ function hostLine(i,n,total,row,en=isEnglishVoice(),matchEnglish=en){
  const lang=en?'en':'zh',s=tracks[i],title=s.title||s.name.replace(/\.[a-z0-9]{2,4}$/i,'')
  const pick=(zh,english)=>en?english:zh
  const bridgeKey=keyFor(i)+':'+lang+':'+(n===total-1&&total>1?'outro':'mid')
+ if(n>0&&importantSong(i)&&!recentSong(i)&&!row?.say)return pick('你说过，《'+title+'》对你很重要。留给你慢慢听。','You told me this one matters to you. I’ll leave it to you.')
  if(n>0&&en===matchEnglish&&bridgeCache.has(bridgeKey)){const b=bridgeCache.get(bridgeKey);return typeof b==='string'?b:b.line}
  const usable=t=>t&&(!matchEnglish||/^[\x20-\x7e]+$/.test(t))&&t.length<36
  const detail=noteLine(s,en,true,matchEnglish),repeat=noteLine(s,matchEnglish)===s.lastDetail,alternate=repeat?noteLine(s,en,false,matchEnglish):''
- // Keep AI's arc between sourced segments, and alternate angles on repeat plays.
+ // Keep Kuro's arc between sourced segments, and alternate angles on repeat plays.
  if(detail&&(!row?.say||storyFor(s)||n%2===1)){
   if(!repeat)return detail
   if(alternate&&alternate!==detail)return alternate
@@ -2029,9 +2468,13 @@ function hostLine(i,n,total,row,en=isEnglishVoice(),matchEnglish=en){
  const memory=entry(i)
  if(hostSequence%3===2&&(fav(i)||memory.full>=2))return fav(i)?pick('翻到你收藏的'+song+'了。上次打动你的，是哪一句呢？','You saved this one. I wonder which part caught your ear.'):pick('你已经完整听过好几遍'+song+'。这次试着跟着低音走走看。','You’ve played this one all the way through before. Follow the low notes this time.')
  if(artist&&hostSequence%3===1)return pick('下一首来自'+artist+'，'+song+'。先把音量留在这里。',"Up next, "+song+" by "+artist+". Let's give it a little room.")
+ if(n>0&&artist&&memoryOn()){
+  const other=tracks.findIndex((t,j)=>j!==i&&t.artist===artist&&fav(j)&&!t.archived)
+  if(other>=0&&!memory.plays)return pick('你的收藏里有'+artist+'。这回换一首，'+song+'。','You saved something by '+artist+'. Here’s a different pick.')
+ }
  const lines=[
-  pick('上一首的余韵还在。听听'+song+'是怎么接过来的。','Keep the last few notes in mind. Listen to how this one comes in.'),
-  pick('听'+song+'的时候，试着找一找，最先吸引你的是节奏，还是旋律？','What catches your ear first on this one, the rhythm or the melody?'),
+  pick('接下来是'+song+'。','Keep the last few notes in mind. Listen to how this one comes in.'),
+  pick('这一首我有点偏心，'+song+'。','A personal pick from me. '+song+'.'),
   phase===3?pick('暮湾还在下雨。窗台上的雨点，刚好给'+song+'打个拍子。','Rain on the windowsill again. I’ll let it count us in.'):pick('窗台的位置给你留着。下一首，'+song+'。','I saved you the window seat. Here comes '+song+'.'),
   pick('我把爪子从切歌键上挪开了。给'+song+'一点时间吧。','Paws off the skip button. I want to see where this one goes.')]
  return lines[hostSequence%lines.length]
@@ -2070,7 +2513,19 @@ async function presentSegment(segments,lang,id){
   }
  }
 }
-let lastSpokenPos=-1
+let lastSpokenPos=-1,lastTrackOutcome='',silentStreak=0,lastChatBridgeAt=0
+function recentChatTurns(){
+ const cutoff=stamp()-900000
+ return turns
+  .filter(t=>t&&!t.broadcast&&(t.role==='user'||t.role==='assistant')&&typeof t.text==='string'&&(t.time||0)>=cutoff)
+  .slice(-2)
+  .map(t=>({role:t.role,text:t.text.replace(/\s+/g,' ').trim().slice(0,80)}))
+  .filter(t=>t.text)
+}
+function hasFreshChat(){
+ const cutoff=stamp()-300000
+ return turns.some(t=>t&&!t.broadcast&&t.role==='user'&&typeof t.text==='string'&&(t.time||0)>lastChatBridgeAt&&(t.time||0)>=cutoff)
+}
 function hostCurrent(){
  paintHost()
  if(session.hostSeen)return
@@ -2080,32 +2535,54 @@ function hostCurrent(){
  if(n<0)return
  const row=fm?active[n]:null
  const en=isEnglishVoice(),lang=en?'en':'zh'
- // Respect AI Show Director's pacing and multi-sentence segments
- if((chatThinking||($('#cadence').value==='0'&&n>0))&&!row?.listenerRequest)return
+ // Respect Kuro Show Director's pacing and multi-sentence segments
+ if((chatThinking||($('#cadence').value==='0'&&!isOpeningSlot(n)))&&!row?.listenerRequest)return
  if(row?.listenerRequest){
   const zh='刚才你点的《'+trackLabel(tracks[ix]).slice(0,50)+'》，排到这儿了。'
   const line=en?'Here’s the track you asked for.':zh
   delete row.listenerRequest
-  hostSequence++;lastSpokenPos=n
+  hostSequence++;lastSpokenPos=n;silentStreak=0
   saveTurn('assistant',zh,false,{broadcast:true,lang,spoken:line})
   showHostBubble(line,zh)
   if($('#voice').checked)intro={lang,line,display:zh,trackToken:token,controller:new AbortController()}
   return
  }
- const contextual=sceneTags().length&&!listenerScene.used&&bridgeCache.has(keyFor(ix)+':'+lang+':'+(n===order.length-1?'outro':'mid'))
- if(!shouldSpeak(n,order.length,order))return
+ const bridgeKey=keyFor(ix)+':'+lang+':'+(n===order.length-1&&order.length>1?'outro':'mid')
+ const cachedBridge=bridgeCache.get(bridgeKey)
+ const liveBridge=cachedBridge&&typeof cachedBridge==='object'&&('speak' in cachedBridge||Array.isArray(cachedBridge.lines))
+ const contextual=sceneTags().length&&!listenerScene.used&&bridgeCache.has(bridgeKey)
+ if(liveBridge){
+  bridgeCache.delete(bridgeKey)
+  if(contextual)listenerScene.used=true
+  if(cachedBridge.speak===false||wantsQuiet()){silentStreak++;return}
+  const lines=Array.isArray(cachedBridge.lines)?cachedBridge.lines:(cachedBridge.line?[{text:cachedBridge.line,zh:cachedBridge.zh||'',pauseMs:0}]:[])
+  if(!lines.length||lines.some(x=>repeatedCopy(x.zh||x.text))){silentStreak++;return}
+  hostSequence++;lastSpokenPos=n;silentStreak=0
+  if(lines.length>1){
+   presentSegment(lines,lang,token)
+   return
+  }
+  const line=lines[0].text
+  const shown=(lang==='en'&&lines[0].zh)?lines[0].zh:line
+  saveTurn('assistant',shown,false,{broadcast:true,lang,spoken:line})
+  showHostBubble(line,shown)
+  if($('#voice').checked)intro={lang,line,display:shown,trackToken:token,controller:new AbortController()}
+  return
+ }
+ if(!shouldSpeak(n,order.length,order)){if(n>0)silentStreak++;return}
+ if(row?.aiShow&&row.reason&&broadcastHistory().some(x=>x.topic===signature(row.reason)))return
  if(row?.aiShow&&row.lang===lang&&!contextual&&(!en||!row.speak||hasCaptions(row.lines))){
-  if(!row.speak&&$('#cadence').value!=='1')return
+  if(!row.speak&&$('#cadence').value!=='1'){if(n>0)silentStreak++;return}
   if(row.lines?.some(x=>repeatedCopy(x.zh||x.text)))return
   if(row.lines?.length>1){
-   hostSequence++;lastSpokenPos=n
+   hostSequence++;lastSpokenPos=n;silentStreak=0
    presentSegment(row.lines,lang,token)
    return
   }
   if(row.lines?.length===1){
    const line=row.lines[0].text
    const shown=(lang==='en'&&row.lines[0].zh)?row.lines[0].zh:line
-   hostSequence++;lastSpokenPos=n
+   hostSequence++;lastSpokenPos=n;silentStreak=0
    saveTurn('assistant',shown,false,{broadcast:true,lang,spoken:line})
    showHostBubble(line,shown)
    if($('#voice').checked)intro={lang,line,display:shown,trackToken:token,controller:new AbortController()}
@@ -2113,32 +2590,47 @@ function hostCurrent(){
   }
  }
  if(contextual)listenerScene.used=true
- const bridgeKey=keyFor(ix)+':'+lang+':'+(n===order.length-1&&order.length>1?'outro':'mid')
- const cachedBridge=bridgeCache.get(bridgeKey)
  const localRow=en&&row?.say&&!/[一-鿿]/.test(row.sayZh||'')?null:row
  const directed=aiDirectorEnabled()
  const supplied=localRow?.say&&(!localRow.lang||localRow.lang===lang)&&(!en||localRow.sayZh&&!/[一-鿿]/.test(localRow.say))
- if(directed&&!cachedBridge&&(!supplied||localRow?.aiShow))return
+ if(directed&&!cachedBridge&&(!supplied||localRow?.aiShow)){if(n>0)silentStreak++;return}
  const line=directed&&!cachedBridge?localRow.say:hostLine(ix,n,order.length,localRow)
  const shown=!en?line:cachedBridge?.zh&&line===cachedBridge.line?cachedBridge.zh:
   line===localRow?.say&&localRow.sayZh?localRow.sayZh:hostLine(ix,n,order.length,null,false,true)
  if(bridgeCache.has(bridgeKey))bridgeCache.delete(bridgeKey)
- if(directed&&repeatedCopy(shown))return
+ if(repeatedCopy(shown))return
  tracks[ix].lastDetail=line===noteLine(tracks[ix],en)?line:''
  hostSequence++
- lastSpokenPos=n
+ lastSpokenPos=n;silentStreak=0
  if(!line)return
  saveTurn('assistant',shown,false,{broadcast:true,lang,spoken:line})
  showHostBubble(line,shown)
  if($('#voice').checked)intro={lang,line,display:shown,trackToken:token,controller:new AbortController()}
 }
 
+function isOpeningSlot(n){
+ return n===0||Boolean(fm&&active[n]?.isOpening)
+}
 function shouldSpeak(n,total=listeningOrder().length,order=listeningOrder()){
  if(!djMode)return false
  const mode=$('#cadence').value
- if(mode==='0')return n===0
+ const openingSlot=isOpeningSlot(n)
+ if(mode==='0')return openingSlot
  if(mode==='1')return true
- if(n===0)return true
+ if(mode==='smart'){
+  if(openingSlot)return true
+  if(wantsQuiet())return false
+  const row=fm?active[n]:null
+  if(row?.aiShow&&row.speak&&row.lines?.length){
+   if(n===total-1)return true
+   return true
+  }
+  if(consecutiveSkips>=2||n===1||lastSpokenPos===n-1)return false
+  const i=order?.[n]
+  if(!Number.isInteger(i)||!tracks[i]||recentSong(i))return false
+  return importantSong(i)||(n===2&&creatorInfo(tracks[i])&&!storyFor(tracks[order[3]]))||Boolean(storyFor(tracks[i]))||isDustyFavorite(i)||n===total-1||n%3===0
+ }
+ if(openingSlot)return true
  if(total>=3&&n===total-1)return true
  if(n===1)return false
  if(n%3===0)return true
@@ -2194,66 +2686,111 @@ function prefetchVoiceLine(line,lang){
  preIntro=item
  return item
 }
+function briefSegment(line,en){
+ return en?line.trim().split(/\s+/).length<=22&&line.length<=120:[...line].length<=48
+}
 function prefetchNextIntro(){
  if(chatThinking||(listenerDraft&&!listenerDraft.show&&!listenerDraft.error))return
  if(session.inLead||session.startingLead||!djMode||!$('#voice').checked||intro||a.paused||location.protocol!=='http:')return
  if(!Number($('#vol').value)||!Number($('#level').value)||(a.currentTime||0)<1.5)return
+ if(maybeRecoverShow())return
  const order=listeningOrder(),curPos=order.indexOf(ix),n=curPos+1
- // Trigger next B-side AI show director when approaching the end of the current set
+ // Trigger next B-side Kuro show director when approaching the end of the current set
  if(curPos>=Math.max(1,order.length-3)&&!activeShowDraft&&!nextSideDraft&&aiDirectorEnabled()&&
     !(sceneTags().length&&!listenerScene.used&&n<order.length&&!session.bridgeAttempt))prefetchNextSide()
- if(preIntro||n<=0||n>=order.length)return
- const nextIdx=order[n],nextRow=fm?active[n]:null
- const en=isEnglishVoice(),lang=en?'en':'zh'
- if(nextRow?.listenerRequest||!shouldSpeak(n,order.length,order))return
- const fillGap=nextRow?.aiShow&&!nextRow.speak&&$('#cadence').value==='1'
- const contextual=sceneTags().length&&!listenerScene.used&&aiDirectorEnabled()&&(nextRow?.aiShow?nextRow.speak||fillGap:shouldSpeak(n,order.length,order))
- if(nextRow?.aiShow&&nextRow.lang===lang&&!contextual&&!fillGap&&(!en||hasCaptions(nextRow.lines)||!nextRow.speak)){
-  if(nextRow.speak&&nextRow.lines?.[0]?.text)prefetchVoiceLine(nextRow.lines[0].text,lang)
+ if(preIntro||n<=0)return
+ if(n>=order.length){
+  const nextLine=nextSideDraft?.show?.rows?.[0]?.lines?.[0]?.text
+  if(nextLine)prefetchVoiceLine(nextLine,nextSideDraft.lang||(isEnglishVoice()?'en':'zh'))
   return
  }
- if(!storyFor(tracks[nextIdx])&&noteInFlight.has(String(tracks[nextIdx]?.id)))return
+ const nextIdx=order[n],nextRow=fm?active[n]:null
+ const en=isEnglishVoice(),lang=en?'en':'zh'
+ const cadence=$('#cadence').value
+ const liveAi=aiDirectorEnabled()
+ if(nextRow?.listenerRequest)return
+ if(liveAi&&cadence==='smart'){
+  if(wantsQuiet()&&!isOpeningSlot(n))return
+ }else if(!shouldSpeak(n,order.length,order))return
+ const enrich=nextRow&&n>=2&&n<=3&&n<order.length-1&&creatorInfo(tracks[nextIdx])&&!recentSong(nextIdx)&&
+  !(n===2&&!storyFor(tracks[nextIdx])&&storyFor(tracks[order[3]]))&&
+  !wantsQuiet()&&!active.some(r=>r.researched)&&liveAi&&(!a.duration||a.duration-a.currentTime>16)
+ const fillGap=nextRow?.aiShow&&!nextRow.speak
+ const freshChat=hasFreshChat()&&liveAi
+ const contextual=(sceneTags().length&&!listenerScene.used&&liveAi)||freshChat
+ if(nextRow?.aiShow&&nextRow.speak&&nextRow.lines?.length&&nextRow.lang===lang&&!enrich&&!contextual&&(!en||hasCaptions(nextRow.lines))){
+  prefetchVoiceLine(nextRow.lines[0].text,lang)
+  return
+ }
+ if(!enrich&&!storyFor(tracks[nextIdx])&&noteInFlight.has(String(tracks[nextIdx]?.id)))return
  const pos=n===order.length-1&&order.length>1?'outro':'mid'
  const bKey=keyFor(nextIdx)+':'+lang+':'+pos
  if((nextSideDraft&&!nextSideDraft.show)||bridgeInFlight?.key===bKey)return
  if(activeShowDraft&&!activeShowDraft.show)return
- if(session.bridgeAttempt!==bKey&&(contextual||fillGap||!nextRow?.say)&&ai.checked&&$('#gptOpening').checked&&!bridgeCache.has(bKey)){
+ if(session.bridgeAttempt!==bKey&&(enrich||contextual||fillGap||!nextRow?.say)&&ai.checked&&$('#gptOpening').checked&&!bridgeCache.has(bKey)){
   cancelBridgeDraft()
+  if(freshChat)lastChatBridgeAt=stamp()
   const ctrl=new AbortController(),now=new Date(),tInfo=formatOpeningTime(now,en)
   const stationIdx=fm?currentStation:0
+  const prevInfo=publicTrackPayload(ix,en)
+  if(lastTrackOutcome)prevInfo.outcome=lastTrackOutcome
   const body={
    mode:'bridge',lang,hour:now.getHours(),position:pos,scenes:contextual?sceneTags():[],
+   allowSilence:cadence!=='1'&&!enrich&&!freshChat,
+   silentStreak,
    station:en?showIdentity()[0]:channels[stationIdx],
    scene:voiceScene(),weather:weatherForPhase(phase,now.getHours()).label,
    weekday:tInfo.weekday,timeText:tInfo.timeText,
    episode:currentEpisode||detectEpisode(order,now,stationIdx),
-   prev:{tags:tagSong(ix)},
+   prev:prevInfo,
+   recentChat:recentChatTurns(),
    track:publicTrackPayload(nextIdx,en),
    ...hostHistory(),
    usePortrait:$('#useCloud').checked,useMemory:$('#useMemory').checked
   }
   const job={key:bKey,ctrl}
+  if(enrich)nextRow.researched=true
+  const deadline=enrich?setTimeout(()=>ctrl.abort(),12000):null
   session.bridgeAttempt=bKey
   bridgeInFlight=job
-  fetch('/host',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,allowWeather:allowWeather(),engine:engine.value}),signal:ctrl.signal})
+  kuroRequest('/host',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(hostInputs(body)),signal:ctrl.signal})
    .then(r=>r.ok?r.json():null)
    .then(data=>{
     if(bridgeInFlight===job)bridgeInFlight=null
     if(!ctrl.signal.aborted)rememberSources(data)
-    const line=data?.line
-    if(!ctrl.signal.aborted&&(!en||/[一-鿿]/.test(data?.zh))&&line&&line.length<=120&&(lang==='en'?!/[一-鿿]/.test(line):/[一-鿿]/.test(line))){
-     bridgeCache.set(bKey,data?.zh?{line,zh:data.zh}:line)
+    if(ctrl.signal.aborted||!data)return
+    if(data.speak===false){
+     markResponse()
+     bridgeCache.set(bKey,{speak:false,lines:[]})
      while(bridgeCache.size>16)bridgeCache.delete(bridgeCache.keys().next().value)
-     if(!intro&&!a.paused&&listeningOrder()[listeningOrder().indexOf(ix)+1]===nextIdx)prefetchVoiceLine(line,lang)
+     return
     }
+    const rawLines=Array.isArray(data.lines)&&data.lines.length
+     ?data.lines.filter(x=>x&&typeof x.text==='string'&&x.text.trim())
+     :(typeof data.line==='string'&&data.line.trim()?[{text:data.line.trim(),zh:data.zh||'',pauseMs:0}]:[])
+    if(!rawLines.length)return
+    const validLines=rawLines.every(x=>x.text.length<=220&&(lang==='en'?!/[一-鿿]/.test(x.text)&&/[一-鿿]/.test(x.zh||''):/[一-鿿]/.test(x.text)))
+    if(!validLines)return
+    markResponse()
+    const first=rawLines[0]
+    if(enrich){
+     if(!djMode||active[n]!==nextRow||ix!==order[curPos]||rawLines.some(x=>repeatedCopy(x.zh||x.text)))return
+     Object.assign(nextRow,{aiShow:true,lang,speak:true,lines:rawLines,say:first.text,sayZh:first.zh,reason:'创作背景 '+trackLabel(tracks[nextIdx])})
+     if(!intro&&!a.paused)prefetchVoiceLine(first.text,lang)
+     return
+    }
+    bridgeCache.set(bKey,{speak:true,line:first.text,zh:first.zh||'',lines:rawLines})
+    while(bridgeCache.size>16)bridgeCache.delete(bridgeCache.keys().next().value)
+    if(!intro&&!a.paused&&listeningOrder()[listeningOrder().indexOf(ix)+1]===nextIdx)prefetchVoiceLine(first.text,lang)
    })
    .catch(()=>{if(bridgeInFlight===job)bridgeInFlight=null})
+   .finally(()=>{if(deadline)clearTimeout(deadline)})
   return
  }
- const nextSay=aiDirectorEnabled()?nextRow?.say:hostLine(nextIdx,n,order.length,nextRow)
+ const nextSay=liveAi?nextRow?.say:hostLine(nextIdx,n,order.length,nextRow)
  if(nextSay)prefetchVoiceLine(nextSay,lang)
 }
-for(let [key,d] of [['vol',65],['voice',true],['chatVoice',true],['autoOnAir',false],['gptOpening',true],['catEnabled',true],['catLevel',72],['fade',true],['speaker','qwen:serena'],['cadence','1'],['rate','190'],['level',100],['bed',22],['taste','']]){
+for(let [key,d] of [['vol',65],['voice',true],['chatVoice',true],['autoOnAir',false],['gptOpening',true],['catEnabled',true],['catLevel',72],['fade',true],['speaker','qwen:serena'],['cadence','smart'],['rate','190'],['level',100],['bed',22],['taste','']]){
  const el=$('#'+key),prop=['voice','chatVoice','autoOnAir','gptOpening','fade','catEnabled'].includes(key)?'checked':'value'
  el[prop]=key==='level'?get('djLevelV2',Math.round(get(key,d)*.4)):get(key,d)
  if(key==='level'||key==='bed')$(key==='level'?'#djPercent':'#bedPercent').textContent=el.value+'%'
@@ -2266,7 +2803,7 @@ for(let [key,d] of [['vol',65],['voice',true],['chatVoice',true],['autoOnAir',fa
   if(key==='level'||key==='bed')$(key==='level'?'#djPercent':'#bedPercent').textContent=el.value+'%'
   if(key==='vol')return syncVol(el.value)
   save(key==='level'?'djLevelV2':key,el[prop])
-  if(['gptOpening','voice','speaker'].includes(key))resetListener()
+  if(['gptOpening','voice','speaker'].includes(key)){resetListener();paintHost()}
   if(key==='gptOpening'&&!el.checked){openingAbort?.abort();cancelLeadDraft();cancelShowDrafts()}
   if(!$('#catEnabled').checked)silenceCat()
   if(['voice','chatVoice','rate','speaker','cadence'].includes(key)){stopIntro();clearPreIntro()}
@@ -2448,14 +2985,14 @@ async function beginIntro(){
   arm(45000);job.duck=true;mix();synth.speak(u)
  }
 }
-function listing(filter){let box=$('aside');box.replaceChildren();for(let n of filter||tracks.filter(q=>!q.archived).map(q=>q.name)){let i=tracks.findIndex(q=>q.name===n);if(i<0)continue;let b=document.createElement('button');b.textContent=(i===ix?'♫ ':'')+n;b.onclick=()=>{select(i);musicHub.close()};box.append(b)}if(!box.children.length)box.textContent='这里还没有歌曲。'}
+function listing(filter){let box=$('aside');box.replaceChildren();for(let n of filter||tracks.filter(q=>!q.archived).map(q=>q.name)){let i=tracks.findIndex(q=>q.name===n);if(i<0)continue;let b=document.createElement('button');b.textContent=(i===ix?'♫ ':'')+n;b.onclick=()=>{setHostMode(false);select(i);musicHub.close()};box.append(b)}if(!box.children.length)box.textContent='这里还没有歌曲。'}
 $('#all').onclick=()=>listing();$('#likes').onclick=()=>listing(tracks.filter((s,i)=>!s.archived&&fav(i)).map(s=>s.name));$('#recent').onclick=()=>listing(recent)
 $('#add').onclick=()=>$('#files').click()
 function add(file){if(!tracks.some(q=>q.name===file.name))tracks.push({name:file.name,url:URL.createObjectURL(file),tag:'本地音乐'})}
 let db,openDB=indexedDB.open('RavenMusic',1)
 openDB.onupgradeneeded=()=>openDB.result.createObjectStore('files')
 openDB.onsuccess=()=>{db=openDB.result;let q=db.transaction('files').objectStore('files').getAll();q.onsuccess=()=>{q.result.forEach(add);if(shelf.open)renderList();renderProgram();offer()}}
-$('#files').onchange=e=>{let files=[...e.target.files];if(!files.length)return;files.forEach(add);select(tracks.findIndex(q=>q.name===files[0].name));say('已加入曲库，同名文件只保留一首。');if(db){let tx=db.transaction('files','readwrite');tx.onabort=()=>say('保存失败，本次仍可试听。');for(let f of files)tx.objectStore('files').put(f,f.name)}else say('本次可试听，未保存。');e.target.value=''}
+$('#files').onchange=e=>{let files=[...e.target.files];if(!files.length)return;files.forEach(add);setHostMode(false);select(tracks.findIndex(q=>q.name===files[0].name));say('已加入曲库，同名文件只保留一首。');if(db){let tx=db.transaction('files','readwrite');tx.onabort=()=>say('保存失败，本次仍可试听。');for(let f of files)tx.objectStore('files').put(f,f.name)}else say('本次可试听，未保存。');e.target.value=''}
 const ai=$('#ai'),engine=$('#engine');ai.disabled=true
 engine.value=get('aiEngine','codex')
 function engineHint(){
@@ -2478,7 +3015,7 @@ function syncLink(){
  }).catch(()=>{})
 }
 function endPage(){
- releaseLink()
+ resetBrain();releaseLink()
  chatEpoch++;chatAbort?.abort();chatAbort=null
  composing=chatThinking=false
  aired.length=0;turns=[];pendingLocal=false
@@ -2490,8 +3027,9 @@ function endPage(){
 window.addEventListener?.('pagehide',endPage)
 window.addEventListener?.('pageshow',e=>{if(e.persisted){aiMode();syncLink()}})
 engine.onchange=()=>{
- save('aiEngine',engine.value);engineHint();syncLink()
+ save('aiEngine',engine.value);engineHint();resetBrain();releaseLink()
  resetListener();cancelShowDrafts();cancelLeadDraft();openingAbort?.abort();chatAbort?.abort()
+ checkKuro()
 }
 engineHint()
 $('#info').textContent='通过启动电台.command 打开，并确保所选引擎已登录。'
@@ -2503,13 +3041,13 @@ let listenerDraft=null,listenerScene=null,radioEpoch=0
 function sceneTags(){
  return djMode&&listenerScene?.expires>stamp()?listenerScene.tags:[]
 }
-function resetListener(){
+function resetListener(keepProgramme=false){
  radioEpoch++
  listenerDraft?.ctrl?.abort()
  listenerDraft=null;listenerScene=null
  session.bridgeAttempt=null
  cancelBridgeDraft();bridgeCache.clear();clearPreIntro()
- if(nextSideDraft){nextSideDraft.ctrl.abort();nextSideDraft=null}
+ if(!keepProgramme&&nextSideDraft){nextSideDraft.ctrl.abort();nextSideDraft=null;paintHost()}
  renderChat()
 }
 function updateScene(tags){
@@ -2518,7 +3056,7 @@ function updateScene(tags){
  session.bridgeAttempt=null
  cancelBridgeDraft();bridgeCache.clear();clearPreIntro()
  // A finished B side is already programmed. Never reshuffle it because of small talk.
- if(nextSideDraft&&!nextSideDraft.show){nextSideDraft.ctrl.abort();nextSideDraft=null}
+ if(nextSideDraft&&!nextSideDraft.show){nextSideDraft.ctrl.abort();nextSideDraft=null;paintHost()}
  prefetchNextIntro()
 }
 function playingInfo(){
@@ -2595,21 +3133,22 @@ function reviseRadio(rows,insert=false){
  renderProgram();paintHost()
  return count
 }
-function proposeShow(turn,theme,rows){
+function proposeShow(turn,theme,rows,channel=turn.channel??sceneForTheme(theme)){
  listenerDraft?.ctrl?.abort()
  const preferred=rows.map(r=>r.i)
+ if(channel!==null)preferred.push(...buildCandidatePool(channel).slice(0,10).map(r=>r.i))
  const candidates=[...new Set([...preferred,...buildShowCandidates(preferred)])].filter(i=>eligible(i)&&!unavailable.has(tracks[i].id)).slice(0,16)
- const ticket={turn,theme,rows,candidates}
+ const ticket={turn,theme,rows,candidates,channel}
  listenerDraft=ticket
  cancelBridgeDraft()
  if(candidates.length>=5&&theme&&aiDirectorEnabled()){
   session?.draft?.ctrl.abort()
   if(session)session.draft=null
   if(activeShowDraft){activeShowDraft.ctrl.abort();activeShowDraft=null}
-  if(nextSideDraft&&!nextSideDraft.show){nextSideDraft.ctrl.abort();nextSideDraft=null}
+  if(nextSideDraft&&!nextSideDraft.show){nextSideDraft.ctrl.abort();nextSideDraft=null;paintHost()}
   draftShow(candidates,'first',false,ticket)
  }
- else ticket.error=candidates.length<5?'还凑不齐 5 首可播放的歌。':'开启 DJ 语音和 AI 节目定制后再试。'
+ else ticket.error=candidates.length<5?'还凑不齐 5 首可播放的歌。':'开启 DJ 语音和 Kuro 节目定制后再试。'
  renderChat()
 }
 function launchListenerShow(ticket){
@@ -2620,14 +3159,15 @@ function launchListenerShow(ticket){
  cancelOpeningTask();cancelShowDrafts();cancelBridgeDraft();bridgeCache.clear();clearPreIntro()
  activeShow={source:show.local?'local':'ai',showTitle:show.showTitle,episodeId:show.episodeId,side:'first'}
  currentEpisode={id:show.episodeId,label:show.showTitle}
+ station=ticket.channel??0
  pack=show.rows
- renderChat();stationPlay(0,true,true)
+ renderChat();stationPlay(0,true,true,programmeScene(station,show,pack))
 }
-function playTurnPlan(rows,n){
+function playTurnPlan(rows,n,channel){
  const list=rows.map((r,k)=>({...r,k,i:tracks.findIndex((s,j)=>!s.archived&&keyFor(j)===r.key)})).filter(r=>r.i>=0&&eligible(r.i))
  const first=list.findIndex(r=>r.k===n)
  if(first<0)return say('曲目暂不可用，请重新编排。')
- lastProgram={source:'Kuro',time:stamp(),station,rows}
+ lastProgram={source:'Kuro',time:stamp(),station:channel??station,rows}
  station=lastProgram.station;pack=list;stationPlay(first,true,false)
 }
 function queueTrackNext(row,i){
@@ -2663,7 +3203,7 @@ function renderChat(followNew=false){
  if(!turns.length&&!chatThinking){
   const empty=document.createElement('p')
   empty.className='chat-empty'
-  empty.textContent=ai.checked?'今天想聊什么？':'可以在这里点歌。想和 Kuro 聊天，在设置里打开 AI。'
+  empty.textContent=ai.checked?'今天想聊什么？':'可以在这里点歌。在设置里开启 Kuro 聊天。'
   log.append(empty)
  }
  let lastTime=0
@@ -2689,6 +3229,16 @@ function renderChat(followNew=false){
   bubbleEl.className='msg-bubble'
   bubbleEl.textContent=turn.text
   wrap.append(messageAvatar(turn.role),bubbleEl)
+  if(turn.styleId&&turn.styleId===pendingStyle?.id){
+   const options=document.createElement('div')
+   options.className='row'
+   for(const [value,label] of [['like','好呀，多放点'],['sometimes','偶尔就好'],['pass','先不用']]){
+    const btn=document.createElement('button')
+    btn.type='button';btn.textContent=label;btn.onclick=()=>answerStyle(value)
+    options.append(btn)
+   }
+   bubbleEl.append(options)
+  }
   if(turn.broadcast&&$('#voice').checked){
    const replay=document.createElement('button')
    replay.type='button';replay.className='ghost msg-replay'
@@ -2700,7 +3250,7 @@ function renderChat(followNew=false){
    const ticket=listenerDraft,btn=document.createElement('button')
    btn.type='button';btn.className='ghost msg-tracks'
    btn.disabled=!ticket.show&&!(ticket.error&&ticket.ctrl)
-   btn.textContent=ticket.error||(ticket.show?'▶ 交给 Kuro 开播这期 · '+ticket.show.showTitle+' · '+ticket.show.rows.length+' 首':'Kuro 正在编排这期…')
+   btn.textContent=ticket.error||(ticket.show?'▶ 交给 Kuro 开播这期 · '+ticket.show.showTitle+' · '+ticket.show.rows.length+' 首':'Kuro 正在策划这期…')
    btn.onclick=()=>{
     if(ticket!==listenerDraft||!djMode)return
     if(ticket.show)return launchListenerShow(ticket)
@@ -2710,10 +3260,10 @@ function renderChat(followNew=false){
    if(ticket.error&&ticket.ctrl){
     const local=document.createElement('button')
     local.type='button';local.className='ghost msg-tracks'
-    local.textContent='▶ 先听本地推荐的 5 首'
+    local.textContent='▶ 先听本地推荐'
     local.onclick=()=>{
      if(ticket!==listenerDraft||!aiDirectorEnabled())return
-     const picks=ticket.candidates.filter(i=>tracks[i]&&eligible(i)&&!unavailable.has(tracks[i].id)).slice(0,5)
+     const picks=ticket.candidates.filter(i=>tracks[i]&&eligible(i)&&!unavailable.has(tracks[i].id)).slice(0,episodeSize)
      if(picks.length<5)return say('可播放的歌曲不足 5 首，请换一批。')
      ticket.show={local:true,showTitle:'本地推荐',episodeId:'regular',rows:picks.map(i=>({i,key:keyFor(i)}))}
      launchListenerShow(ticket)
@@ -2745,7 +3295,7 @@ function renderChat(followNew=false){
     whyEl.textContent=row.why||''
     mainBtn.append(art,info,play)
     mainBtn.title='播放 · '+titleEl.textContent+' '+by.textContent
-    mainBtn.onclick=()=>playTurnPlan(turn.plan,n)
+    mainBtn.onclick=()=>playTurnPlan(turn.plan,n,turn.channel)
     const ops=document.createElement('div');ops.className='chat-track-ops'
     const favBtn=document.createElement('button')
     favBtn.type='button';favBtn.className='ghost';favBtn.disabled=!canPlay
@@ -2785,6 +3335,7 @@ function saveTurn(role,text,context,extra={}){
  }
  if(extra.broadcast&&tracks[ix]){
   const row=fm?active.find(r=>r.i===ix):null
+  rememberBroadcast(text,row,ix)
   aired.push({text,key:keyFor(ix),topic:row?.aiShow?row.reason:''})
   if(aired.length>36)aired.shift()
  }
@@ -2798,6 +3349,7 @@ function keepCatVisible(){
  if(chatEdge&&(cat.x<chatEdge||cat.goal!==null&&cat.goal<chatEdge))walk(chatEdge+24)
 }
 function syncChatOverlayUi(){
+ $('#miniChat').setAttribute?.('aria-expanded',String(chatOpen))
  const overlay=$('#chatOverlay'),toggle=$('#toggleChat'),pinBtn=$('#pinChat')
  if(chatFadeTimer)clearTimeout(chatFadeTimer)
  if(chatOpen){overlay.hidden=false;overlay.classList?.remove('closing')}
@@ -2821,7 +3373,7 @@ function scheduleChatAutoHide(){
  clearChatTimer()
  if(!chatOpen||chatPinned||chatHovering)return
  chatHideTimer=setTimeout(()=>{
-  if(chatThinking||intro||$('#req').value||(listenerDraft&&!listenerDraft.show&&!listenerDraft.error))return scheduleChatAutoHide()
+  if(surveyStep!==null||surveyBusy||chatThinking||intro||$('#req').value||(listenerDraft&&!listenerDraft.show&&!listenerDraft.error))return scheduleChatAutoHide()
   hideChatOverlay()
  },15000)
  chatHideTimer?.unref?.()
@@ -2832,6 +3384,59 @@ function showChatOverlay(){
  renderChat(true)
  scheduleChatAutoHide()
 }
+let pendingStyle=null,styleBusy=false,styleCheck=false,styleChecked=false
+function canAskStyle(proactive=false){
+ if(proactive&&(chatOpen||document.hidden||document.querySelector('dialog[open]')||a.paused||a.muted||!session.running||intro||voicing||catSound||session.inLead||session.startingLead||surveyBusy||!$('#questionCue').checked))return false
+ return (proactive||chatOpen)&&djMode&&memoryOn()&&$('#learnQuestions').checked&&$('#companionOn').checked&&
+  !wantsQuiet()&&consecutiveSkips<2&&!chatThinking&&!composing&&!$('#req').value&&surveyStep===null
+}
+function checkForQuestion(){
+ if(styleChecked||styleCheck||session.seconds<12||pendingStyle||!canAskStyle(true))return
+ if(a.duration>0&&a.duration-a.currentTime<10)return
+ offerStyleQuestion(true)
+}
+function revealQuestion(){
+ if(!pendingStyle)return
+ endCue()
+ const {id,tag}=pendingStyle
+ if(!turns.some(turn=>turn.styleId===id)){
+  saveTurn('assistant','最近几天你听了好几首'+tag+'。以后想让我多挑些这类歌吗？',false,{styleId:id})
+ }
+ renderChat(true)
+}
+function dismissQuestion(){
+ pendingStyle=null
+ endCue()
+}
+async function offerStyleQuestion(proactive=false){
+ if(!canAskStyle(proactive)||styleBusy||styleCheck||pendingStyle||location.protocol!=='http:')return
+ styleCheck=true
+ const count=turns.length
+ try{
+  const data=await memoryPost('askStyle',{proactive})
+  if(proactive)styleChecked=true
+  if(!data?.tag||count!==turns.length||(!canAskStyle(proactive)&&!canAskStyle()))return
+  pendingStyle=data
+  if(chatOpen)revealQuestion()
+  else signalQuestion()
+ }finally{styleCheck=false}
+}
+async function answerStyle(answer){
+ const q=pendingStyle
+ if(!q||styleBusy||!memoryOn()||!$('#learnQuestions').checked)return
+ dismissQuestion();styleBusy=true
+ saveTurn('user',answer==='like'?'好，多推荐一些':answer==='sometimes'?'偶尔就好':'先不用',false)
+ const result=await memoryPost('answerStyle',{id:q.id,answer})
+ styleBusy=false
+ if(!result?.ok)return saveTurn('assistant','这次没有保存偏好。',false)
+ if(answer!=='pass'){
+  memoryState=result.memory
+  renderMemoryList()
+ }
+ saveTurn('assistant',answer==='like'?'记住了，以后会多挑些'+q.tag+'。':answer==='sometimes'?'好，偶尔穿插一首。':'好，照旧听。',false)
+ cat.goal=null;cat.goalY=null;cat.targetSpot=null
+ cat.pose='happy';cat.love=t+14;cat.until=t+20
+}
 let surveyStep=null,surveyBusy=false,surveyAsked=false
 async function askListener(survey,q){
  surveyBusy=true
@@ -2839,18 +3444,35 @@ async function askListener(survey,q){
   const res=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({survey,q}),signal:AbortSignal.timeout(3000)})
   if(!res.ok)throw Error()
   const info=await res.json()
+  if(info.saved){refreshSignals();localConditions=null;weatherTime=0}
   if(!chatOpen)return
   surveyStep=info.step??null
   if(info.reply)saveTurn('assistant',info.reply,false)
- }catch{if(q)saveTurn('assistant','档案保存未确认，请稍后查看。',false)}
+  else if(survey==='start')await offerStyleQuestion()
+ }catch{if(q||survey==='restart')saveTurn('assistant','访谈请求未确认，请重启电台后重试。',false)}
  finally{surveyBusy=false}
 }
-function openChatInput(){
- if(!surveyAsked&&location.protocol==='http:'){surveyAsked=true;askListener('start')}
+$('#restartInterview').onclick=()=>{
+ if(surveyBusy)return
+ surveyAsked=true
+ dismissQuestion()
+ surveyStep=null
+ settingsHub.close()
  showChatOverlay()
+ $('#req').focus?.({preventScroll:true})
+ askListener('restart')
+}
+cueButton.onclick=()=>openChatInput()
+$('#miniChat').onclick=()=>openChatInput()
+function openChatInput(){
+ showChatOverlay()
+ if(pendingStyle)revealQuestion()
+ else if(!surveyAsked&&location.protocol==='http:'){surveyAsked=true;askListener('start')}
+ else if(!surveyBusy)offerStyleQuestion()
  $('#req').focus?.({preventScroll:true})
 }
 function hideChatOverlay(){
+ dismissQuestion()
  surveyStep=null
  clearChatTimer()
  chatOpen=false;chatHovering=false
@@ -2885,6 +3507,7 @@ window.addEventListener?.('keydown',e=>{
 })
 $('#clearChat').onclick=()=>{
  if(!confirm('清空本页对话和旧版保存在本机的聊天记录？已提取的记忆、歌曲和播放不受影响。'))return
+ dismissQuestion()
  chatEpoch++
  if(chatAbort){chatAbort.abort();chatAbort=null;composing=false;chatThinking=false;aiMode()}
  resetListener()
@@ -2911,7 +3534,7 @@ function localChatReply(q,en,now=new Date()){
   const time=formatOpeningTime(now,en).timeText
   return en?"It's "+time+".":'现在是'+time+'。'
  }
- if(!/^(?:(?:你觉得|你看)?(?:今天|现在|暮湾|你那边|这会儿)?的?天气(?:怎么样|如何|好不好|好吗|怎样)?[啊呀呢吗]?|(?:hows|howis|whats|whatis)theweather(?:like)?(?:today)?)$/.test(s))return ''
+ if(!/^(?:(?:你觉得|你看)?(?:暮湾|你那边)的?天气(?:怎么样|如何|好不好|好吗|怎样)?[啊呀呢吗]?|(?:hows|howis|whats|whatis)theweather(?:like)?(?:today)?)$/.test(s))return ''
  const lines={
   rainy:["I like the rain here in Dusk Bay. My paws stay dry.",'暮湾在下雨。我喜欢听雨，前提是爪子不用沾水。'],
   snowy:["It's snowing in Dusk Bay. I'll watch from the warmest windowsill.",'暮湾下雪啦。我挑了个最暖的窗台看雪。'],
@@ -2939,19 +3562,21 @@ async function talk(q,direct=localChatReply(q,isEnglishVoice())){
  const ref=key?tracks.findIndex((s,i)=>keyFor(i)===key):/这首|正在播/.test(q)?ix:-1
  if(n>=0&&ref<0){chatAbort=null;return say('我没找到这一首，可以说说歌名吗？')}
  const old=new Set(lastProgram?.rows.map(r=>r.key))
+ const channel=requestedChannel(q)
+ if(channel!==null)useDjScene(channel)
  const quick=quickTheme(q)
- let pool=direct||quick?[]:buildCandidatePool(station,/换一批|换一组|再换|另外|其他|别的/.test(q)?old:null)
+ let pool=direct||quick?[]:buildCandidatePool(channel??station,/换一批|换一组|再换|另外|其他|别的/.test(q)?old:null)
  if(!chatOpen)showChatOverlay()
  saveTurn('user',q,true)
  composing=true;chatThinking=true;aiMode();renderChat()
  interruptKuro()
  const replyVoice=voiceEpoch
  speakBubble('在想…',true)
- $('#welcome15').hidden=true;welcome=null
+ choosing(false);$('#welcome15').hidden=true;welcome=null
  statusGPT('')
  const timer=setTimeout(()=>ctrl.abort(),engine.value==='auto'?78000:68000)
  const waiting=setTimeout(()=>{
-  if(epoch===chatEpoch&&chatThinking)speakBubble('还在等 AI 回复，音乐会继续播放。',true)
+  if(epoch===chatEpoch&&chatThinking)speakBubble('还在等 Kuro 回复，音乐会继续播放。',true)
  },12000)
  try{
   let result={reply:direct&&lang==='en'?localChatReply(q,false)||direct:direct,spoken:direct,plan:[]}
@@ -2962,11 +3587,12 @@ async function talk(q,direct=localChatReply(q,isEnglishVoice())){
    body.djMode=djMode
    body.nowPlaying=playingInfo()
    if(ref>=0)body.reference=tagSong(ref)
-   const res=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,allowWeather:allowWeather(),engine:engine.value}),signal:ctrl.signal})
+   const res=await kuroRequest('/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,allowWeather:allowWeather(),engine:engine.value}),signal:ctrl.signal})
    if(!res.ok)throw Object.assign(Error(),{status:res.status})
    result=await res.json()
    clearTimeout(waiting)
    if(!result?.reply?.trim())throw Error()
+   markResponse()
   }
   let {reply,plan=[],savedMemories,memoryChanges}=result
   if(epoch!==chatEpoch||(!direct&&!ai.checked))return
@@ -2978,7 +3604,7 @@ async function talk(q,direct=localChatReply(q,isEnglishVoice())){
   if(radio!==radioEpoch)return
   const action=valid()?listenerAction(q,result):''
   const picks=plan.filter(r=>pool[r.i]).map(r=>({i:pool[r.i].i,key:pool[r.i].key,lang,why:r.reason,say:r.say,sayZh:r.sayZh}))
-  if(valid()&&!action)updateScene(result.scenes)
+  if(valid()&&(!action||channel!==null&&action==='show'))updateScene(result.scenes)
   if(action==='next'){
    const i=await findListenerTrack(result.request,valid)
    if(ctrl.signal.aborted)throw Error()
@@ -2992,19 +3618,20 @@ async function talk(q,direct=localChatReply(q,isEnglishVoice())){
    reply+=ok?' 下一首是《'+trackLabel(tracks[i])+'》。':' 没能插播，队列保持原样。'
   }else if(action==='tail'){
    const count=owner===session&&reviseRadio(picks)
+   if(count&&channel!==null){currentStation=channel;rememberQueue(keyFor(ix))}
    reply+=count?' 后面已按你的要求安排了 '+count+' 首。':' 没找到合适的替换，队列没变。'
    if(spoken)spoken+=count?' I updated the next '+count+(count===1?' track.':' tracks.'):' No suitable replacements. Nothing changed.'
   }
   let rows=[]
   if(!action&&picks.length){
    rows=picks.map(({i,...r})=>r)
-   lastProgram={source:'Kuro',time:stamp(),station,rows}
+   lastProgram={source:'Kuro',time:stamp(),station:channel??station,rows}
    recordRecommendedKeys(rows.map(r=>r.key),'kuro')
    renderProgram()
   }
   chatThinking=false
-  saveTurn('assistant',reply,true,rows.length?{plan:rows}:{})
-  if(action==='show')proposeShow(turns.at(-1),result.request,picks)
+  saveTurn('assistant',reply,true,{...(rows.length?{plan:rows}:{}),channel})
+  if(action==='show')proposeShow(turns.at(-1),result.request,picks,channel??sceneForTheme(result.request))
   if(result.memoryFailed)saveTurn('system','这次记忆未保存，请在设置里重新添加。',false)
   if(replyVoice===voiceEpoch){
    say(reply)
@@ -3014,7 +3641,7 @@ async function talk(q,direct=localChatReply(q,isEnglishVoice())){
  }catch(err){
   if(epoch!==chatEpoch||radio!==radioEpoch||!ai.checked)return
   chatThinking=false
-  const errorText=ctrl.signal.aborted?'这次回复超时了，音乐继续播放。':({401:'WorkBuddy 需要登录。请打开「登录 WorkBuddy.command」完成授权。',409:'另一条请求还在处理中，请稍后再发一次。',503:'找不到所选 AI 引擎，请检查安装或切换引擎。',504:'这次回复超时了，请再试一次。',400:'这条消息或歌曲资料格式有误，请换个说法试试。'})[err.status]||'这次没接通 AI，请稍后重试。'
+  const errorText=ctrl.signal.aborted?'这次回复超时了，音乐继续播放。':({401:'WorkBuddy 需要登录。请打开「登录 WorkBuddy.command」完成授权。',409:'另一条请求还在处理中，请稍后再发一次。',503:'找不到所选 Kuro 引擎，请检查安装或切换引擎。',504:'这次回复超时了，请再试一次。',400:'这条消息或歌曲资料格式有误，请换个说法试试。'})[err.status]||'这次没接通 Kuro，请稍后重试。'
   saveTurn('assistant',errorText,false)
   if(replyVoice===voiceEpoch)say(errorText)
  }finally{
@@ -3034,18 +3661,73 @@ function aiMode(){
  $('#runGPT').hidden=!ai.checked
  $('#info').textContent=ai.checked?'已启用。点击下方按钮立即生成，或回主页输入想听的氛围。':'勾选后可和 Kuro 聊天或生成节目，普通播放无需开启。'
  $('#requestSong').title=ai.checked?'发送':'点歌'
- $('#compactMode').textContent=$('#chatModePill').textContent=ai.checked?'在线陪伴中':'本地点歌'
+ reportBrain()
  if(!turns.length&&chatOpen)renderChat()
  $('#compose').disabled=$('#runGPT').disabled=composing
  $('#requestSong').disabled=composing&&!chatThinking
- $('#compose').textContent=ai.checked?'✦ AI 编排':'✦ 启用 AI'
+ $('#compose').textContent=ai.checked?'✦ Kuro 编排':'✦ 启用 Kuro'
  $('#req').placeholder=ai.checked?'和 Kuro 聊聊…':'点歌或输入指令…'
 }
-if(location.protocol==='http:')fetch('/status').then(r=>r.json()).then(s=>{
- if(s.engines)for(const option of engine.options||[])option.disabled=s.engines[option.value]===false
- if(s.ready){ai.disabled=false;ai.checked=get('gptEnabled',true);aiMode();syncLink()}
-}).catch(()=>{})
-ai.onchange=()=>{aiMode();syncLink();if(!ai.checked){resetListener();chatAbort?.abort();composing=chatThinking=false;aiMode();openingAbort?.abort();cancelLeadDraft();cancelShowDrafts();chatEpoch++;statusGPT('')}try{save('gptEnabled',ai.checked)}catch{$('#info').textContent='本次有效，浏览器未保存设置。'}}
+async function checkKuro(retry=false,automatic=false){
+ if(kuroCheck||location.protocol!=='http:')return false
+ clearTimeout(brain.timer);brain.timer=null
+ if(!automatic)brain.attempt=0
+ const task=kuroCheck={retry,previous:brain.state,ctrl:new AbortController(),since:brain.last}
+ brain.state=get('gptEnabled',true)?(automatic||retry?'recovering':'checking'):'local'
+ const timer=setTimeout(()=>task.ctrl.abort(),6000)
+ paintHost()
+ try{
+  const res=await fetch('/status',{signal:task.ctrl.signal,cache:'no-store'})
+  if(!res.ok)throw Error()
+  const s=await res.json()
+  if(kuroCheck!==task)return false
+  if(s.engines)for(const option of engine.options||[])option.disabled=s.engines[option.value]===false
+  ai.disabled=!s.ready
+  ai.checked=!!s.ready&&get('gptEnabled',true)
+  aiMode()
+  if(!s.ready||s.engines?.[engine.value]===false){
+   recoverBrain('引擎不可用')
+   if(retry&&showIssue)showIssue.reason='引擎不可用'
+   return false
+  }
+  brain.attempt=0
+  brain.state=!ai.checked?'local':brain.last&&(brain.state==='online'||task.previous==='online')?'online':'ready'
+  syncLink()
+  if(!retry&&!activeShowDraft&&!manualPlan&&djMode&&pendingOpening?.awaiting&&!pendingOpening.showDraft&&aiDirectorEnabled()){
+   const op=pendingOpening
+   op.showDraft=draftShow(buildShowCandidates(op.list.map(r=>r.i),new Set([lastPlayedKey]),14),'first',true)
+  }
+  return true
+ }catch{
+  if(kuroCheck===task&&brain.last===task.since)recoverBrain('服务未连接')
+  return false
+ }finally{
+  clearTimeout(timer)
+  if(kuroCheck===task){kuroCheck=null;paintHost()}
+ }
+}
+$('#probeKuro').onclick=()=>checkKuro()
+async function retryKuro(){
+ if(!djMode||(!showIssue&&!localPlanAvailable())||kuroCheck||activeShowDraft||nextSideDraft||manualPlan)return
+ const issue=showIssue
+ if(!await checkKuro(true)||!djMode||showIssue!==issue)return
+ if(!aiDirectorEnabled()){showIssue=null;paintHost();return openSettings('voice')}
+ const opening=pendingOpening?.awaiting?pendingOpening:null
+ const pos=active.findIndex(r=>r.i===ix)
+ const next=!opening&&fm&&(issue?.side==='next'||pos===active.length-1)
+ const seed=opening?opening.list.map(r=>r.i):fm?active.slice(pos+1).map(r=>r.i):[]
+ const exclude=next?active:fm?active.slice(0,pos+1):[]
+ const candidates=buildShowCandidates(seed,new Set(exclude.map(r=>keyFor(r.i))),14)
+ if(candidates.length<2){showIssue={side:issue?.side||'first',reason:'可播歌曲不足'};paintHost();return}
+ if(!opening&&!fm){
+  pendingOpening={awaiting:true,list:candidates.slice(0,episodeSize).map(i=>({i,key:keyFor(i)})),lang:isEnglishVoice()?'en':'zh',greeting:'要听 Kuro 准备的新节目吗？'}
+  renderOpeningPrompt(pendingOpening)
+ }
+ const draft=draftShow(candidates,next?'next':'first',true,null,issue?.theme)
+ if(pendingOpening?.awaiting)pendingOpening.showDraft=draft
+ await draft?.ready
+}
+ai.onchange=()=>{resetBrain();aiMode();syncLink();paintHost();if(!ai.checked){resetListener();chatAbort?.abort();composing=chatThinking=false;aiMode();openingAbort?.abort();cancelLeadDraft();cancelShowDrafts();chatEpoch++;statusGPT('')}try{save('gptEnabled',ai.checked)}catch{$('#info').textContent='本次有效，浏览器未保存设置。'}if(ai.checked)checkKuro()}
 function startShow(){
  if(composing||!ai.checked)return
  cancelOpeningTask()
@@ -3063,13 +3745,29 @@ if(/^(你记得我什么[？?]?|忘掉.+)$/.test(q)&&location.protocol==='http:'
  return askListener(undefined,q)
 }
 if(surveyBusy){$('#req').value=q;return}
+if(pendingStyle){
+ if(/^(偶尔就好|偶尔听听)[。！]?$/.test(q))return answerStyle('sometimes')
+ if(/^(好呀，多放点|好，多推荐|多推荐|好，多推荐一些|可以多推荐)[。！]?$/.test(q))return answerStyle('like')
+ if(/^(先不用|跳过|不用|算了)[。！]?$/.test(q))return answerStyle('pass')
+ dismissQuestion()
+}
 if(surveyStep!==null){saveTurn('user',q,false);return askListener(surveyStep,q)}
+if(/^(?:请问|你觉得|你看)?(?:我这边|当地|今天|现在|这会儿)?(?:的)?(?:天气|气温)(?:怎么样|如何|几度|多少度|好不好|好吗)?[呀啊呢吗？?！!。]*$/.test(q)){
+ saveTurn('user',q,false)
+ await weatherReady
+ if(allowWeather()&&(!localConditions||stamp()-weatherTime>=3600000))localConditions=await readConditions()
+ const w=allowWeather()?localConditions:null
+ const reply=w?.zh||(allowWeather()?'暂时没查到当地天气，检查一下档案城市和网络。':'真实天气未开启或处于仅本地模式。')
+ saveTurn('assistant',reply,false);speakBubble(reply)
+ if(w&&$('#chatVoice').checked)speakChatReply(isEnglishVoice()?w.en:w.zh,isEnglishVoice()?'en':'zh')
+ return
+}
 // Chat in music mode can recommend, but playback requires a player gesture.
 if(!djMode){
  if(ai.checked)return talk(q)
  const list=tracks.flatMap((s,i)=>eligible(i)&&[s.title,s.name,s.artist].some(x=>x&&q.includes(x))?[{key:keyFor(i),why:'本地点歌'}]:[]).slice(0,5)
  saveTurn('user',q,false)
- saveTurn('assistant',list.length?'给你找到了，点歌卡播放。':'可以输入歌名，或打开 AI 和我聊聊。',false,{plan:list})
+ saveTurn('assistant',list.length?'给你找到了，点歌卡播放。':'可以输入歌名，或开启 Kuro 聊天。',false,{plan:list})
  return
 }
 if(pendingOpening&&pendingOpening.awaiting){
@@ -3115,13 +3813,21 @@ if(/^(私人电台|深夜便利店|森林工作室|时光列车|未知频率|暮
 if(/^(继续|继续播放)$/.test(q))return start()
 if(/^(播放|听听|来点)?(我的)?(网易云)?歌单$/.test(q)&&remoteIds.length){return playCloud()}
 if(ai.checked)return talk(q)
+const localChannel=requestedChannel(q)
+if(localChannel!==null){
+ useDjScene(localChannel)
+ const plan=buildCandidatePool(localChannel).slice(0,episodeSize).map(({key,why})=>({key,why}))
+ saveTurn('user',q,false)
+ saveTurn('assistant',plan.length?'按这个场景挑了几首，点一下就能听。':'暂时没有合适的曲目。',false,{plan,channel:localChannel})
+ return
+}
 const direct=localChatReply(q,isEnglishVoice())
 if(direct)return talk(q,direct)
 const term=singleRequest(q)||q
 const i=tracks.findIndex((song,j)=>j!==ix&&eligible(j)&&[song.title,song.name,song.artist].some(x=>x&&norm(x)===norm(term)))
 saveTurn('user',q,false)
 const queued=i>=0&&term!==q&&reviseRadio([{i,key:keyFor(i)}],true)
-const reply=queued?'下一首是《'+trackLabel(tracks[i])+'》。':i>=0?'点歌卡播放。':'可以输入歌名，或开启 AI 聊天。'
+const reply=queued?'下一首是《'+trackLabel(tracks[i])+'》。':i>=0?'点歌卡播放。':'可以输入歌名，或开启 Kuro 聊天。'
 saveTurn('assistant',reply,false,i>=0&&!queued?{plan:[{key:keyFor(i)}]}:{})
 say(reply)}
 const shelf=musicHub,draft=$('#draft')
@@ -3166,7 +3872,7 @@ function renderList(){
  box.append(el)
  })
 }
-function playList(first){queue=[...new Set(matched().filter(i=>i>=3))];if(queue.length){shelf.close();select(first??queue[0],true,false,true,false,false,first==null);say('已按歌单顺序播放，自动跳过未匹配的歌曲。')}}
+function playList(first){const list=[...new Set(matched().filter(i=>i>=3))];if(list.length){setHostMode(false);queue=list;shelf.close();select(first??queue[0],true,false,true,false,false,first==null);say('已按歌单顺序播放，自动跳过未匹配的歌曲。')}}
 function advance(dir,auto=false){
  if(fm&&active.length){
  let n=active.findIndex(x=>x.i===ix)+dir
@@ -3178,17 +3884,20 @@ function advance(dir,auto=false){
    queue=active.map(r=>r.i)
    activeShow={source:'ai',showTitle:nextShow.showTitle,episodeId:nextShow.episodeId,side:'next'}
    currentEpisode={id:nextShow.episodeId,label:nextShow.showTitle}
+   useDjScene(programmeScene(currentStation,nextShow,active))
    renderProgram();paintHost()
    return select(active[0].i,true,true,!auto,false,auto,true)
   }
-  let preview=station;station=currentStation;build();station=preview
+  let preview=station;station=currentStation;build(false,true,active);station=preview
   const allowed=pack.filter(x=>!tracks[ix].id||x.i>=3)
-  active=allowed.filter(x=>x.i!==ix);if(!active.length)active=allowed.slice()
+  active=allowed.filter(x=>x.i!==ix)
+  if(active.length<episodeSize&&allowed.length>active.length)active.push(allowed.find(x=>x.i===ix))
   if(!active.length){fm=false;queue=[];a.pause();updateBadge();return say('没有可推荐曲目。')}
   active=active.map((r,idx)=>idx===0?{...r,side:'next'}:r)
   queue=active.map(x=>x.i);n=0
   if(djMode){
    activeShow={source:'local',showTitle:'',episodeId:'',side:'next'}
+   useDjScene(programmeScene(currentStation,null,active))
    return select(active[0].i,true,true,!auto,false,auto,true)
   }
  }
@@ -3203,6 +3912,7 @@ function advance(dir,auto=false){
   fm=true;active=nextShow.rows;queue=active.map(r=>r.i)
   activeShow={source:'ai',showTitle:nextShow.showTitle,episodeId:nextShow.episodeId,side:'next'}
   currentEpisode={id:nextShow.episodeId,label:nextShow.showTitle}
+  useDjScene(programmeScene(currentStation,nextShow,active))
   renderProgram();paintHost()
   return select(active[0].i,true,true,false,false,true,true)
  }
@@ -3333,15 +4043,18 @@ $('#health').onclick=async()=>{
  try{
  const d=await (await fetch('/events')).json()
  const log=d.events.map(x=>new Date(x.time).toLocaleTimeString()+' '+(stages[x.stage]||x.stage)+' · '+(outcomes[x.result]||x.result))
- box.textContent=['Raven FM 3.0.0 · '+(d.blocked?'本机已暂停':'未暂停'),'本次服务实际收到 -460 共 '+Number(d.blocked)+' 次','本页拦下 '+held+' 次播放请求',...log.slice(-8),...(!log.length?['当前还没有接口记录。']:[])].join('\n')
+ box.textContent=['Raven FM 3.9.6 · '+(d.blocked?'本机已暂停':'未暂停'),'本次服务实际收到 -460 共 '+Number(d.blocked)+' 次','本页拦下 '+held+' 次播放请求',...log.slice(-8),...(!log.length?['当前还没有接口记录。']:[])].join('\n')
  }catch{box.textContent='本机服务未连接。请通过启动电台.command 打开。'}
  box.textContent+='\n\n本页播放记录（刷新清空）\n'+(playback.join('\n')||'暂无记录，先播放一首歌。')
 }
 let signedIn=false,scanTimer,scanSeq=0
 let browserKey=get('radioDevice','')
 function accountMode(active,message){
+ dismissQuestion()
  signedIn=active
+ styleChecked=false
  if(!active){
+  cancelShowDrafts();savedDjState=null
   aired.length=0
   resetListener()
   portraitData=null;cloudIds={}
@@ -3429,7 +4142,7 @@ async function sendMusicRequest(path,query){
  const headers={'Content-Type':'application/json'}
  if(path==='portrait'||path==='discover'||path==='qr'||path==='check'||path==='restore'||(signedIn&&path.startsWith('play/')))headers['X-Radio-Tab']=browserKey
  const payload=path==='search'?JSON.stringify({query}):(path==='portrait'||path==='discover')&&query?JSON.stringify(query):'{}'
- const res=await fetch('/music/'+path,{method:'POST',headers,body:payload,signal:AbortSignal.timeout(path==='portrait'?60000:45000)})
+ const res=await fetch('/music/'+path,{method:'POST',headers,body:payload,signal:AbortSignal.timeout(path.startsWith('background/')?15000:path==='portrait'?60000:45000)})
  const data=await res.json()
  if(res.status===401)accountMode(false,'登录已失效，请重新扫码。')
  if(res.status===429&&data.source!=='cooldown'){
@@ -3494,7 +4207,7 @@ async function discoverMusic(seed){
  if(restricted)return info.textContent='在线请求已暂停。'
  const list=playable.filter(x=>x.id===s.id||(!book['n:'+x.id]?.rest&&!(book['n:'+x.id]?.until>stamp())))
  const ids=list.map(rememberSong)
- musicHub.close();select(ids[list.indexOf(s)]);queue=ids
+ musicHub.close();setHostMode(false);queue=ids;select(ids[list.indexOf(s)])
  }
  box.append(b)
  }
@@ -3577,7 +4290,7 @@ function playCloud(){
  const ids=cloudQueue()
  if(!ids.length||restricted)return openMusic('cloud')
  shelf.close()
- select(ids[0],true,false,true,false,false,true);queue=ids
+ setHostMode(false);queue=ids;select(ids[0],true,false,true,false,false,true)
 }
 $('#playCloud').onclick=playCloud
 function paintCloud(){
@@ -3603,11 +4316,11 @@ function paintCloud(){
  if(restricted||officialOnly(tracks[i])){
  let link=document.createElement('a')
  officialLink(link,tracks[i]);link.textContent='网易云 ↗ '+tracks[i].name
- link.onclick=()=>{shelf.close();select(i,false);queue=cloudQueue();$('#playNotice').textContent=restricted?'在线请求暂停，已转到网易云。':'此曲标记为会员或付费，请在网易云收听。'}
+ link.onclick=()=>{shelf.close();setHostMode(false);queue=cloudQueue();select(i,false);$('#playNotice').textContent=restricted?'在线请求暂停，已转到网易云。':'此曲标记为会员或付费，请在网易云收听。'}
  box.append(link);continue
  }
  let b=document.createElement('button');b.textContent=(unavailable.has(tracks[i].id)?unavailable.get(tracks[i].id)+' · ':'▷ ')+tracks[i].name
- b.onclick=()=>{shelf.close();select(i);queue=cloudQueue()}
+ b.onclick=()=>{shelf.close();setHostMode(false);queue=cloudQueue();select(i)}
  box.append(b)
  }
 }
@@ -3626,7 +4339,7 @@ function describeLibrary(){
  return {top,repeated,heard:heard.length}
 }
 function exploreRows(){
- return rank(4).filter(r=>tracks[r.i].id&&!entry(r.i).plays).slice(0,12)
+ return rank(4).filter(r=>tracks[r.i].id&&!entry(r.i).plays).slice(0,episodeSize)
 }
 $('#discover').onclick=()=>{
  const rows=exploreRows()
@@ -3690,7 +4403,7 @@ function playbackFailure(message){
  showExternal(song)
 }
 function selectLocal(){
- const choices=rank(currentStation,true).slice(0,12)
+ const choices=rank(currentStation,true).slice(0,djMode?episodeSize:12)
  if(!choices.length){fm=false;active=[];queue=[];updateBadge();say('暂无可用本地音乐。');return}
  active=choices;queue=choices.map(x=>x.i)
  select(queue[0],true,true)
@@ -3717,7 +4430,6 @@ function leadScript(i,row,now=new Date(),variant=0,preview=false,en=isEnglishVoi
  const title=en&&i<3?['Sunset Letters','Tidal Dreams','A Bicycle in the Sun'][i]:s.title||s.name.replace(/\.[a-z0-9]{2,4}$/i,'')
  const safe=v=>v&&v.length<=35&&!/[<>\r\n]/.test(v)&&(!en||/^[a-zA-Z0-9 ,.!’'&?-]+$/.test(v))
  const artist=safe(s.artist)&&s.artist!=='未知歌手'?s.artist:''
- const story=storyFor(s)
  const info=noteLine(s,en,true,matchEnglish)
  const detail=info||(i<3?builtinDetail(i,en):pick('第一首，试着只跟着一个声音走。等其他声音都进来了，看你还能不能找到它。','Pick out just one sound at the beginning. When the rest comes in, see if you can still follow it.'))
  const launch=safe(title)?pick((artist?artist+'，':'')+'《'+title+'》。','Here’s '+title+(artist?' by '+artist:'')+'.'):
@@ -3745,21 +4457,6 @@ function leadScript(i,row,now=new Date(),variant=0,preview=false,en=isEnglishVoi
   return {lang,lines,pauses:[350,450,550,0],episode,info}
  }
 
- // Archetype 2: Story Night (verified story card)
- if(story&&!safeRow){
-  const perch=stationIndex===2?pick('我刚刚趴在书桌边，想起了一件很有意思的事。','I was just curled by the desk and remembered something fun.'):
-   pick('我刚刚趴在窗台上，想起了一件很有意思的事。','I was just sitting on the windowsill and remembered something interesting.')
-  const reflection=story.title==='Yesterday'?
-   pick('有些旋律，好像早就在我们心里了，只是等着被发现。','Some melodies feel like they were already inside us, just waiting to be found.'):
-   story.title==='稻香'?pick('有时候，重新出发之前，我们需要先回到小时候。','Sometimes before starting over, we need to visit our childhood for a minute.'):
-   story.title==='青花瓷'?pick('我倒想听听，这段旋律里，哪一个音最像光落在瓷面上的那一瞬间。','See if you can find the note that sounds like light catching the glaze.'):
-   pick('知道了这件小事，再听熟悉的旋律，会不会像从另一扇门走进了同一个房间？','One small detail can open a whole different door into a familiar song.')
-  const opener=phase===0?pick(greetWord+'。暮湾的太阳快落到树梢下面了。',greetWord+'. The sun is slipping behind the trees in Dusk Bay.'):
-   pick(greetWord+'。现在是'+time+'，'+weatherShort+'。',greetWord+". It's "+time+', and '+weatherShort+'.')
-  const closer=variant%2?signOff:launch
-  return {lang,lines:[opener,perch,en?story.en:story.zh,reflection,closer],pauses:[400,450,550,450,0],episode,info}
- }
-
  // Archetype 3: Weekday Mood (Monday morning / Friday evening / Weekend morning)
  if(episode.id==='weekday_mood'&&!safeRow){
   const isMon=day===1,isFri=day===5
@@ -3772,7 +4469,7 @@ function leadScript(i,row,now=new Date(),variant=0,preview=false,en=isEnglishVoi
   return {lang,lines:[opener,banter,leadIn,closer],pauses:[400,550,500,0],episode,info}
  }
 
- // Archetype 4: Station / Late Night / Discovery / Custom AI Row
+ // Archetype 4: Station / Late Night / Discovery / Custom Kuro Row
  const opener=phase===0?pick(greetWord+'。暮湾的太阳快落到树梢下面了。',greetWord+'. The sun is slipping behind the trees in Dusk Bay.'):
   pick(greetWord+'。现在是'+time+'，'+weatherShort+'。',greetWord+". It's "+time+', and '+weatherShort+'.')
  const stationLines=[
@@ -3807,11 +4504,12 @@ function draftLead(i,order=listeningOrder(),greetedRecently=false){
   ...hostHistory(),
   usePortrait:$('#useCloud').checked,useMemory:$('#useMemory').checked
  }
- fetch('/host',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,allowWeather:allowWeather(),engine:engine.value}),signal:ctrl.signal})
+ kuroRequest('/host',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(hostInputs(body)),signal:ctrl.signal})
  .then(r=>r.ok?r.json():null).then(data=>{
   const arr=Array.isArray(data?.lines)?data.lines:null
   if(!ctrl.signal.aborted&&arr&&arr.length>=3&&arr.length<=5&&arr.every(x=>x?.text&&x.text.length<=110&&(lang==='en'?!/[一-鿿]/.test(x.text):/[一-鿿]/.test(x.text)))){
    rememberSources(data)
+   markResponse()
    draft.lines=arr
    if(pendingOpening?.awaiting&&pendingOpening.draft===draft&&!intro){
     const item=prefetchVoiceLine(arr[0].text,lang)
@@ -3860,9 +4558,17 @@ async function presentLead(id){
  const lines=useAiLead?aiLines.map(x=>x.text):[...script.lines]
  const bubbleLines=lang!=='en'?lines:useAiLead?aiLines.map(x=>x.zh):
   leadScript(ix,localRow&&{...localRow,lang:'zh',say:localRow.sayZh},now,variant,false,false,true).lines
+
  if(!useAiLead&&row?.autoGreeting&&row.say){
   lines[0]=row.say
   if(lang==='en')bubbleLines[0]=row.sayZh||row.say
+ }
+ if($('#cadence').value==='smart'){
+  // Trim only at a complete sentence, keeping translated captions in sync.
+  let limit=wantsQuiet()?1:2
+  while(limit<lines.length&&(!/[。！？.!?…]$/.test(lines[limit-1])||!/[。！？.!?…]$/.test(bubbleLines[limit-1])))limit++
+  lines.splice(limit)
+  if(bubbleLines!==lines)bubbleLines.splice(limit)
  }
  const pauses=useAiLead?aiLines.map(x=>x.pauseMs||0):[...(script.pauses||script.lines.map((_,k)=>k<script.lines.length-1?400:0))]
  if(useAiLead&&!activeShow)activeShow={source:'ai',showTitle:script.episode.label,episodeId:script.episode.id,side:row?.side||'first'}
@@ -3887,9 +4593,18 @@ async function presentLead(id){
  try{
   for(let n=0;n<lines.length&&current();n++){
    if(!djMode||!$('#voice').checked||!Number($('#vol').value)||!Number($('#level').value))break
+   if(n===0&&row?.autoGreeting&&row.considerWeather&&allowWeather()&&(!row.weatherIncluded||useAiLead)){
+    if(!localConditions)await weatherReady
+    if(!current()||!owner.inLead||!djMode||!$('#voice').checked)break
+    if(weatherWorthSaying(localConditions,now)&&allowWeather()){
+     markWeather()
+     lines[0]=(lang==='en'?localConditions.en+' ':localConditions.zh)+lines[0]
+     if(lang==='en')bubbleLines[0]=localConditions.zh+bubbleLines[0]
+    }
+   }
    const line=lines[n]
    const shown=bubbleLines[n]||line
-   if(row?.firstOpening&&n===0)markOpening('text')
+   if(row?.firstOpening&&n===0){markOpening('text');if(row.weatherIncluded)markWeather()}
    $('#airState').textContent='● 开场 '+(n+1)+' / '+lines.length
    $('#play').textContent='Ⅱ'
    showHostBubble(line,shown)
@@ -3931,6 +4646,7 @@ async function presentLead(id){
 }
 
 async function start(){
+ choosing(false)
  if(session.inLead||session.startingLead)return
  userStarted=true
  $('#welcome15').hidden=true;welcome=null
@@ -3982,6 +4698,7 @@ async function start(){
 a.onerror=()=>{if(a.error&&a.getAttribute('src'))playbackFailure((['','加载中止','音频网络异常','音频解码失败','无法加载音频'])[a.error.code]||'音频加载失败')}
 let pendingOpening=null,openingEpoch=0,openingAbort=null
 function cancelOpeningTask(){
+ choosing(false)
  if(preIntro?.opening||preIntro?.warmLead)clearPreIntro()
  if(pendingOpening?.awaiting||intro?.opening){
   if(intro?.opening)stopIntro()
@@ -4174,6 +4891,7 @@ async function loadMemoryFromServer(){
   const r=await fetch('/memory')
   if(!r.ok)return
   memoryState=await r.json()
+  await refreshSignals()
   rebuildRecMap()
   $('#companionOn').checked=memoryState.companion?.enabled!==false
   renderMemoryList();offer()
@@ -4247,10 +4965,17 @@ $('#addMemBtn').onclick=async()=>{
  }
 }
 $('#useMemory').checked=get('useMemory',true)
-$('#useMemory').onchange=e=>{save('useMemory',e.target.checked);offer()}
+$('#useMemory').onchange=e=>{dismissQuestion();renderChat();save('useMemory',e.target.checked);resetListener();cancelShowDrafts();refreshSignals().then(offer)}
+$('#questionCue').checked=get('questionCue',true)
+$('#questionCue').onchange=e=>{
+ save('questionCue',e.target.checked)
+ if(!e.target.checked)endCue()
+}
+$('#learnQuestions').checked=get('learnQuestions',true)
+$('#learnQuestions').onchange=e=>{dismissQuestion();save('learnQuestions',e.target.checked);renderChat()}
 $('#companionOn').checked=get('companionOn',true)
 $('#companionOn').onchange=e=>{
- save('companionOn',e.target.checked)
+ dismissQuestion();renderChat();save('companionOn',e.target.checked)
  memoryState.companion={...(memoryState.companion||{}),enabled:e.target.checked}
  memoryPost('companion',{enabled:e.target.checked})
 }
@@ -4265,9 +4990,11 @@ $('#clearShortMem').onclick=async()=>{
  }
 }
 $('#clearAllMem').onclick=async()=>{
+ dismissQuestion();renderChat()
  if(!confirm('清空所有长期记忆、短期情绪与行为记录？歌曲收藏与歌单会保留。'))return
  if(location.protocol==='http:'){
   const res=await memoryPost('clear',{scope:'all'})
+  if(res?.memory){save('broadcast31',[]);await refreshSignals()}
   if(res?.memory){memoryState=res.memory;rebuildRecMap();renderMemoryList();offer()}
  }else{
   memoryState={preferences:[],behaviors:{repeats:[],scenes:[],events:[]},recentRecommended:[],companion:{enabled:$('#companionOn').checked,lastLateNightDay:null,lastSkipTeaseAt:0}}
@@ -4319,13 +5046,14 @@ function capture(){
  let p=a.currentTime,d=p-lastTick;lastTick=p
  if(!session.running||session.done||a.seeking||a.error||d<=0||d>1.6||a.muted||a.volume===0)return
  session.seconds+=d
+ checkForQuestion()
  if(session.tail!=null&&p-session.tail>=.5){trace('拖到后段后继续播放');session.tail=null}
  if(!session.progress&&session.seconds>=1){
  session.progress=true;trace(session.auto?'自动接播已推进 1 秒':'播放已推进 1 秒')
  }
  if(session.seconds>=2&&!session.counted){
  session.counted=true;let b=entry(ix);const prevLast=b.last||0;b.plays++;b.last=stamp()
- if(session.manual&&!session.auto&&prevLast&&stamp()-prevLast<86400000){b.repeat=(b.repeat||0)+1;recordBehavior('repeat',ix,{playId:session.playId})}
+ if(session.manual&&!session.auto&&prevLast&&stamp()-prevLast<86400000){b.repeat=(b.repeat||0)+1;lastTrackOutcome='replayed';recordBehavior('repeat',ix,{playId:session.playId})}
  recent=[name(),...recent.filter(x=>x!==name())].slice(0,40);save('recent',recent);persist()
  maybeLateNightGreet()
  }
@@ -4340,13 +5068,13 @@ function finish(kind,manual=false){
  let b=entry(ix),wasEarlySkip=false
  if(kind==='end'&&a.duration>0&&session.seconds>=a.duration*.85){
  rememberFinish(ix)
- b.full++;b.skip=Math.max(0,b.skip-1);consecutiveSkips=0;let h=new Date().getHours();if(h>=21||h<6)b.night++
+ b.full++;b.skip=Math.max(0,b.skip-1);consecutiveSkips=0;lastTrackOutcome='full';let h=new Date().getHours();if(h>=21||h<6)b.night++
  recordBehavior('full',ix,{playId:session.playId})
  }else if(kind==='next'&&manual&&session.seconds<15&&session.seconds<a.duration*.6){
  b.skip++;wasEarlySkip=true
- consecutiveSkips++
+ consecutiveSkips++;lastTrackOutcome='skipped'
  recordBehavior('skip',ix,{playId:session.playId,manual:true,failed:false,auto:false})
- }else if(kind==='next'){consecutiveSkips=0}
+ }else if(kind==='next'){consecutiveSkips=0;lastTrackOutcome=''}
  persist()
  return wasEarlySkip
 }
@@ -4420,7 +5148,7 @@ $('#forget15').onclick=()=>{
 }
 let welcome=null
 function offer(){
- if(!djMode)return
+ if(!djMode||$('main').classList?.contains?.('choosing'))return
  if(pendingOpening?.awaiting||welcome?.opening)return
  const box=$('#welcome15')
  box.hidden=true;welcome=null
@@ -4448,8 +5176,8 @@ function offer(){
  const first=(matches[0]||known[0]||usable[0]).i
  if(location.protocol==='http:'&&ix<3&&first>=3)select(first,false,false,false,true)
  const visits=learning()?memoryRows().filter(r=>r.slot===slot).length:0
- const activeMood=(memoryState.preferences||[]).find(p=>p.kind==='shortTerm'&&p.expiresAt>stamp())
- const topLongLike=(memoryState.preferences||[]).find(p=>p.kind==='longTerm'&&p.polarity==='like')
+ const activeMood=memoryOn()&&(memoryState.preferences||[]).find(p=>p.kind==='shortTerm'&&p.expiresAt>stamp())
+ const topLongLike=memoryOn()&&(memoryState.preferences||[]).find(p=>p.kind==='longTerm'&&p.polarity==='like')
  const topStyles=(portraitData?.styles?.top||[]).slice(0,2).map(s=>s.name).join('、')
  const fact=portraitData&&topStyles
   ?'已自动载入你的音乐画像（偏向'+topStyles+'），为你备好了开场曲，也可以直接按画像编排整组节目。'
@@ -4513,7 +5241,7 @@ $('#pick15').onclick=()=>{
  const en=isEnglishVoice()
  writeMemory('quiet15',dayNumber())
  station=0
- pack=[{...row,say:w.intro[en?1:0],sayZh:w.intro[0],lang:en?'en':'zh'},...list.filter(x=>x.i!==row.i).slice(0,11)]
+ pack=[{...row,say:w.intro[en?1:0],sayZh:w.intro[0],lang:en?'en':'zh'},...list.filter(x=>x.i!==row.i).slice(0,episodeSize-1)]
  stationPlay(0,true)
 }
 
@@ -4525,6 +5253,10 @@ const CHANNEL_STRATEGY=[
  {name:'探索新歌',familiar:.2,explore:.8}
 ]
 function strategyOf(channel=station){return CHANNEL_STRATEGY[channel]||CHANNEL_STRATEGY[0]}
+function preferredPool(rows){
+ const allowed=rows.filter(r=>!r.avoid)
+ return allowed.length?allowed:rows
+}
 function rank(channel=station,local=offline||restricted,random=Math.random){
  const habitNow=channel===0?preference():null
  const affinity=new Map(),candidates=[]
@@ -4544,6 +5276,18 @@ function rank(channel=station,local=offline||restricted,random=Math.random){
  function plus(n,reason){score+=n;if(reason)why.push(reason)}
  const text=s.tag+' '+s.name,songTags=tagSong(i)
  if(influence&&s.lists?.length>1&&!b.skip)plus(Math.min(1,(s.lists.length-1)*.5),'收录于 '+s.lists.length+' 张歌单')
+ let avoid=false
+ if(memoryOn()){
+  const occasional=memoryState.preferences.some(p=>p.kind==='contextual'&&p.context==='偶尔听'&&songTags.some(t=>p.tags?.includes(t)))
+  if(occasional&&recentSong(i))plus(-5,'偶尔听，近期已播')
+  const explicit=(memoryState.preferences||[]).filter(p=>p.kind==='longTerm'&&songTags.some(t=>p.text.includes(t)))
+  if(explicit.some(p=>p.polarity==='dislike')){avoid=true;plus(-12,'避开明确不喜欢的风格')}
+  else if(!b.skip){
+   if(explicit.some(p=>p.polarity==='like'))plus(5,'你明确喜欢的风格')
+   else if(!occasional&&!b.plays&&songTags.some(t=>djSignals.styles.includes(t)))plus(2,'多日听完的相似风格')
+   if(importantSong(i)&&!recentSong(i))plus(3,'你提过的重要歌曲')
+  }
+ }
  if(!b.skip&&s.id)cloudBoost(s,plus)
  if(fav(i))plus(4.5,'你收藏过')
  if(b.full)plus(Math.min(3,b.full*1.5),'听完过 '+b.full+' 次')
@@ -4578,22 +5322,59 @@ function rank(channel=station,local=offline||restricted,random=Math.random){
  const recentPlayPenalty=playAge<7200000?10:playAge<43200000?5:playAge<86400000?2.5:0
  score-=Math.min(6,b.skip*2)+recentPlayPenalty+recPenalty
  const meta=songMeta(i)
- return {i,key:k,score:Math.round(score*10)/10,...meta,why:why.reverse().slice(0,2).join(' · ')||'换个口味'}
+ return {i,key:k,avoid,score:Math.round(score*10)/10,...meta,why:why.reverse().slice(0,2).join(' · ')||'换个口味'}
  }).sort((u,v)=>v.score-u.score)
 }
-let lastProgram=get('lastProgram',null),lastPlayedKey=get('lastPlayedKey',''),bootRestore=null
-if(lastProgram?.source==='Kuro')lastProgram=null
+let lastProgram=get('lastProgram',null),bootRestore=null
+// Old shared queues could be entire playlists. Only migrate identifiable programmes.
+function episodeSnapshot(){
+ const saved=get('djQueue34',null)
+ if(saved?.keys?.length)return saved
+ const rows=lastProgram?.rows
+ if(!Array.isArray(rows)||!rows.length||rows.length>episodeSize)return null
+ const keys=rows.map(r=>r.key)
+ const key=lastProgram.resumeKey||get('lastPlayedKey','')
+ return keys.includes(key)?{keys,key,station:lastProgram.station}:null
+}
+let lastPlayedKey=episodeSnapshot()?.key||''
+function canResumeIndex(j){
+ return j>=0&&!tracks[j].archived&&eligible(j)&&!unavailable.has(tracks[j].id)
+}
+function restoreQueue(snapshot){
+ if(!Array.isArray(snapshot?.keys))return null
+ const positions=new Map(tracks.map((s,i)=>[keyFor(i),i]))
+ const rows=snapshot.keys.map(key=>({key,i:positions.get(key)})).filter(r=>canResumeIndex(r.i))
+ if(!rows.length)return null
+ return {rows,start:Math.max(0,rows.findIndex(r=>r.key===snapshot.key)),station:snapshot.station||0,visual:validScene(snapshot.visual)?snapshot.visual:undefined}
+}
+function restoreEpisode(){
+ return restoreQueue(episodeSnapshot())
+}
+function restoreMusicQueue(){
+ const old=get('playedQueue32',null)
+ const restored=restoreQueue(get('musicQueue34',null)??(old?.keys?.length>episodeSize?old:null))
+ if(!restored)return null
+ return {queue:restored.rows.map(r=>r.i),ix:restored.rows[restored.start].i}
+}
 function hasResumablePlayback(){
- return Boolean(lastPlayedKey&&tracks.some((_,j)=>keyFor(j)===lastPlayedKey))||Boolean(lastProgram?.rows?.length)
+ return !!restoreEpisode()
+}
+function rememberQueue(k){
+ const order=djMode?active.map(r=>r.i):listeningOrder()
+ if(djMode&&(!fm||!order.includes(ix)))return
+ const keys=(order.includes(ix)?order:[ix]).filter(i=>tracks[i]&&!tracks[i].archived).map(keyFor)
+ try{save(djMode?'djQueue34':'musicQueue34',{keys,key:k,station:djMode?currentStation:0,...(djMode?{visual:djScene}:{})})}catch{}
 }
 function persistProgram(){
  // Keep chat-related context and personalised scripts in this session only.
- const rows=lastProgram.rows.map(r=>r.aiShow?{key:r.key,lang:r.lang,why:'AI 选曲'}:r)
+ const rows=lastProgram.rows.map(r=>r.aiShow?{key:r.key,lang:r.lang,why:'Kuro 选曲'}:r)
  try{save('lastProgram',{...lastProgram,rows})}catch{}
 }
 function rememberLastPlayed(){
  if(a.paused||session.failed||!tracks[ix])return
  const k=keyFor(ix)
+ if(k)rememberQueue(k)
+ if(!djMode||!fm)return
  if(k&&k!==lastPlayedKey){
   lastPlayedKey=k
   try{save('lastPlayedKey',lastPlayedKey)}catch{}
@@ -4779,7 +5560,7 @@ function selectBalancedQueue(ranked,channel=station,size=10){
  return out
 }
 function buildCandidatePool(channel=station,excludeKeys=null){
- const ranked=rank(channel).filter(r=>!excludeKeys||!excludeKeys.has(keyFor(r.i)))
+ const ranked=preferredPool(rank(channel).filter(r=>!excludeKeys||!excludeKeys.has(keyFor(r.i))))
  return selectBalancedQueue(ranked,channel,24)
 }
 function renderProgram(){
@@ -4787,7 +5568,7 @@ function renderProgram(){
  if(!lastProgram)return
  const rows=$('#planRows');rows.replaceChildren()
  $('#showPlan').hidden=false
- $('#planTitle').textContent=lastProgram.source+' · '+lastProgram.rows.length+' 首 · '+new Date(lastProgram.time).toLocaleTimeString()
+ $('#planTitle').textContent=String(lastProgram.source||'节目').replace(/^AI /,'Kuro ')+' · '+lastProgram.rows.length+' 首 · '+new Date(lastProgram.time).toLocaleTimeString()
  lastProgram.rows.forEach((row,n)=>{
  const i=tracks.findIndex((s,k)=>!s.archived&&keyFor(k)===row.key)
  const b=document.createElement('button'),desc=document.createElement('small')
@@ -4806,7 +5587,7 @@ function playProgram(n,manual=false){
  const list=lastProgram.rows.map((r,k)=>({...r,k,i:tracks.findIndex((s,j)=>keyFor(j)===r.key)})).filter(r=>r.i>=0&&eligible(r.i))
  const first=list.findIndex(r=>r.k===n)
  if(first<0)return say('曲目暂不可用，请重新编排。')
- station=lastProgram.station;pack=list;stationPlay(first,manual,!manual&&n===0)
+ station=lastProgram.station;pack=list;stationPlay(first,manual,!manual&&n===0,programmeScene(station,activeShow,list))
 }
 function enforcePlanRatio(rows,pool,channel=station,lang='zh',isExplicit=false){
  if(!Array.isArray(rows)||!rows.length||isExplicit)return rows
@@ -4842,7 +5623,7 @@ function enforcePlanRatio(rows,pool,channel=station,lang='zh',isExplicit=false){
  return annotated.map(({_i,...rest})=>rest)
 }
 async function compose(q,seq){
- const channel=station,lang=isEnglishVoice()?'en':'zh'
+ const channel=(djMode?sceneForTheme(q):null)??station,lang=isEnglishVoice()?'en':'zh'
  const hints=/专注|读书|工作|学习|写作|放松|睡|舒缓|安静/.test(q)?q:$('#taste').value
  const preference=/专注|读书|工作|学习|写作/.test(hints)?2:/放松|睡|舒缓|安静/.test(hints)?1:channel
  const pool=buildCandidatePool(preference)
@@ -4850,52 +5631,87 @@ async function compose(q,seq){
  if(!pool.length)return statusGPT('没有可用候选。请换歌单，或在私人电台勾选仅推荐本地音乐。')
  $('#welcome15').hidden=true;welcome=null
  composing=true;aiMode()
+ const plan=djMode?{switched:false,started:Date.now()}:null
+ if(plan){cancelShowDrafts();cancelBridgeDraft();manualPlan=plan;paintHost()}
+ let plannedShow=null
  const begin=Date.now()
- const tick=()=>statusGPT('AI 正在编排 · 已等待 '+Math.floor((Date.now()-begin)/1000)+' 秒 · 请稍候')
+ const tick=()=>statusGPT('Kuro 正在策划 · 已等待 '+Math.floor((Date.now()-begin)/1000)+' 秒 · 请稍候')
  tick()
  const timer=setInterval(tick,1000)
- let failure='AI 未能生成节目'
- let rows,source=engine.value==='codex'?'GPT 节目':'AI 节目'
+ let failure='Kuro 未能生成节目'
+ let rows,source=engine.value==='codex'?'GPT 节目':'Kuro 节目'
  try{
  const strat=strategyOf(preference)
  const strategyLabel=`${strat.name} · 目标 ${Math.round(strat.familiar*100)}% 熟悉 / ${Math.round(strat.explore*100)}% 新发现`
  if(aiDirectorEnabled()&&pool.length>=2){
-  const ticket={manual:true,theme:q,strategy:strategyLabel}
-  const epoch=radioEpoch
-  cancelShowDrafts();cancelBridgeDraft()
+  const ticket={manual:true,theme:q,strategy:strategyLabel,channel}
   const draft=draftShow(pool.slice(0,16).map(x=>x.i),'first',false,ticket)
+  plan.ctrl=draft.ctrl
   await draft.ready
-  if(seq!==token||epoch!==radioEpoch||!aiDirectorEnabled()||lang!==(isEnglishVoice()?'en':'zh'))return statusGPT('播放状态已改变，已保留当前播放。')
+  if(plan!==manualPlan||(!plan.switched&&seq!==token)||!ai.checked||!$('#voice').checked||lang!==(isEnglishVoice()?'en':'zh'))return statusGPT('播放状态已改变，已保留当前播放。')
   const show=draft.show
-  if(!show||show.rows.some(r=>keyFor(r.i)!==r.key||!eligible(r.i)))return statusGPT('这期没能完整编排，继续当前播放。')
-  activeShow={source:'ai',showTitle:show.showTitle,episodeId:show.episodeId,side:'first'}
-  currentEpisode={id:show.episodeId,label:show.showTitle}
+  if(!show||show.rows.some(r=>keyFor(r.i)!==r.key||!eligible(r.i))){
+   showIssue={side:'first',reason:planFailure(draft),theme:q}
+   return statusGPT('这期没能完整编排，继续当前播放。')
+  }
+  plannedShow=show
   rows=show.rows.map(r=>({...r,why:r.reason}))
  }else{
- const response=await fetch('/dj',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(engine.value==='auto'?90000:65000),body:JSON.stringify({engine:engine.value,q,hour:new Date().getHours(),scene:['黄昏','夜晚','白天','雨天','随时间','雪天'][phase],lang,strategy:strategyLabel,songs:pool.map(candidatePayload),usePortrait:$('#useCloud').checked,useMemory:$('#useMemory').checked,consecutiveSkips})})
+ const response=await kuroRequest('/dj',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(engine.value==='auto'?90000:65000),body:JSON.stringify({engine:engine.value,q,hour:new Date().getHours(),scene:['黄昏','夜晚','白天','雨天','随时间','雪天'][phase],lang,strategy:strategyLabel,songs:pool.map(candidatePayload),usePortrait:$('#useCloud').checked,useMemory:$('#useMemory').checked,consecutiveSkips})},plan)
  if(!response.ok){
- failure=response.status===409?'另一份节目正在编排':response.status===503?'未找到所选引擎':response.status===504?'AI 编排超时':'AI 请求失败，请检查 Codex 登录与网络'
+ failure=response.status===409?'另一份节目正在编排':response.status===503?'未找到所选引擎':response.status===504?'Kuro 编排超时':'Kuro 请求失败，请检查 Codex 登录与网络'
  throw Error()
  }
  rows=(await response.json()).plan.map(r=>({key:keyFor(pool[r.i].i),lang,say:r.say,sayZh:r.sayZh,why:r.reason}))
+ if(rows.length)markResponse()
  rows=enforcePlanRatio(rows,pool,preference,lang,false)
  }
  }catch(error){
- if(aiDirectorEnabled())return statusGPT('AI 编排未完成，继续当前播放。')
- if(error.name==='TimeoutError')failure='AI 编排超时'
+ if(plan?.ctrl)return statusGPT('Kuro 编排未完成，继续当前播放。')
+ if(error.name==='TimeoutError')failure='Kuro 编排超时'
  source='本地节目'
  rows=pool.slice(0,5).map((r,k)=>({key:keyFor(r.i),why:r.why,lang,say:lang==='en'?["Let's start here.","Here's another pick.","I'll let this one play.","Time for a little change.","One more before we go."][k]:['先听听这首。','这一首，留给你。','这会儿就听歌吧。','换个口味，听听这首。','最后这首，我想留到现在。'][k]}))
  }finally{
  if(typeof clearInterval==='function')clearInterval(timer)
  composing=false;aiMode()
+ if(plan){
+  plan.cancelled=manualPlan!==plan
+  if(!plan.cancelled)manualPlan=null
+  paintHost()
  }
- if(!ai.checked)return statusGPT('AI 已关闭，本次结果未应用。')
+ }
+ if(plan?.cancelled)return
+ if(!ai.checked)return statusGPT('Kuro 已关闭，本次结果未应用。')
+ rows=rows.slice(0,episodeSize)
+ for(const r of pool){
+  if(rows.length>=episodeSize)break
+  const key=keyFor(r.i)
+  if(!rows.some(x=>x.key===key))rows.splice(Math.max(0,rows.length-1),0,{key,lang,why:r.why})
+ }
  lastProgram={time:stamp(),station:channel,source,rows}
  persistProgram()
  recordRecommendedKeys(rows.map(r=>r.key),'gpt')
  renderProgram();$('#showPlan').open=true
- const label=(source==='本地节目'?failure+'，已改用本地推荐':'AI 已编排')+' · '+rows.length+' 首'
+ const label=(source==='本地节目'?failure+'，已改用本地推荐':'Kuro 已编排')+' · '+rows.length+' 首'
+ const meta={source:source==='本地节目'?'local':'ai',showTitle:plannedShow?.showTitle||'',episodeId:plannedShow?.episodeId||'',side:'first'}
+ const episode=plannedShow?{id:plannedShow.episodeId,label:plannedShow.showTitle}:null
+ if(plan?.switched&&(!djMode||a.paused)){
+  const list=rows.map(r=>({...r,i:tracks.findIndex((s,j)=>keyFor(j)===r.key)})).filter(r=>canResumeIndex(r.i))
+  if(list.length){
+   const state={fm:true,active:list,queue:list.map(r=>r.i),ix:list[0].i,currentStation:channel,activeShow:meta,currentEpisode:episode,newPlan:true}
+   state.visual=programmeScene(channel,meta,list)
+   if(!djMode)savedDjState=state
+   else{
+    fm=true;active=list;queue=state.queue;currentStation=channel;activeShow=meta;currentEpisode=episode
+    useDjScene(state.visual)
+    select(state.ix,false,true,false,true,false,true)
+   }
+   paintHost()
+  }
+  return statusGPT(label)
+ }
  if(token!==seq)return statusGPT(label+'。播放状态已改变，点下方曲目开始。')
+ activeShow=meta;currentEpisode=episode
  statusGPT(label+' · 可点下方曲目切换')
  playProgram(0)
 }
@@ -4935,21 +5751,21 @@ function musicProfile(rows) {
 }
 
 const stationSeenKeys=new Map()
-function build(localOnly=false,reshuffle=false){
- const ranked=rank(station,localOnly||offline||restricted)
+function build(localOnly=false,reshuffle=false,previous=pack){
+ const ranked=preferredPool(rank(station,localOnly||offline||restricted))
  let pool=ranked
- if(reshuffle&&ranked.length>10){
+ if(reshuffle&&ranked.length>episodeSize){
   let seen=stationSeenKeys.get(station)
   if(!seen){seen=new Set();stationSeenKeys.set(station,seen)}
-  const prevBatch=new Set(pack.map(x=>keyFor(x.i)))
+  const prevBatch=new Set(previous.map(x=>keyFor(x.i)))
   for(const k of prevBatch)seen.add(k)
   let fresh=ranked.filter(r=>!seen.has(keyFor(r.i)))
-  if(fresh.length<Math.min(10,ranked.length)){
+  if(fresh.length<Math.min(episodeSize,ranked.length)){
    seen=new Set(prevBatch)
    stationSeenKeys.set(station,seen)
    fresh=ranked.filter(r=>!prevBatch.has(keyFor(r.i)))
   }
-  if(fresh.length>=Math.min(10,ranked.length)){
+  if(fresh.length>=Math.min(episodeSize,ranked.length)){
    pool=fresh.map(r=>({...r,_sort:(r.score||0)+Math.random()*5})).sort((a,b)=>b._sort-a._sort)
   }else if(fresh.length>0){
    const freshSet=new Set(fresh.map(r=>keyFor(r.i)))
@@ -4959,13 +5775,14 @@ function build(localOnly=false,reshuffle=false){
    pool=ranked.map(r=>({...r,_sort:(r.score||0)+Math.random()*5})).sort((a,b)=>b._sort-a._sort)
   }
  }
- pack=selectBalancedQueue(pool,station,10)
+ pack=selectBalancedQueue(pool,station,episodeSize)
 }
-function stationPlay(index=0,manual=false,lead=index===0){
+function stationPlay(index=0,manual=false,lead=index===0,visual){
  if(!pack.length)return
+ if(!djMode)setHostMode(true)
  const nowTs=stamp()
  for(const x of pack){const k=keyFor(x.i);if(k)recentRecMap.set(k,nowTs)}
- fm=true;active=pack.slice();currentStation=station;switchScene(station);queue=pack.map(x=>x.i);$('#stationPanel').close();tune(index,manual,false,lead)
+ fm=true;active=pack.slice();currentStation=station;useDjScene(visual??programmeScene(station,null,active));queue=pack.map(x=>x.i);$('#stationPanel').close();tune(index,manual,false,lead)
 }
 function tune(n,manual=false,auto=false,lead=false){
  const row=active[n];if(!row)return
@@ -4991,7 +5808,7 @@ function feedback(k){
 function display(reshuffle=false){
  renderProgram();build(false,reshuffle)
  $('#stations').replaceChildren();$('#mixRows').replaceChildren()
- channels.forEach((n,j)=>{let b=document.createElement('button');b.textContent=n;b.className=j===station?'chosen':'';b.onclick=()=>{station=j;save('station',j);switchScene(j);display(false);if(j===4&&!offline&&!restricted&&location.protocol==='http:'){const extReady=tracks.filter((s,i)=>s.external&&!s.archived&&!unavailable.has(s.id)&&!entry(i).plays&&eligible(i)).length;if(extReady<5)refreshExternalPool(false)}};$('#stations').append(b)})
+ channels.forEach((n,j)=>{let b=document.createElement('button');b.textContent=n;b.className=j===station?'chosen':'';b.onclick=()=>{station=j;save('station',j);display(false);if(j===4&&!offline&&!restricted&&location.protocol==='http:'){const extReady=tracks.filter((s,i)=>s.external&&!s.archived&&!unavailable.has(s.id)&&!entry(i).plays&&eligible(i)).length;if(extReady<5)refreshExternalPool(false)}};$('#stations').append(b)})
  $('#concept').textContent=notes[station]
  const strat=strategyOf(station)
  const expCount=pack.filter(x=>x.familiarity==='新发现'||x.familiarity==='站外新发现').length
@@ -5038,19 +5855,61 @@ $('#listen').onclick=()=>{
 $('#newMix').onclick=()=>display(true)
 if($('#refreshDiscover'))$('#refreshDiscover').onclick=()=>refreshExternalPool(true)
 let localConditions=null,weatherReady=Promise.resolve()
+let weatherTime=0
+async function readConditions(){
+ if(!allowWeather())return null
+ try{
+  const r=await fetch('/weather',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}',signal:AbortSignal.timeout(7800)})
+  const data=await r.json()
+  if(allowWeather()&&data.realWeather){weatherTime=stamp();return data.realWeather}
+ }catch{}
+ return null
+}
+function weatherDue(now,visit,quiet,last=get('weatherMention31','')){
+ return !quiet&&visit.visitKind!=='repeat_today'&&last!==localDateKey(now)
+}
+function weatherWorthSaying(w,now){
+ // Ordinary weather occasionally, precipitation and fog whenever eligible.
+ return Boolean(w&&(/雨|雪|雾/.test(w.zh)||dayNumber(now)%3===0))
+}
+function weatherInvitation(en,resume){
+ const zh=localConditions.zh+(resume?'接着上次听，还是换一组？':'听听今天的第一首？')
+ return {greetingZh:zh,greeting:en?localConditions.en+(resume?' Pick up where we left off?':' Ready for the first track?'):zh}
+}
+function markWeather(){
+ try{save('weatherMention31',localDateKey(new Date()))}catch{}
+}
+function personalOpening(now,en,visit,list){
+ const quiet=wantsQuiet(now.getHours())
+ const first=list[0]?.i
+ const choices=[]
+ if(quiet)choices.push(['来啦？听歌吧。','Ready for some music?'],['我在。要放歌吗？','I’m here. Shall we listen?'],['给你留了几首，放吗？','I saved a few tracks. Ready?'])
+ else if(visit.visitKind==='returning')choices.push(['好久不见。要听听我给你留的这组歌吗？','Good to see you again. Ready for a set?'])
+ else if(visit.visitKind==='repeat_today')choices.push(hasResumablePlayback()?['回来啦。接着上次听，还是换一组？','Welcome back. Continue or try a new set?']:['又见面了，来点音乐？','Back for another set?'])
+ else if(memoryOn()&&tracks[first]&&!recentSong(first)){
+  if(importantSong(first))choices.push(['你提过的那首歌，今天排在最前面。要听吗？','That song you told me about is up first. Ready?'])
+  else if(fav(first))choices.push(['今天想从你的收藏里开场。听听看？','Let’s start with one of your favorites.'])
+  else if(!entry(first).plays&&djSignals.styles.some(t=>tagSong(first).includes(t)))choices.push(['第一首和你常听的风格有点像，想试试吗？','A new pick in a style you often play. Ready?'])
+ }
+ const pair=choices.find(x=>!visit.recentLines?.slice(0,2).includes(x[en?1:0]))
+ return pair?{greetingZh:pair[0],greeting:pair[en?1:0]}:null
+}
+
 const allowWeather=()=>!offline&&$('#realConditions').checked
-$('#realConditions').checked=get('weatherConsent',false)
+$('#realConditions').checked=get('weatherConsent',true)
 $('#realConditions').onchange=e=>{save('weatherConsent',e.target.checked);localConditions=null}
 $('#onlyLocal').onchange=e=>{offline=e.target.checked;save('offline',offline);if(offline&&fm){
  if(tracks[ix].id){token++;a.pause();a.removeAttribute('src');a.load();selectLocal()}
  active=active.filter(x=>!tracks[x.i].id);queue=active.map(x=>x.i);if(!active.length){fm=false;a.pause();updateBadge()}}display();offer()}
-$('#normal').onclick=()=>{setHostMode(false);fm=false;queue=[];switchScene(0);updateBadge();$('#stationPanel').close();say('已恢复普通播放。')}
+$('#normal').onclick=()=>{setHostMode(false);fm=false;updateBadge();$('#stationPanel').close();say('已恢复普通播放。')}
 
 loadLibrary()
 if(externalPool?.songs?.length)mergeExternalPool(externalPool.songs)
 if(location.protocol==='http:')fetch('/status').then(r=>r.json()).then(d=>{if(d.blocked){restricted=true;offer();$('#playCloud').hidden=true;$('#sync').disabled=true;$('#netAlert').textContent='网易云 -460 · 本次服务已暂停在线请求，可手动选择本地音乐'}}).catch(()=>{})
 const initTrack=hasRealLibrary()?(tracks.findIndex((t,i)=>i>=3&&!t.archived&&!isBadTitle(t.name||t.title)&&eligible(i))):0
-select(initTrack>=0?initTrack:0,false,false,false,true)
+if(!djMode)savedMusicState=restoreMusicQueue()
+if(savedMusicState)queue=savedMusicState.queue.slice()
+select(savedMusicState?.ix??(initTrack>=0?initTrack:0),false,false,false,true)
 if(djMode&&location.protocol!=='http:')greet()
 renderChat();renderChoices()
 const OPENING_HISTORY_DAYS=7
@@ -5086,11 +5945,11 @@ function selectOpeningTracks(excludeBatchKeys=null,moodHint='',random=Math.rando
  const histKeys=new Set(getOpeningHistory(now).map(r=>r.key))
  const exKeys=excludeBatchKeys instanceof Set?excludeBatchKeys:new Set()
  const channel=/专注|工作|学习/.test(moodHint)?2:/安静|累|舒缓|夜|睡/.test(moodHint)?1:0
- const rawPool=rank(channel,offline||restricted,()=>0).filter(r=>eligible(r.i))
+ const rawPool=preferredPool(rank(channel,offline||restricted,()=>0).filter(r=>eligible(r.i)))
  const hasLibrary=hasPersonalLibrary()
  const candidates=rawPool.filter(r=>r.i>=3||!hasLibrary)
  const preferred=candidates.filter(r=>!entry(r.i).skip)
- const basePool=preferred.length?preferred:candidates
+ const basePool=preferred.length>=episodeSize?preferred:candidates
  if(!basePool.length)return []
  // Apply virtual weather + mood + 24h recent play down-weight
  const scored=basePool.map(r=>{
@@ -5112,8 +5971,8 @@ function selectOpeningTracks(excludeBatchKeys=null,moodHint='',random=Math.rando
  const firstPool=tier1.length?tier1:tier2.length?tier2:tier3.length?tier3:scored
  const opener=weightedPick(firstPool,random)||scored[0]
  const restPool=scored.filter(r=>r.key!==opener.key&&!exKeys.has(r.key))
- const restFallback=restPool.length>=4?restPool:scored.filter(r=>r.key!==opener.key)
- const targetCount=Math.min(6,Math.max(5,Math.min(8,scored.length)))
+ const restFallback=restPool.length>=episodeSize-1?restPool:scored.filter(r=>r.key!==opener.key)
+ const targetCount=Math.min(episodeSize,scored.length)
  const tail=selectBalancedQueue(restFallback,channel,Math.max(0,targetCount-1))
  return [opener,...tail].slice(0,Math.min(8,scored.length))
 }
@@ -5209,19 +6068,33 @@ function localOpeningGreeting(ctx){
    ]
   }
  }
- const fresh=candidates.filter(c=>!recentLines.includes(c))
+ if(hasLastProgram){
+  const hello=visitKind==='returning'?'好久不见':visitKind==='repeat_today'?'又见面了':h<5?'夜深了':h<12?'早上好':h<18?'下午好':'晚上好'
+  const welcome=visitKind==='returning'?'Long time no see':visitKind==='repeat_today'?'Welcome back':h<12?'Good morning':h<18?'Good afternoon':'Good evening'
+  candidates=en?[
+   welcome+". It's "+tInfo.weekday+', '+tInfo.timeText+'. Continue the last set?',
+   welcome+'. I picked '+trackCount+' tracks. Continue where we left off or try these?',
+   welcome+". It's "+tInfo.dateText+'. Continue listening?'
+  ]:[
+   hello+'，现在是'+tInfo.weekday+tInfo.timeText+'。要接着上次听吗？',
+   hello+'。我挑了'+trackCount+'首歌，想先听新的，还是接着上次听？',
+   hello+'，今天是'+tInfo.dateText+'，'+tInfo.weekday+'。上次那组要接着放吗？'
+  ]
+ }
+ const fresh=candidates.filter(c=>!recentLines.slice(0,2).some(line=>line.endsWith(c)))
  const greeting=(fresh.length?fresh:candidates)[Math.floor(Math.random()*(fresh.length?fresh.length:candidates.length))]
  const confirmLine=en?'Alright, pressing play.':['好，放给你听。','行，那我们开始吧。','收到，先听这首。'][Math.floor(Math.random()*3)]
- if(hasLastProgram)return {greeting:(visitKind==='returning'?(en?'Long time no see. ':'好久不见。'):(en?'Welcome back. ':'回来啦。'))+(en?'Continue the last set or try a new one?':'接着上次听，还是换一组？'),confirmLine}
  return {greeting,confirmLine}
 }
 function renderOpeningPrompt(op,autoplayBlocked=false){
+ if(djMode&&op.list?.length)useDjScene(programmeScene(0,op.showDraft?.show,op.list))
  paintHost()
  const box=$('#welcome15')
- $('#greet15').textContent=(op.greetingZh||op.greeting)+(autoplayBlocked?'（点「好啊，放吧」即可开播）':'')
- $('#pick15').textContent='▶ 好啊，放吧'
- if($('#shuffleOpening15'))$('#shuffleOpening15').hidden=false
- if($('#requestOpening15'))$('#requestOpening15').hidden=false
+ choosing(true)
+ $('#greet15').textContent=op.greetingZh||op.greeting
+ $('#pick15').textContent='▶ 听新歌单'
+ $('#shuffleOpening15').hidden=true
+ $('#requestOpening15').hidden=true
  if($('#resumeLast15'))$('#resumeLast15').hidden=!hasResumablePlayback()
  $('#pickPortrait15').hidden=true
  $('#guideSetup15').hidden=true
@@ -5229,6 +6102,7 @@ function renderOpeningPrompt(op,autoplayBlocked=false){
  box.hidden=false
 }
 function noOpeningTracks(){
+ choosing(false)
  cancelOpeningTask();pendingOpening=null
  $('#welcome15').hidden=true;welcome=null
  say('歌单里的歌曲暂时无法播放。可以检查网易云连接，或选择本地音乐。')
@@ -5274,10 +6148,10 @@ function confirmOpeningPlay(){
   if(op.draft)pack[0].draft=op.draft
   activeShow={source:'local',showTitle:'',episodeId:'',side:'first'}
  }
- stationPlay(0,true)
+ stationPlay(0,true,true,programmeScene(station,activeShow,pack))
 }
 function shuffleOpeningBatch(moodHint=''){
- cancelOpeningTask()
+ cancelShowDrafts();cancelOpeningTask()
  const prevKeys=new Set((pendingOpening?.list||[]).map(x=>x.key))
  const nextList=selectOpeningTracks(prevKeys,moodHint)
  if(!nextList.length)return noOpeningTracks()
@@ -5298,7 +6172,7 @@ function shuffleOpeningBatch(moodHint=''){
  speakChatReply(line,pendingOpening.lang,true)
 }
 function dismissOpening(){
- cancelOpeningTask()
+ cancelShowDrafts();cancelOpeningTask()
  pendingOpening=null
  $('#welcome15').hidden=true;welcome=null
  cat.pose='sit';cat.until=t+40
@@ -5308,40 +6182,18 @@ if($('#shuffleOpening15'))$('#shuffleOpening15').onclick=()=>shuffleOpeningBatch
 if($('#requestOpening15'))$('#requestOpening15').onclick=()=>{cancelOpeningTask();openChatInput();say('想听谁的歌，或者什么氛围？直接告诉我。')}
 if($('#resumeLast15'))$('#resumeLast15').onclick=()=>resumeOpeningProgram()
 function runResumeOpening(){
- const directIdx=lastPlayedKey?tracks.findIndex((s,j)=>keyFor(j)===lastPlayedKey&&eligible(j)&&!unavailable.has(s.id)):-1
- if(lastProgram?.rows?.length){
-  const rows=lastProgram.rows
-  const targetKey=lastPlayedKey||lastProgram.resumeKey
-  const exactInProgram=targetKey?rows.findIndex(r=>r.key===targetKey):-1
-  if(exactInProgram>=0&&directIdx>=0){
-   cancelOpeningTask();pendingOpening=null
-   playProgram(exactInProgram,true)
-   return
-  }
-  if(directIdx>=0){
-   cancelOpeningTask();pendingOpening=null
-   select(directIdx,true,false,true)
-   return
-  }
-  const current=Math.max(0,rows.findIndex(r=>r.key===lastProgram.resumeKey))
-  const order=rows.map((_,i)=>(current+i)%rows.length)
-  const n=order.find(i=>tracks.some((s,j)=>keyFor(j)===rows[i].key&&eligible(j)&&!unavailable.has(s.id)))
-  if(n!==undefined){
-   cancelOpeningTask();pendingOpening=null
-   playProgram(n,true)
-   return
-  }
- }
- if(directIdx>=0){
-  cancelOpeningTask();pendingOpening=null
-  select(directIdx,true,false,true)
-  return
- }
- say('上次的歌曲暂时不可用，要换一批吗？')
+ if(!djMode)return
+ const restored=restoreEpisode()
+ if(!restored)return say('上期节目暂时不可用，听一份新歌单吧。')
+ cancelShowDrafts();cancelOpeningTask();pendingOpening=null
+ station=restored.station;pack=restored.rows
+ activeShow={source:'resume'};currentEpisode=null
+ stationPlay(restored.start,true,false,restored.visual)
 }
 function resumeOpeningProgram(){
  if(bootRestore){
-  return Promise.race([bootRestore,new Promise(r=>setTimeout(r,1500))]).catch(()=>{}).then(()=>runResumeOpening())
+  const epoch=openingEpoch
+  return Promise.race([bootRestore,new Promise(r=>setTimeout(r,1500))]).catch(()=>{}).then(()=>{if(epoch===openingEpoch)return runResumeOpening()})
  }
  return runResumeOpening()
 }
@@ -5358,9 +6210,17 @@ function openingCopy(now,en,visit,weather,list,newCount){
  const args={now,visitKind:visit.visitKind,weather,trackCount:list.length,newCount,hasLastProgram:hasResumablePlayback(),recentLines:visit.recentLines}
  const zh=localOpeningGreeting(args)
  const copy={...(en?localOpeningGreeting({...args,en}):zh),greetingZh:zh.greeting}
- if(allowWeather()&&localConditions){
-  copy.greetingZh=localConditions.zh+copy.greetingZh
-  copy.greeting=(en?localConditions.en+' ':localConditions.zh)+copy.greeting
+ const personal=personalOpening(now,en,visit,list)
+ if(!personal&&!args.hasLastProgram&&visit.visitKind==='first'){
+  const picks=[['来啦？听歌吧。','Ready for some music?'],['今天这组，想先放给你听。','I saved this set for you.'],['第一首我来挑，好吗？','May I pick the first one?']]
+  const pair=picks.find(x=>!(visit.recentLines||[]).slice(0,2).includes(x[en?1:0]))
+  if(pair)Object.assign(copy,{greetingZh:pair[0],greeting:pair[en?1:0]})
+ }
+ if(personal)Object.assign(copy,personal)
+ copy.considerWeather=allowWeather()&&!personal&&weatherDue(now,visit,wantsQuiet(now.getHours()))
+ if(copy.considerWeather&&weatherWorthSaying(localConditions,now)){
+  Object.assign(copy,weatherInvitation(en,args.hasLastProgram))
+  copy.weatherIncluded=true
  }
  return copy
 }
@@ -5377,7 +6237,7 @@ async function startInteractiveOpening(){
   phase=weather.phase;try{save('phase',phase)}catch{}
  }
  const visit=getVisitContext(now,true)
- const list=selectOpeningTracks()
+ const list=selectOpeningTracks(new Set([lastPlayedKey]))
  if(!list.length)return noOpeningTracks()
  const newCount=list.filter(x=>x.familiarity==='新发现'||x.familiarity==='站外新发现').length
  const fallbackCopy=openingCopy(now,en,visit,weather,list,newCount)
@@ -5390,6 +6250,7 @@ async function startInteractiveOpening(){
   list
  }
  renderOpeningPrompt(pendingOpening);markOpening("text")
+ if(pendingOpening.weatherIncluded)markWeather()
  // Step 1: Kuro notices user, raises head & gently meows
  cat.goal=null;cat.pose='greet';cat.until=t+40
  speakBubble('喵～')
@@ -5412,19 +6273,19 @@ async function startInteractiveOpening(){
   }
  })()
  // The invitation and the broadcast have independent lifetimes.
- const showCands=buildShowCandidates(list.map(x=>x.i),new Set(),14)
+ const showCands=buildShowCandidates(list.map(x=>x.i),new Set(list.length>1?[lastPlayedKey]:[]),14)
  const showDraft=draftShow(showCands,'first',true)
  const draft=showDraft?null:draftLead(list[0].i,list.map(x=>x.i),true)
  if(showDraft)pendingOpening.showDraft=showDraft
  if(draft){pendingOpening.draft=draft;openingAbort=draft.ctrl}
  // Playback controls are already active. Enrich only a still pending invitation.
- if(allowWeather()&&!localConditions){
+ if(pendingOpening.considerWeather&&!localConditions){
   const op=pendingOpening
   await weatherReady
   if(epoch!==openingEpoch||pendingOpening!==op||!op.awaiting||userStarted||!a.paused)return
-  if(allowWeather()&&localConditions){
-   op.greetingZh=localConditions.zh+op.greetingZh
-   op.greeting=(en?localConditions.en+' ':localConditions.zh)+op.greeting
+  if(allowWeather()&&weatherWorthSaying(localConditions,now)){
+   Object.assign(op,weatherInvitation(en,hasResumablePlayback()))
+   op.weatherIncluded=true;markWeather()
    renderOpeningPrompt(op)
   }
  }
@@ -5453,16 +6314,17 @@ async function startInteractiveOpening(){
 }
 function buildOpeningPack(){
  const now=new Date(),en=isEnglishVoice(),list=selectOpeningTracks()
- const {greeting:line,greetingZh}=openingCopy(now,en,getVisitContext(now,true),resolveVirtualWeather(now),list,list.filter(x=>x.familiarity?.includes('新发现')).length)
+ const {greeting:line,greetingZh,considerWeather,weatherIncluded}=openingCopy(now,en,getVisitContext(now,true),resolveVirtualWeather(now),list,list.filter(x=>x.familiarity?.includes('新发现')).length)
  rememberOpeningLine(line)
  return {
-  line,greetingZh,lang:en?'en':'zh',
-  list:openingQueue(list,line,en?'en':'zh').map((r,i)=>i?r:{...r,autoGreeting:true,sayZh:greetingZh})
+  line,greetingZh,weatherIncluded,lang:en?'en':'zh',
+  list:openingQueue(list,line,en?'en':'zh').map((r,i)=>i?r:{...r,autoGreeting:true,weatherIncluded,considerWeather,sayZh:greetingZh})
  }
 }
 function showAutoplayOpeningPrompt(){
  const op=pendingOpening
  if(!op)return
+ if(op.weatherIncluded)markWeather()
  const box=$('#welcome15'),firstTrack=tracks[op.list[0].i]
  $('#greet15').textContent=(op.greetingZh||op.line)+'（浏览器拦截了自动播放，点下方按钮即可立刻报时开播）'
  $('#pick15').textContent='▶ 开启今日电台 · '+firstTrack.name
@@ -5485,8 +6347,9 @@ function triggerOpeningBroadcast(){
 }
 paintPortrait();renderMemoryList();memoryRows();offer()
 if(location.protocol==='http:'){
+ const bootKuro=checkKuro()
  openingStart=performance.now()
- weatherReady=allowWeather()?fetch('/weather',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}',signal:AbortSignal.timeout(2200)}).then(r=>r.json()).then(d=>{if(allowWeather())localConditions=d.realWeather}).catch(()=>{}):Promise.resolve()
+ weatherReady=readConditions().then(w=>{localConditions=w})
  const bootPortrait=fetch('/portrait').then(r=>r.ok?r.json():null).then(d=>{if(d?.portrait)applyPortrait({...d.portrait,cached:true})}).catch(()=>{})
  const bootMemory=loadMemoryFromServer()
  if(browserKey){
@@ -5495,8 +6358,8 @@ if(location.protocol==='http:'){
   }).catch(()=>{$('#accountMsg').textContent='未能恢复登录，请检查钥匙串或本机连接。';$('#logout').hidden=false})
  }
  const bootDiscover=(bootRestore||Promise.resolve()).then(()=>refreshExternalPool(false)).catch(()=>{})
- Promise.race([Promise.all([bootPortrait,bootMemory,bootRestore,bootDiscover].filter(Boolean)),new Promise(r=>setTimeout(r,950))]).then(()=>{
-  if(userStarted||!a.paused)return
+ Promise.race([Promise.all([bootPortrait,bootMemory,bootRestore,bootDiscover,bootKuro].filter(Boolean)),new Promise(r=>setTimeout(r,950))]).then(()=>{
+  if(userStarted||!a.paused||!djMode||loading||composing){choosing(false);return}
   if($('#autoOnAir').checked)triggerOpeningBroadcast()
   else startInteractiveOpening()
  })
@@ -5526,7 +6389,6 @@ if(document.body?.classList){
  }
  toggle.onclick=()=>layout(!document.body.classList.contains('mini'))
  $('#miniQueue').onclick=()=>$('#showTitle').click()
- $('#miniChat').onclick=()=>openChatInput()
  layout(!!get('mini',false),true)
 }
 </script></html>

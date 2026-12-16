@@ -3,7 +3,7 @@ export function weatherService(request=fetch,clock=Date.now){
  let cache,pending
  const peek=city=>cache?.city===city&&cache.until>clock()?cache.value:null
  async function load(city){
-  const signal=AbortSignal.timeout(2000)
+  const signal=AbortSignal.timeout(7500)
   async function get(url){
    const res=await request(url,{signal,redirect:'error'})
    if(!res.ok)throw Error()

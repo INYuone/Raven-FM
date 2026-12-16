@@ -192,7 +192,8 @@ const hostLeadPrompt=buildHostPrompt({
  track:{title:'Yesterday',artist:'The Beatles',album:'Help!',year:1965,tags:['舒缓','欧美','私密标签'],familiarity:'熟悉',verifiedStory:'保罗从梦里带回了旋律。',secretPlayCount:99},
  playlist:['不发送歌单'],cookie:'secret-cookie',greetedRecently:true
 })
-assert.match(hostLeadPrompt,/反幻觉铁律/)
+assert.match(hostLeadPrompt,/严禁编造听众私人经历/)
+assert.match(hostLeadPrompt,/严禁拿歌名望文生义/)
 assert.match(hostLeadPrompt,/Yesterday/)
 assert.match(hostLeadPrompt,/The Beatles/)
 assert.doesNotMatch(hostLeadPrompt,/不发送歌单|secret-cookie|secretPlayCount|私密标签/)
@@ -202,20 +203,35 @@ assert.equal(leadJson.track.year,1965)
 assert.equal(leadJson.greetedRecently,true)
 const validLead=validateHostLead({lines:[{text:'晚上好，Raven。',pauseMs:400},{text:'暮湾还在下雨。',pauseMs:1200},{text:'我是 Kuro。',pauseMs:500}]},'zh')
 assert.deepEqual(validLead.lines.map(x=>x.pauseMs),[400,800,0])
-assert.throws(()=>validateHostLead({lines:[{text:'只有两句',pauseMs:0},{text:'不够',pauseMs:0}]},'zh'))
+assert.throws(()=>validateHostLead({lines:[]},'zh'))
 assert.throws(()=>validateHostLead({lines:[{text:'Hello 中文',pauseMs:0},{text:'Two',pauseMs:0},{text:'Three',pauseMs:0}]},'en'))
 
 const hostOutroPrompt=buildHostPrompt({
  mode:'bridge',lang:'en',hour:23,position:'outro',station:'Unknown Frequency',scene:'夜晚',weather:'深夜',weekday:'Monday',timeText:'23:20',
  episode:{id:'dusty_favorites',label:'Dusty Favorites',detail:'Old saved songs'},
- prev:{tags:['舒缓','敏感词']},
+ prev:{title:'Old Song',artist:'Some Band',tags:['舒缓','敏感词'],outcome:'skipped'},
+ recentChat:[{role:'user',text:'有点困了'},{role:'assistant',text:'那放慢一点。'}],
+ silentStreak:2,
  track:{title:'Yesterday',artist:'The Beatles',tags:['欧美'],familiarity:'熟悉',dustyFavorite:true}
 })
 assert.match(hostOutroPrompt,/最后一首歌/)
 assert.doesNotMatch(hostOutroPrompt,/敏感词/)
-assert.deepEqual(validateHostBridge({line:'One last dusty favorite to close the night.'},'en'),{line:'One last dusty favorite to close the night.'})
+const outroInput=JSON.parse(hostOutroPrompt.split('\n').at(-1))
+assert.equal(outroInput.prev.outcome,'skipped')
+assert.equal(outroInput.silentStreak,2)
+assert.equal(outroInput.recentChat.length,2)
+assert.equal(validateHostBridge({line:'One last dusty favorite to close the night.'},'en').line,'One last dusty favorite to close the night.')
+assert.deepEqual(validateHostBridge({speak:false,lines:[]},'en'),{speak:false,line:'',zh:'',lines:[]})
+assert.throws(()=>validateHostBridge({speak:false,lines:[]},'en',false))
+const multiBridge=validateHostBridge({speak:true,lines:[
+ {text:"Fair enough, not the mood for that last one.",zh:'行吧，刚才那首不对胃口。',pauseMs:350},
+ {text:"Let's shake it off with something sharper.",zh:'换首利落点的。',pauseMs:500}
+]},'en')
+assert.equal(multiBridge.speak,true)
+assert.equal(multiBridge.lines.length,2)
+assert.equal(multiBridge.lines[1].pauseMs,0)
 assert.throws(()=>validateHostBridge({line:'含中文的英文串场'},'en'))
-console.log('PASS v1.9.13 AI host lead/bridge prompts, public track allowlist, anti-hallucination and validation')
+console.log('PASS v1.9.13+3.9.0 AI host lead/bridge prompts, live signals, silence, multi-line and validation')
 
 // v1.9.14 AI Show Director (mode: 'show') prompt & validation tests
 const showPrompt=buildHostPrompt({
@@ -229,7 +245,7 @@ const showPrompt=buildHostPrompt({
  ],
  playlist:['绝不外发歌单']
 })
-assert.match(showPrompt,/总导演兼 DJ/)
+assert.match(showPrompt,/一次性写好整期主持串词/)
 assert.match(showPrompt,/Yesterday/)
 assert.doesNotMatch(showPrompt,/绝不外发歌单|999/)
 const validShow=validateHostShow({
@@ -263,7 +279,7 @@ const enShowWithZh=validateHostShow({
  ]
 },4,'en','next')
 assert.equal(enShowWithZh.items[0].lines[0].zh,'B 面自带一份飞行指南。')
-assert.throws(()=>validateHostShow({showTitle:'bad',episodeId:'regular',items:[{i:0,reason:'r',speak:true,lines:[{text:'只有两句首轮不够',pauseMs:0},{text:'二',pauseMs:0}]},{i:1,reason:'r',speak:false,lines:[]}]},4,'zh','first'))
+assert.throws(()=>validateHostShow({showTitle:'bad',episodeId:'regular',items:[{i:0,reason:'r',speak:true,lines:[{text:'只有一句首轮不够',pauseMs:0}]},{i:1,reason:'r',speak:false,lines:[]}]},4,'zh','first'))
 console.log('PASS v1.9.14 AI Show Director prompt, multi-sentence mid/outro, B-side validation and privacy allowlist')
 
 const publicSong={title:'稻香',artist:'周杰伦',year:2008,album:'魔杰座'}
@@ -310,15 +326,18 @@ const {expandShow}=await import('./dj.mjs')
 const shortShow={order:[2,1,0,4,3],segments:[['一','二','三'],['观察'],['中段'],['笑话'],['结尾']],topics:['开场','阅读','故事','玩笑','收束']}
 const five={candidates:[0,1,2,3,4],targetCount:5}
 assert.deepEqual(validateHostShow(expandShow(shortShow,five),5).items.map(x=>x.lines.length),[3,1,1,1,1])
+const openingOnlyShow={showTitle:'松弛夜场',order:[2,1,0,4,3],opening:['先别急着切歌。','这首前奏挺舒服。']}
+const expandedOpening=validateHostShow(expandShow(openingOnlyShow,five),5)
+assert.deepEqual(expandedOpening.items.map(x=>x.speak),[true,false,false,false,false])
 assert.throws(()=>expandShow({...shortShow,segments:[]},five))
 assert.throws(()=>validateHostShow(expandShow({...shortShow,order:[0,1,2,3,3]},five),5))
-console.log('PASS compact show validation and incomplete segment rejection')
+console.log('PASS compact show validation, opening-only show and incomplete segment rejection')
 
 assert.equal(validateChat({reply:'你好',spoken:'A'.repeat(121),plan:[]},0).spoken,undefined)
-assert.throws(()=>validateHostBridge({line:'A'.repeat(121),zh:'不能截半句'},'en'))
+assert.throws(()=>validateHostBridge({line:'A'.repeat(221),zh:'不能截半句'},'en'))
 const credits=buildHostPrompt({mode:'bridge',lang:'zh',hour:12,track:{composer:'作曲甲',lyricist:'作词乙',arranger:'编曲丙',tags:[]},scenes:['阅读']})
 assert.match(credits,/作曲甲/);assert.match(credits,/作词乙/);assert.match(credits,/编曲丙/)
-assert.match(credits,/经历、动机、引语只限已给故事/)
+assert.match(credits,/不编造具体访谈或八卦/)
 console.log('PASS paired speech bounds, public credits and story grounding')
 
 const {readStories,matchStories}=await import('./stories.mjs')
