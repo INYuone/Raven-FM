@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {validate,context,buildPrompt,buildChatPrompt,validateChat,buildOpeningPrompt,validateOpening,buildHostPrompt,validateHostLead,validateHostBridge,validateHostShow} from './dj.mjs'
+import {publicBridge,validate,context,buildPrompt,buildChatPrompt,validateChat,buildOpeningPrompt,validateOpening,buildHostPrompt,validateHostLead,validateHostBridge,validateHostShow} from './dj.mjs'
 const requestData={q:'放松',scene:'雨天',hour:19,songs:[['舒缓','敏感曲名']],likes:['不发送'],recent:['不发送']}
 const input=context(requestData)
 assert.deepEqual(input,{lang:'zh',q:'放松',scene:'雨天',hour:19,songs:[{i:0,tags:['舒缓']}]})
@@ -93,6 +93,8 @@ for(const change of [{voice:'other'},{voice:'qwen:unknown'},{voice:'qwen:uncle_f
  await assert.rejects(renderVoice({...request,...change}),{status:400})
 }
 const fakeWav=Buffer.concat([Buffer.from('RIFF'),Buffer.alloc(160,1)])
+const KURO_STYLE='23岁左右的女生，标准普通话，中高音清亮干净，声线通透，实声为主。像一位松弛的年轻电台主播，语速中等，吐字利落，带着若有若无的笑意。尾音偶尔轻轻上挑，流露出一点小得意和俏皮的劲儿，聪明、不端着，也绝不甜腻。'
+const ENGLISH_STYLE='Male, 23, standard American English. A young adult with a clear light-medium tenor that sits lower and deeper in the chest; full, warm, rounded low-mid resonance, smooth velvety weight, yet still neat and articulate, never muddy and never sluggish. Confident, proud and a little spoiled, a young prince with a playful teasing streak; crisp consonants and a smug little lilt on stressed words, and a low flustered huff when caught caring. Lower speaking pitch, never shrill, never nasal, never squeaky. Moderate, alert pace, relaxed but lively, never sleepy.'
 
 // 1. Qwen success + dialect & instruct mapping
 let lastQwen=null,sayCalls=0
@@ -106,7 +108,8 @@ assert.equal(q1.engine,'qwen')
 assert.equal(lastQwen.speaker,'design')
 assert.equal(lastQwen.language,'chinese')
 assert.equal(lastQwen.line,'夜深了， 听首歌。')
-assert.equal(lastQwen.instruct,'26岁左右的女性，标准普通话，清冷的中低音，声线干净，实声为主，略带慵懒。说话松弛平稳，偶尔流露出漫不经心的幽默感，句尾利落。')
+assert.equal(lastQwen.instruct,KURO_STYLE)
+assert.equal(lastQwen.seed,42)
 assert.equal(sayCalls,0)
 // Cache hit on identical line/voice/rate/scene does not re-run Qwen
 lastQwen=null
@@ -118,13 +121,15 @@ const q2=await okVoice.renderVoiceWithMeta({voice:'qwen:aiden',rate:215,scene:'�
 assert.equal(q2.engine,'qwen')
 assert.equal(lastQwen.speaker,'design')
 assert.equal(lastQwen.language,'english')
-assert(lastQwen.instruct.includes('West Coast American English'))
+assert.equal(lastQwen.instruct,ENGLISH_STYLE)
+assert.equal(lastQwen.seed,77)
 
 await okVoice.renderVoiceWithMeta({voice:'qwen:kuro',rate:190,line:'（轻笑）哈哈，换一首吧。'})
 assert.equal(lastQwen.line,'换一首吧。')
 for(const scene of ['白天','夜晚','雨天']){
  await okVoice.renderVoiceWithMeta({voice:'qwen:kuro',rate:190,scene,line:'今天接着听吧。'})
- assert.equal(lastQwen.instruct,'26岁左右的女性，标准普通话，清冷的中低音，声线干净，实声为主，略带慵懒。说话松弛平稳，偶尔流露出漫不经心的幽默感，句尾利落。')
+ assert.equal(lastQwen.instruct,KURO_STYLE)
+ assert.equal(lastQwen.seed,42)
 }
 console.log('PASS VoiceDesign 42 uses the approved instruction across scenes')
 await assert.rejects(okVoice.renderVoiceWithMeta({voice:'qwen:kuro',rate:190,line:'[laughs] 😹'}),{status:400})
@@ -247,7 +252,7 @@ const showPrompt=buildHostPrompt({
  ],
  playlist:['绝不外发歌单']
 })
-assert.match(showPrompt,/一次性写好整期主持串词/)
+assert.match(showPrompt,/不预写后续串场/)
 assert.match(showPrompt,/Yesterday/)
 assert.doesNotMatch(showPrompt,/绝不外发歌单|999/)
 const validShow=validateHostShow({
@@ -386,3 +391,12 @@ const stop=chatDecision({...dialogue,q:'算了，不聊了'},badGuess)
 assert(!stop.topic&&!stop.memoryUpdates&&stop.action==='none')
 assert(!chatDecision({...dialogue,useMemory:false},badGuess).memoryUpdates)
 console.log('PASS closing and memory-off responses discard inferred preferences')
+
+const sample41={web:true,track:{title:'奇妙能力歌',artist:'陈粒'},listener:{name:'PRIVATE'},prev:{title:'PRIVATE',artist:'PRIVATE'},recentLines:['PRIVATE']}
+assert.match(publicBridge(sample41),/奇妙能力歌/)
+assert.doesNotMatch(publicBridge(sample41),/PRIVATE/)
+assert(!publicBridge({...sample41,listener:{moment:'PRIVATE'}}))
+assert(!publicBridge({...sample41,offline:true}))
+const draft41=expandShow({order:[0,1],opening:[{text:'晚上好。'},{text:'今天来听陈粒。'}]},{candidates:[{},{}]})
+assert.deepEqual(draft41.items.map(x=>x.speak),[true,false])
+console.log('PASS 4.1 opening only and public search isolation')

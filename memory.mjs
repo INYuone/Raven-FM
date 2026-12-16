@@ -114,7 +114,8 @@ function pruneState(state,now=Date.now()){
   version:2,
   inquiry:{asked:cleanAsked(s.inquiry?.asked),at:Number(s.inquiry?.at)||0,id:s.inquiry?.id,tag:s.inquiry?.tag},
   recentDialog:pruneDialog(s.recentDialog,now),
-  topics:(Array.isArray(s.topics)?s.topics:[]).filter(t=>typeof t?.text==='string'&&t.expiresAt>now).slice(-20),
+  moments:(Array.isArray(s.moments)?s.moments:[]).filter(m=>/^n:\d+$/.test(m?.key)&&['fav','repeat','request','full'].includes(m.type)&&Number.isFinite(m.at)).slice(-60),
+  topics:(Array.isArray(s.topics)?s.topics:[]).filter(t=>typeof t?.text==='string'&&(t.keep||t.expiresAt>now)).slice(-40),
   updatedAt:Number.isFinite(s.updatedAt)?s.updatedAt:now,
   preferences:prefs,
   behaviors:{repeats,scenes,events,trackScores,tagScores,playLedger},
@@ -395,6 +396,15 @@ export function createMemoryStore(filePath,initialAccount='default'){
   ts.lastAt=now
   state.behaviors.trackScores[key]=ts
 
+  // Store one concrete milestone per cloud track, without titles or file names.
+  if(/^n:\d+$/.test(key)){
+   if(type==='dislike'||type==='unfav')state.moments=state.moments.filter(m=>m.key!==key||type==='unfav'&&m.type!=='fav')
+   if(['fav','request','repeat'].includes(type)||type==='full'&&ts.counts.full===3){
+    state.moments=state.moments.filter(m=>m.key!==key)
+    state.moments.push({key,type,at:now})
+   }
+  }
+
   // Update per-tag weighted score (scaled gently)
   for(const tag of tags){
    const tg=state.behaviors.tagScores[tag]||{score:0,lastAt:now}
@@ -443,7 +453,7 @@ export function createMemoryStore(filePath,initialAccount='default'){
   return structuredClone(state.companion)
  }
 
- function changeTopic({text,previous,forget},now=Date.now()){
+ function changeTopic({text,previous,forget,keep=false},now=Date.now()){
   const before={...get(now),recentDialog:stateOf().recentDialog}
   let topics=before.topics
   if(forget){
@@ -453,9 +463,10 @@ export function createMemoryStore(filePath,initialAccount='default'){
    text=cleanText(text,80)
    if(!text||previous&&!topics.some(t=>t.text===previous))return false
    topics=topics.filter(t=>t.text!==text&&t.text!==previous)
-   topics.push({text,date:now,expiresAt:now+14*DAY_MS})
+   const durable=keep||before.topics.some(t=>t.keep&&(t.text===text||t.text===previous))
+   topics.push({text,date:now,...(durable?{keep:true}:{expiresAt:now+14*DAY_MS})})
   }
-  stateOf().topics=topics.slice(-20)
+  stateOf().topics=[...topics.filter(t=>t.keep).slice(-20),...topics.filter(t=>!t.keep).slice(-20)]
   if(!persist(now)){container.accounts[accountKey]=before;throw Error('Memory write failed')}
   return true
  }
@@ -495,7 +506,7 @@ export function createMemoryStore(filePath,initialAccount='default'){
   else if(scope==='preferences')state.preferences=[]
   else if(scope==='shortTerm')state.preferences=state.preferences.filter(p=>p.kind!=='shortTerm')
   else if(scope==='contextual')state.preferences=state.preferences.filter(p=>p.kind!=='contextual')
-  else if(scope==='behaviors')state.behaviors={repeats:[],scenes:[],events:[],trackScores:{},tagScores:{},playLedger:{}}
+  else if(scope==='behaviors'){state.moments=[];state.behaviors={repeats:[],scenes:[],events:[],trackScores:{},tagScores:{},playLedger:{}}}
   else if(scope==='recommended')state.recentRecommended=[]
   else throw Object.assign(Error('未知清除范围。'),{status:400})
   if(!persist(now))throw Error('Memory clear failed')

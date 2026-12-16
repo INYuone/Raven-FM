@@ -11,9 +11,11 @@ const qwenPython=join(root,'.qwen-env','bin','python')
 const qwenWorkerScript=join(root,'qwen-tts-worker.py')
 
 const designModel=join(root,'.qwen-design')
-const kuroStyle='26岁左右的女性，标准普通话，清冷的中低音，声线干净，实声为主，略带慵懒。说话松弛平稳，偶尔流露出漫不经心的幽默感，句尾利落。'
+// 4.1.1 起英文固定为调音台「沉声小少爷 Velvet Prince」，种子 77 让沉稳音色在长短句里更稳定。
+const kuroStyle='23岁左右的女生，标准普通话，中高音清亮干净，声线通透，实声为主。像一位松弛的年轻电台主播，语速中等，吐字利落，带着若有若无的笑意。尾音偶尔轻轻上挑，流露出一点小得意和俏皮的劲儿，聪明、不端着，也绝不甜腻。'
+const englishStyle='Male, 23, standard American English. A young adult with a clear light-medium tenor that sits lower and deeper in the chest; full, warm, rounded low-mid resonance, smooth velvety weight, yet still neat and articulate, never muddy and never sluggish. Confident, proud and a little spoiled, a young prince with a playful teasing streak; crisp consonants and a smug little lilt on stressed words, and a low flustered huff when caught caring. Lower speaking pitch, never shrill, never nasal, never squeaky. Moderate, alert pace, relaxed but lively, never sleepy.'
+const englishSeed=77
 const sayVoices=new Map([['samantha','Samantha']])
-const englishStyle='Male, 25, West Coast American English. A youthful mid-register tenor, a tiny grain of rasp in the upper notes, forward and bright. He plays guitar in a garage band. Easy, syncopated conversational rhythm, casually skeptical at first, then quietly amused at himself. One fluid thought, short pause, punch the word humming and drop off cleanly.'
 const enSceneTones=new Set(['黄昏','夜晚','白天','雨天','雪天'])
 
 const ready=model=>existsSync(qwenPython)&&existsSync(join(model,'model.safetensors'))&&existsSync(qwenWorkerScript)
@@ -139,7 +141,7 @@ class QwenWorker{
   })
   return this.readyPromise
  }
- async synthesize({line,speaker,language,instruct},signal){
+ async synthesize({line,speaker,language,instruct,seed},signal){
   if(signal?.aborted)throw abortError()
   let abortReject=null
   const aborted=signal?new Promise((_,reject)=>{
@@ -170,7 +172,7 @@ class QwenWorker{
       reject:e=>{clearTimeout(timer);reject(e)}
      }
      try{
-      this.proc.stdin.write(JSON.stringify({id,text:line,speaker,language,instruct,output:out})+'\n')
+      this.proc.stdin.write(JSON.stringify({id,text:line,speaker,language,instruct,seed,output:out})+'\n')
      }catch(err){
       clearTimeout(timer)
       this.pending=null
@@ -238,7 +240,7 @@ export function createVoiceRenderer({
    if(qwenAvailable(english)){
     try{
      const instruct=english?englishStyle:kuroStyle
-     const wav=await runQwen({line:text,speaker:'design',language:english?'english':'chinese',instruct},signal)
+     const wav=await runQwen({line:text,speaker:'design',language:english?'english':'chinese',instruct,seed:english?englishSeed:42},signal)
      if(signal?.aborted)throw abortError()
      const out={wav:checkWav(wav),engine:'qwen'}
      cacheSet(cacheKey,out)

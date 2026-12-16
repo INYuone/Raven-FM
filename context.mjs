@@ -45,7 +45,8 @@ export function buildContext(route,data,{memory,cloud,personal,conditions},now=D
    else listener[key]=listener[key].slice(0,90)
   }
  }
- const out={...data,listener,profile:undefined,memory:undefined,realWeather:undefined}
+ const {trackKey,...request}=data
+ const out={...request,listener,profile:undefined,memory:undefined,realWeather:undefined}
  const musicQuery=!chat||/歌|听|音乐|放|曲|推荐|换|来点|爵士|摇滚|play|music|song/i.test(data.q||'')
  if(!bridge&&musicQuery&&data.usePortrait!==false)out.profile=cloud.cachedPortrait()?.gptSummary
  if(chat&&data.allowWeather===true&&/天气|气温|下雨|下雪|几度|weather/i.test(data.q||'')){
@@ -66,7 +67,13 @@ export function buildContext(route,data,{memory,cloud,personal,conditions},now=D
  if(!bridge)out.memory=summary
  const signals=localContext(personal,state,now)
  if(!bridge)listener.observedStyles=signals.styles.filter(tag=>!summary.longTermDislikes.some(s=>s.includes(tag)))
- const topics=(state.topics||[]).filter(t=>t.expiresAt>now)
+ const topics=(state.topics||[]).filter(t=>t.keep||t.expiresAt>now)
+ const moment=state.moments?.find(m=>m.key===trackKey)
+ if(moment&&(bridge||chat)&&!data.recentMemory){
+  const date=new Date(moment.at).toLocaleDateString('zh-CN',{timeZone:'Asia/Shanghai'})
+  const action={fav:'收藏过',request:'点播过',repeat:'重听过',full:'累计完整听过至少三次'}[moment.type]
+  listener.moment=date+'，听众'+action+(chat?'当前歌曲':'即将播放的歌曲')
+ }
  if(chat){
   listener.topics=topics.map(t=>t.text)
   return out
@@ -78,7 +85,7 @@ export function buildContext(route,data,{memory,cloud,personal,conditions},now=D
  const hints=[data.theme,data.q,...(Array.isArray(data.scenes)?data.scenes:[])].filter(x=>typeof x==='string'&&x.length>=2)
  const sharedScene=/(工作|写作|阅读|加班|跑步|学习|通勤|散步|睡觉|放松|休息|咖啡|运动)/
  const sceneHints=hints.flatMap(x=>[x,x.match(sharedScene)?.[0]].filter(Boolean))
- const recent=topics.reverse().find(t=>sceneHints.some(x=>t.text.includes(x)))
+ const recent=topics.reverse().find(t=>!t.keep&&sceneHints.some(x=>t.text.includes(x)))
  if(!listener.musicMemory&&recent&&!data.recentMemory){
   const [tag]=statusTags(recent.text,listener.avoid)
   if(tag)listener.topics=['近期在'+tag]

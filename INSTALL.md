@@ -30,5 +30,11 @@ zsh '登录 WorkBuddy.command'
 - 网易云由用户本人在设置中扫码并确认。不要代登录、读取或转发凭据。
 - 不提交或分享 profile.md、.radio-*、日志、个人音乐、模型或任何登录目录。不要上传用户工作区。
 
+## 4.1.1 英文音色
+英文音色描述固定在 voice.mjs 的 englishStyle，当前为调音台「沉声小少爷 Velvet Prince」，英文请求固定种子 77；模型与依赖同 4.0.3。中文音色与调音台脚本不变。
+
+## 4.0.4 中文音色
+中文音色描述固定在 voice.mjs 的 kuroStyle，当前为调音台候选 01「清亮猫步」，种子 42。调音台在 Kuro-Studio，改完需重启电台服务生效。模型目录与依赖同 4.0.3。
+
 ## 4.0.3 本机语音
 中文需要 MLX 版 Qwen3-TTS-12Hz-1.7B-VoiceDesign-4bit，目录为 .qwen-design。英文 Grain 共用这份模型。两者使用 .qwen-env，不提交模型文件。

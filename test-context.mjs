@@ -50,3 +50,11 @@ for(const c of [show,bridge]){
  assert(!isolated.scenes&&!isolated.listener.topics&&!isolated.recentTracks&&!isolated.recentChat&&!isolated.recentDialog)
 }
 console.log('PASS chat history deduplication, show and bridge minimization')
+
+memory.recordBehavior({type:'fav',key:'n:123',playId:'test41'},now)
+memory.changeTopic({text:'秘密回忆',keep:true},now)
+const remembered=buildContext('/host',{...input,trackKey:'n:123'},deps,now+200*day)
+assert.match(remembered.listener.moment,/收藏/)
+assert.doesNotMatch(buildHostPrompt(remembered),/n:123|秘密回忆/)
+assert(!buildContext('/host',{...input,trackKey:'n:123',useMemory:false},deps,now).listener.moment)
+console.log('PASS 4.1 song recall without chat')

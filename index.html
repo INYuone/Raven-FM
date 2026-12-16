@@ -513,7 +513,7 @@ main #welcome15.invitation:not([hidden]){display:block;margin:14px 18px;padding:
     <p id=info aria-live=polite style="font-size:13px;color:#cdb8db;margin:4px 0"></p>
     <button id=runGPT hidden style="margin:6px 0">✦ 立即编排并播放</button>
     <label>听歌习惯<textarea id=taste rows=2 placeholder="工作时喜欢钢琴曲"></textarea></label>
-    <details class=note><summary>Kuro 与隐私说明</summary><p>所选服务会收到输入、最近最多 8 条对话、候选及在播歌曲公开资料、场景和已启用的画像与记忆摘要。自动切换时，Codex 失败后同一请求会转交 WorkBuddy，可能消耗双方额度。请勿输入敏感信息。</p></details>
+    <details class=note><summary>Kuro 与隐私说明</summary><p>所选服务会收到输入、最近最多 8 条对话、候选及在播歌曲公开资料、场景和已启用的画像与记忆摘要。自动切换时，Codex 失败后同一请求会转交 WorkBuddy，可能消耗双方额度。WorkBuddy 可按需检索公开歌曲资料，查询不含档案和聊天原文。请勿输入敏感信息。</p></details>
    </div>
   </div>
   <div class=tab-pane data-spane=personal hidden>
@@ -564,7 +564,7 @@ main #welcome15.invitation:not([hidden]){display:block;margin:14px 18px;padding:
      <input id=memInput type=text maxlength=120 placeholder="例如：喜欢有点慵懒的爵士 / 最近不想听太吵的摇滚" style="flex:1">
      <button id=addMemBtn type=button>记录</button>
     </div>
-    <p class=note>刷新只清空气泡。开启记忆时，本机按账号保留最近 16 条 AI 对话，48 小时后过期。清空聊天不删除独立保存的话题和偏好。关闭记忆后仅使用本页临时对话。</p>
+    <p class=note>刷新只清空气泡。开启记忆时，本机按账号保留最近 16 条 AI 对话，48 小时后过期。音乐回忆与偏好独立保存，用“忘掉关键词”删除话题或回忆，清空全部记忆可一起删除。关闭记忆后仅使用本页临时对话。</p>
     <article id=memList class=mem-list></article>
     <p id=memStats></p>
     <label><input type=checkbox id=useMemory checked> 启用记忆与行为学习（近期对话保留 48 小时，供所选 AI 参考）</label>
@@ -2540,6 +2540,7 @@ function hostCurrent(){
  if(row?.listenerRequest){
   const zh='刚才你点的《'+trackLabel(tracks[ix]).slice(0,50)+'》，排到这儿了。'
   const line=en?'Here’s the track you asked for.':zh
+  recordBehavior('request',ix)
   delete row.listenerRequest
   hostSequence++;lastSpokenPos=n;silentStreak=0
   saveTurn('assistant',zh,false,{broadcast:true,lang,spoken:line})
@@ -2706,22 +2707,20 @@ function prefetchNextIntro(){
  if(liveAi&&cadence==='smart'){
   if(wantsQuiet()&&!isOpeningSlot(n))return
  }else if(!shouldSpeak(n,order.length,order))return
- const enrich=nextRow&&n>=2&&n<=3&&n<order.length-1&&creatorInfo(tracks[nextIdx])&&!recentSong(nextIdx)&&
-  !(n===2&&!storyFor(tracks[nextIdx])&&storyFor(tracks[order[3]]))&&
-  !wantsQuiet()&&!active.some(r=>r.researched)&&liveAi&&(!a.duration||a.duration-a.currentTime>16)
+ const refreshStory=liveAi&&nextRow?.speak&&!nextRow.isOpening&&!nextRow.researched&&storyFor(tracks[nextIdx])&&!recentSong(nextIdx)
  const fillGap=nextRow?.aiShow&&!nextRow.speak
  const freshChat=hasFreshChat()&&liveAi
  const contextual=(sceneTags().length&&!listenerScene.used&&liveAi)||freshChat
- if(nextRow?.aiShow&&nextRow.speak&&nextRow.lines?.length&&nextRow.lang===lang&&!enrich&&!contextual&&(!en||hasCaptions(nextRow.lines))){
+ if(nextRow?.aiShow&&nextRow.speak&&nextRow.lines?.length&&nextRow.lang===lang&&!refreshStory&&!contextual&&(!en||hasCaptions(nextRow.lines))){
   prefetchVoiceLine(nextRow.lines[0].text,lang)
   return
  }
- if(!enrich&&!storyFor(tracks[nextIdx])&&noteInFlight.has(String(tracks[nextIdx]?.id)))return
+ if(!storyFor(tracks[nextIdx])&&noteInFlight.has(String(tracks[nextIdx]?.id)))return
  const pos=n===order.length-1&&order.length>1?'outro':'mid'
  const bKey=keyFor(nextIdx)+':'+lang+':'+pos
  if((nextSideDraft&&!nextSideDraft.show)||bridgeInFlight?.key===bKey)return
  if(activeShowDraft&&!activeShowDraft.show)return
- if(session.bridgeAttempt!==bKey&&(enrich||contextual||fillGap||!nextRow?.say)&&ai.checked&&$('#gptOpening').checked&&!bridgeCache.has(bKey)){
+ if(session.bridgeAttempt!==bKey&&(refreshStory||contextual||fillGap||!nextRow?.say)&&ai.checked&&$('#gptOpening').checked&&!bridgeCache.has(bKey)){
   cancelBridgeDraft()
   if(freshChat)lastChatBridgeAt=stamp()
   const ctrl=new AbortController(),now=new Date(),tInfo=formatOpeningTime(now,en)
@@ -2729,8 +2728,12 @@ function prefetchNextIntro(){
   const prevInfo=publicTrackPayload(ix,en)
   if(lastTrackOutcome)prevInfo.outcome=lastTrackOutcome
   const body={
-   mode:'bridge',lang,hour:now.getHours(),position:pos,scenes:contextual?sceneTags():[],
-   allowSilence:cadence!=='1'&&!enrich&&!freshChat,
+   mode:'bridge',offline:offline||restricted,
+   publicPrev:Boolean(tracks[ix]?.id),
+   web:!offline&&!restricted&&Boolean(tracks[nextIdx]?.id&&tracks[nextIdx]?.artist),
+   ...(memoryOn()&&tracks[nextIdx]?.id?{trackKey:keyFor(nextIdx)}:{}),
+   lang,hour:now.getHours(),position:pos,scenes:contextual?sceneTags():[],
+   allowSilence:cadence!=='1',
    silentStreak,
    station:en?showIdentity()[0]:channels[stationIdx],
    scene:voiceScene(),weather:weatherForPhase(phase,now.getHours()).label,
@@ -2743,16 +2746,15 @@ function prefetchNextIntro(){
    usePortrait:$('#useCloud').checked,useMemory:$('#useMemory').checked
   }
   const job={key:bKey,ctrl}
-  if(enrich)nextRow.researched=true
-  const deadline=enrich?setTimeout(()=>ctrl.abort(),12000):null
+  const owner=session
   session.bridgeAttempt=bKey
   bridgeInFlight=job
   kuroRequest('/host',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(hostInputs(body)),signal:ctrl.signal})
    .then(r=>r.ok?r.json():null)
    .then(data=>{
     if(bridgeInFlight===job)bridgeInFlight=null
-    if(!ctrl.signal.aborted)rememberSources(data)
-    if(ctrl.signal.aborted||!data)return
+    if(ctrl.signal.aborted||!data||owner!==session||!aiDirectorEnabled()||listeningOrder()[n]!==nextIdx)return
+    rememberSources(data)
     if(data.speak===false){
      markResponse()
      bridgeCache.set(bKey,{speak:false,lines:[]})
@@ -2767,18 +2769,15 @@ function prefetchNextIntro(){
     if(!validLines)return
     markResponse()
     const first=rawLines[0]
-    if(enrich){
-     if(!djMode||active[n]!==nextRow||ix!==order[curPos]||rawLines.some(x=>repeatedCopy(x.zh||x.text)))return
-     Object.assign(nextRow,{aiShow:true,lang,speak:true,lines:rawLines,say:first.text,sayZh:first.zh,reason:'创作背景 '+trackLabel(tracks[nextIdx])})
-     if(!intro&&!a.paused)prefetchVoiceLine(first.text,lang)
-     return
+    if(refreshStory&&active[n]===nextRow){
+     Object.assign(nextRow,{researched:true,lines:rawLines,say:first.text,sayZh:first.zh})
     }
     bridgeCache.set(bKey,{speak:true,line:first.text,zh:first.zh||'',lines:rawLines})
     while(bridgeCache.size>16)bridgeCache.delete(bridgeCache.keys().next().value)
     if(!intro&&!a.paused&&listeningOrder()[listeningOrder().indexOf(ix)+1]===nextIdx)prefetchVoiceLine(first.text,lang)
    })
    .catch(()=>{if(bridgeInFlight===job)bridgeInFlight=null})
-   .finally(()=>{if(deadline)clearTimeout(deadline)})
+
   return
  }
  const nextSay=liveAi?nextRow?.say:hostLine(nextIdx,n,order.length,nextRow)
@@ -2802,7 +2801,7 @@ for(let [key,d] of [['vol',65],['voice',true],['chatVoice',true],['autoOnAir',fa
   if(key==='vol')return syncVol(el.value)
   save(key==='level'?'djLevelV2':key,el[prop])
   if(['gptOpening','voice','speaker'].includes(key)){resetListener();paintHost()}
-  if(key==='gptOpening'&&!el.checked){openingAbort?.abort();cancelLeadDraft();cancelShowDrafts()}
+  if(key==='gptOpening'&&!el.checked){cancelBridgeDraft();bridgeCache.clear();openingAbort?.abort();cancelLeadDraft();cancelShowDrafts()}
   if(!$('#catEnabled').checked)silenceCat()
   if(['voice','chatVoice','speaker','cadence'].includes(key)){stopIntro();clearPreIntro()}
   mix()
@@ -3582,6 +3581,7 @@ async function talk(q,direct=localChatReply(q,isEnglishVoice())){
    const body={q,history,lang,hour:new Date().getHours(),scene:voiceScene(),songs:pool.map(candidatePayload),usePortrait:$('#useCloud').checked,useMemory:$('#useMemory').checked,consecutiveSkips}
    body.djMode=djMode
    body.nowPlaying=playingInfo()
+   if(memoryOn()&&tracks[ix]?.id)body.trackKey=keyFor(ix)
    if(ref>=0)body.reference=tagSong(ref)
    const res=await kuroRequest('/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,allowWeather:allowWeather(),engine:engine.value}),signal:ctrl.signal})
    if(!res.ok)throw Object.assign(Error(),{status:res.status})
@@ -4051,7 +4051,7 @@ $('#health').onclick=async()=>{
  try{
  const d=await (await fetch('/events')).json()
  const log=d.events.map(x=>new Date(x.time).toLocaleTimeString()+' '+(stages[x.stage]||x.stage)+' · '+(outcomes[x.result]||x.result))
- box.textContent=['Raven FM 4.0.3 · '+(d.blocked?'本机已暂停':'未暂停'),'本次服务实际收到 -460 共 '+Number(d.blocked)+' 次','本页拦下 '+held+' 次播放请求',...log.slice(-8),...(!log.length?['当前还没有接口记录。']:[])].join('\n')
+ box.textContent=['Raven FM 4.1.1 · '+(d.blocked?'本机已暂停':'未暂停'),'本次服务实际收到 -460 共 '+Number(d.blocked)+' 次','本页拦下 '+held+' 次播放请求',...log.slice(-8),...(!log.length?['当前还没有接口记录。']:[])].join('\n')
  }catch{box.textContent='本机服务未连接。请通过启动电台.command 打开。'}
  box.textContent+='\n\n本页播放记录（刷新清空）\n'+(playback.join('\n')||'暂无记录，先播放一首歌。')
 }
@@ -4733,6 +4733,7 @@ function select(i,go=true,keep=false,manual=!keep,silentInit=false,auto=false,le
  if(fm&&!keep){fm=false;if(queue.length===active.length&&queue.every((v,k)=>v===active[k].i))queue=[]}
  $('#seek').disabled=false;$('#skipDJ').textContent='跳过语音'
  cancelLeadDraft()
+ cancelBridgeDraft()
  session={needsLead:djMode&&lead,seconds:0,manual:Boolean(manual)&&!auto,auto:Boolean(auto),playId:makePlayId()};lastTick=0
  if(!silentInit){
   if(token>=1)userStarted=true

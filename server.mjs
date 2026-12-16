@@ -152,7 +152,7 @@ if(req.url==='/chat'&&typeof data.q==='string'){
   return send(200,{dialogCleared:true,reply:'聊天记录清空了。'})
  }
  const forget=q.match(/^忘掉\s*(.+?)$/)
- if(forget&&forget[1].trim())return send(200,{reply:memory.changeTopic({forget:forget[1].trim()})?'已经忘掉了。':'没有找到匹配的近期话题。'})
+ if(forget&&forget[1].trim())return send(200,{reply:memory.changeTopic({forget:forget[1].trim()})?'已经忘掉了。':'没有找到匹配的话题或回忆。'})
 }
 if(req.url!=='/voice'&&!ready)return send(503,{})
 const controller=new AbortController()
@@ -170,12 +170,13 @@ if(req.url==='/chat'){
  if(account!==memory.activeAccount()||epoch!==memory.dialogEpoch())return send(409,{})
  const canSave=data.useMemory!==false&&safeDialog(data.q)&&safeDialog(reply.reply)
  if(canSave&&!memory.addDialog(data.q,reply.reply))reply.memoryFailed=true
- const {topic,topicIndex}=reply
+ const {topic,topicIndex,remember}=reply
+ delete reply.remember
  delete reply.topic
  delete reply.topicIndex
  const topics=enriched.listener.topics
  if(canSave&&topics&&topic&&data.q.includes(topic)&&account===memory.activeAccount()&&(topicIndex===-1||topics[topicIndex])){
-  try{memory.changeTopic({text:topic,previous:topics[topicIndex]})}catch{reply.memoryFailed=true}
+  try{memory.changeTopic({text:topic,previous:topics[topicIndex],keep:remember===true})}catch{reply.memoryFailed=true}
  }
  let memoryChanges=null
  if(Array.isArray(reply.memoryUpdates)&&reply.memoryUpdates.length&&canSave){
@@ -193,9 +194,11 @@ if(req.url==='/opening'){
  return send(200,resData)
 }
 if(req.url==='/host'){
- const sources=await research(enriched)
+ const owner=memory.activeAccount(),epoch=memory.dialogEpoch()
+ const sources=enriched.mode==='show'||data.offline?[]:await research(enriched)
  if(controller.signal.aborted||res.destroyed)return
  const resData=await djHost(enriched,controller.signal)
+ if(owner!==memory.activeAccount()||epoch!==memory.dialogEpoch())return send(409,{})
  if(sources.length)resData.sources=sources
  if(controller.signal.aborted||res.destroyed)return
  return send(200,resData)
