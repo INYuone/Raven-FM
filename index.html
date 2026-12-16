@@ -4073,6 +4073,12 @@ $('#health').onclick=async()=>{
 let signedIn=false,scanTimer,scanSeq=0
 let browserKey=get('radioDevice','')
 function accountMode(active,message){
+ if(signedIn!==active){
+  recentPublicTracks.length=0
+  lastChatBridgeAt=0
+  turns=[]
+  resetListener()
+ }
  dismissQuestion()
  signedIn=active
  styleChecked=false

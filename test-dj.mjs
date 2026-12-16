@@ -193,7 +193,7 @@ const hostLeadPrompt=buildHostPrompt({
  playlist:['不发送歌单'],cookie:'secret-cookie',greetedRecently:true
 })
 assert.match(hostLeadPrompt,/严禁编造听众私人经历/)
-assert.match(hostLeadPrompt,/严禁拿歌名望文生义/)
+assert.match(hostLeadPrompt,/严禁拿歌名望文生义|Never riff on titles/)
 assert.match(hostLeadPrompt,/Yesterday/)
 assert.match(hostLeadPrompt,/The Beatles/)
 assert.doesNotMatch(hostLeadPrompt,/不发送歌单|secret-cookie|secretPlayCount|私密标签/)
@@ -365,3 +365,11 @@ for(const [q,action,kind] of [
  assert.equal(result.memoryUpdates?.[0]?.kind,kind)
 }
 console.log('PASS intent routing contracts and temporary preference guard')
+
+assert.equal(validateChat({reply:'好'.repeat(100),plan:[]},0).reply.length,100)
+assert.throws(()=>validateChat({reply:'好'.repeat(101),plan:[]},0))
+for(const lang of ['zh','en'])for(const small of [true,false]){
+ const prompt=buildChatPrompt({...dialogue,lang},small)
+ assert(prompt.includes('不重复邀请')&&prompt.includes('不必反问')&&prompt.includes('只聊天不提音乐'))
+}
+console.log('PASS shared chat style, no repeated invitation, 100-character reply')
