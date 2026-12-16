@@ -2661,6 +2661,7 @@ function openingScript(now=new Date(),en=isEnglishVoice()){
  return `${greetWord}，今天是${m}月${d}日，现在${timeText}。欢迎回到暮湾电台，先听这首吧。`
 }
 function chineseSpeed(text,seconds,rate){
+ if(rate===190)return 1 // Preserve Serena’s natural pauses and pace.
  const han=(text.match(/[一-鿿]/g)||[]).length
  if(han<7||!Number.isFinite(seconds)||seconds<=0||/[a-z0-9]/i.test(text))return 1
  const pauses=(text.match(/[，。！？、…]/g)||[]).length*.16
@@ -2904,7 +2905,7 @@ $('#preview').onclick=()=>{
  if(playing)return
  if(!Number($('#vol').value)||!Number($('#level').value))return $('#voiceState').textContent='请调高主音量和 DJ音量。'
  if(preIntro&&!preIntro.done)clearPreIntro()
- const sample=isEnglishVoice()?"I almost played something faster. Let's stay here a little longer.":'本来想换首快的。想了想，还是再慢一会儿吧。'
+ const sample=isEnglishVoice()?"I almost played something faster. Let's stay here a little longer.":$('#speaker').value==='qwen:serena'?'这首歌我第一次听，还真没觉得有多好听。后来有一天，我发现自己在哼它。':'本来想换首快的。想了想，还是再慢一会儿吧。'
  intro={line:sample,preview:true,controller:new AbortController()}
  $('#preview').textContent='停止试听'
  beginIntro()
@@ -4074,7 +4075,7 @@ $('#health').onclick=async()=>{
  try{
  const d=await (await fetch('/events')).json()
  const log=d.events.map(x=>new Date(x.time).toLocaleTimeString()+' '+(stages[x.stage]||x.stage)+' · '+(outcomes[x.result]||x.result))
- box.textContent=['Raven FM 4.0.0 · '+(d.blocked?'本机已暂停':'未暂停'),'本次服务实际收到 -460 共 '+Number(d.blocked)+' 次','本页拦下 '+held+' 次播放请求',...log.slice(-8),...(!log.length?['当前还没有接口记录。']:[])].join('\n')
+ box.textContent=['Raven FM 4.0.1 · '+(d.blocked?'本机已暂停':'未暂停'),'本次服务实际收到 -460 共 '+Number(d.blocked)+' 次','本页拦下 '+held+' 次播放请求',...log.slice(-8),...(!log.length?['当前还没有接口记录。']:[])].join('\n')
  }catch{box.textContent='本机服务未连接。请通过启动电台.command 打开。'}
  box.textContent+='\n\n本页播放记录（刷新清空）\n'+(playback.join('\n')||'暂无记录，先播放一首歌。')
 }

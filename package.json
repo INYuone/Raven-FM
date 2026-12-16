@@ -1,6 +1,6 @@
 {
   "name": "raven-fm",
-  "version": "4.0.0",
+  "version": "4.0.1",
   "private": true,
   "dependencies": {
     "NeteaseCloudMusicApi": "4.34.1",

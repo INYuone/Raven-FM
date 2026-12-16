@@ -275,7 +275,10 @@ export function createVoiceRenderer({
       const base=useEn?enRateInstructs.get(rate):rateInstructs.get(rate)
       const tone=scene&&useEn?enSceneTones.get(scene):''
       const style=tone?(useEn?`${base}, ${tone}`:`${base}，${tone}`):base
-      const instruct=style+(useEn?'. Read only the written words, in a clear steady voice.':'。保持同一位主播的自然音色和稳定语速，普通话，咬字清楚，只朗读原文。')
+      // Preserve the approved Serena sample verbatim, without the host suffix.
+      const instruct=spec.speaker==='serena'&&rate===190
+       ?'用日常聊天的正常语速，连贯地说完，声音干脆利落。'
+       :style+(useEn?'. Read only the written words, in a clear steady voice.':'。保持同一位主播的自然音色和稳定语速，普通话，咬字清楚，只朗读原文。')
       const wav=await runQwen({line:text,speaker:spec.speaker,language,instruct},signal)
       if(signal?.aborted)throw abortError()
       const out={wav:checkWav(wav),engine:'qwen'}

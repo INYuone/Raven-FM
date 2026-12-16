@@ -122,6 +122,11 @@ assert(lastQwen.instruct.includes('upbeat')&&lastQwen.instruct.includes('midnigh
 
 await okVoice.renderVoiceWithMeta({voice:'qwen:serena',rate:190,line:'（轻笑）哈哈，换一首吧。'})
 assert.equal(lastQwen.line,'换一首吧。')
+for(const scene of ['白天','夜晚','雨天']){
+ await okVoice.renderVoiceWithMeta({voice:'qwen:serena',rate:190,scene,line:'今天接着听吧。'})
+ assert.equal(lastQwen.instruct,'用日常聊天的正常语速，连贯地说完，声音干脆利落。')
+}
+console.log('PASS Serena natural speech uses the approved instruction across scenes')
 await assert.rejects(okVoice.renderVoiceWithMeta({voice:'qwen:serena',rate:190,line:'[laughs] 😹'}),{status:400})
 console.log('PASS exclude nonverbal cues and laughter from narration')
 // 2. Qwen runtime error falls back to Mac say
