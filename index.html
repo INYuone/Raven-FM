@@ -2670,7 +2670,8 @@ function chineseSpeed(text,seconds,rate){
 function prefetchVoiceLine(line,lang){
  if(!line||!$('#voice').checked||location.protocol!=='http:')return null
  if(!Number($('#vol').value)||!Number($('#level').value))return null
- const clean=line.slice(0,120),voice=programVoice(lang,clean),rate=Number($('#rate').value),scene=voiceScene()
+ if(line.length>260)return null
+ const clean=line,voice=programVoice(lang,clean),rate=Number($('#rate').value),scene=voiceScene()
  const key=voiceKey(clean,voice,rate,scene)
  if(preIntro?.key===key)return preIntro
  clearPreIntro()
@@ -2689,7 +2690,7 @@ function prefetchVoiceLine(line,lang){
  return item
 }
 function briefSegment(line,en){
- return en?line.trim().split(/\s+/).length<=22&&line.length<=120:[...line].length<=48
+ return en?line.trim().split(/\s+/).length<=22&&line.length<=260:[...line].length<=48
 }
 function prefetchNextIntro(){
  if(chatThinking||(listenerDraft&&!listenerDraft.show&&!listenerDraft.error))return
@@ -2771,7 +2772,7 @@ function prefetchNextIntro(){
      ?data.lines.filter(x=>x&&typeof x.text==='string'&&x.text.trim())
      :(typeof data.line==='string'&&data.line.trim()?[{text:data.line.trim(),zh:data.zh||'',pauseMs:0}]:[])
     if(!rawLines.length)return
-    const validLines=rawLines.every(x=>x.text.length<=220&&(lang==='en'?!/[一-鿿]/.test(x.text)&&/[一-鿿]/.test(x.zh||''):/[一-鿿]/.test(x.text)))
+    const validLines=rawLines.every(x=>x.text.length<=260&&(lang==='en'?!/[一-鿿]/.test(x.text)&&/[一-鿿]/.test(x.zh||''):/[一-鿿]/.test(x.text)))
     if(!validLines)return
     markResponse()
     const first=rawLines[0]
@@ -2885,11 +2886,12 @@ function announce(line,lang){
  if(!djMode)return start()
  interruptKuro()
  showHostBubble(line)
- if($('#voice').checked)intro={lang,line:line.slice(0,120),trackToken:token,controller:new AbortController()}
+ if($('#voice').checked)intro={lang,line,trackToken:token,controller:new AbortController()}
  return start()
 }
 function speakChatReply(line,lang,opening=false,display=""){
- if(!$('#chatVoice')?.checked||!line||line.length>120)return
+ if(!$('#chatVoice')?.checked||!line)return
+ if(line.length>260){$('#voiceState').textContent='这句太长，仅显示文字。';return}
  if(!Number($('#vol').value)||!Number($('#level').value))return
  interruptKuro()
  intro={lang,line,chat:true,opening,display,controller:new AbortController()}
@@ -2910,7 +2912,7 @@ $('#preview').onclick=()=>{
 async function beginIntro(){
  const job=intro
  if(!job||job.started)return
- if(job.line.length>120)return stopIntro('这句太长，仅显示文字。','failed')
+ if(job.line.length>260)return stopIntro('这句太长，仅显示文字。','failed')
  if(!Number($('#vol').value)||!Number($('#level').value))return stopIntro()
  job.started=true
  // Wait for a manual track choice to settle before fetching or playing a cached intro.
@@ -2928,7 +2930,8 @@ async function beginIntro(){
   preIntro=null
   job.controller.signal.addEventListener('abort',()=>cached.controller.abort(),{once:true})
  }else if(!job.preview)clearPreIntro()
- arm(job.lead?14000:isQwen?40000:6000)
+ // Long clips may wait for a queued request, model startup and local verification.
+ arm(isQwen&&job.line.length>120?175000:job.lead?14000:isQwen?40000:6000)
  if(isQwen&&!cached?.done)$('#voiceState').textContent='正在合成 Qwen 语音…'
  try{
   if(location.protocol!=='http:')throw Error()
@@ -2961,7 +2964,7 @@ async function beginIntro(){
   job.duck=true;silenceCat();mix()
   await new Promise(resolve=>setTimeout(resolve,120))
   if(job!==intro||(job.trackToken!=null&&job.trackToken!==token))return
-  arm(45000)
+  arm(job.line.length>120?65000:45000)
   await job.clip.play()
   if(job===intro&&job.opening)markOpening('voice')
   if(job===intro)job.onAir?.()
@@ -2984,7 +2987,7 @@ async function beginIntro(){
   u.voice=local.find(v=>v.name.toLowerCase().includes(hint))||local[0]
   u.lang=u.voice.lang;u.rate=rate/190;u.onend=()=>done();u.onerror=()=>done('本机朗读失败。')
   $('#voiceState').textContent='使用浏览器本地声音'
-  arm(45000);job.duck=true;mix();synth.speak(u)
+  arm(job.line.length>120?65000:45000);job.duck=true;mix();synth.speak(u)
  }
 }
 function listing(filter){let box=$('aside');box.replaceChildren();for(let n of filter||tracks.filter(q=>!q.archived).map(q=>q.name)){let i=tracks.findIndex(q=>q.name===n);if(i<0)continue;let b=document.createElement('button');b.textContent=(i===ix?'♫ ':'')+n;b.onclick=()=>{setHostMode(false);select(i);musicHub.close()};box.append(b)}if(!box.children.length)box.textContent='这里还没有歌曲。'}
@@ -3242,11 +3245,11 @@ function renderChat(followNew=false){
    }
    bubbleEl.append(options)
   }
-  if(turn.broadcast&&$('#voice').checked){
+  if(turn.broadcast?$('#voice').checked:turn.role==='assistant'&&turn.spoken&&$('#chatVoice').checked){
    const replay=document.createElement('button')
    replay.type='button';replay.className='ghost msg-replay'
    replay.textContent='↻ 重播这句'
-   replay.onclick=()=>{interruptKuro();intro={lang:turn.lang||'zh',display:turn.text,line:(turn.spoken||turn.text).slice(0,120),controller:new AbortController()};beginIntro()}
+   replay.onclick=()=>{interruptKuro();intro={lang:turn.lang||'zh',display:turn.text,line:turn.spoken||turn.text,controller:new AbortController()};beginIntro()}
    wrap.append(replay)
   }
   if(djMode&&turn===listenerDraft?.turn){
@@ -3616,7 +3619,7 @@ async function talk(q,direct=localChatReply(q,isEnglishVoice())){
    return
   }
   let {reply,plan=[],savedMemories,memoryChanges}=result
-  if(epoch!==chatEpoch||(!direct&&!ai.checked))return
+  if(epoch!==chatEpoch||(!direct&&!ai.checked&&!result.local))return
   if((Array.isArray(savedMemories)&&savedMemories.length)||memoryChanges){
    loadMemoryFromServer()
   }
@@ -3651,7 +3654,7 @@ async function talk(q,direct=localChatReply(q,isEnglishVoice())){
    renderProgram()
   }
   chatThinking=false
-  saveTurn('assistant',reply,true,{ephemeral,...(rows.length?{plan:rows}:{}),channel})
+  saveTurn('assistant',reply,true,{ephemeral,lang,spoken,...(rows.length?{plan:rows}:{}),channel})
   if(action==='show')proposeShow(turns.at(-1),result.request,picks,channel??sceneForTheme(result.request))
   if(result.memoryFailed)saveTurn('system','这次记忆未保存，请在设置里重新添加。',false)
   if(replyVoice===voiceEpoch){
@@ -4536,7 +4539,7 @@ function draftLead(i,order=listeningOrder(),greetedRecently=false){
  kuroRequest('/host',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(hostInputs(body)),signal:ctrl.signal})
  .then(r=>r.ok?r.json():null).then(data=>{
   const arr=Array.isArray(data?.lines)?data.lines:null
-  if(!ctrl.signal.aborted&&arr&&arr.length>=3&&arr.length<=5&&arr.every(x=>x?.text&&x.text.length<=110&&(lang==='en'?!/[一-鿿]/.test(x.text):/[一-鿿]/.test(x.text)))){
+  if(!ctrl.signal.aborted&&arr&&arr.length>=3&&arr.length<=5&&arr.every(x=>x?.text&&x.text.length<=260&&(lang==='en'?!/[一-鿿]/.test(x.text):/[一-鿿]/.test(x.text)))){
    rememberSources(data)
    markResponse()
    draft.lines=arr
@@ -6333,7 +6336,7 @@ async function startInteractiveOpening(){
  // Speak opening greeting via Qwen3-TTS (do NOT auto-play music!)
  if(!autoplayBlocked&&!catSound&&$('#voice').checked&&location.protocol==='http:'){
   stopIntro()
-  intro={lang:pendingOpening.lang,display:pendingOpening.greetingZh,line:pendingOpening.greeting.slice(0,120),chat:true,opening:true,controller:new AbortController(),onAir(){
+  intro={lang:pendingOpening.lang,display:pendingOpening.greetingZh,line:pendingOpening.greeting,chat:true,opening:true,controller:new AbortController(),onAir(){
    if(!pendingOpening?.awaiting||epoch!==openingEpoch)return
    const script=leadScript(list[0].i,null,new Date(),Number(get('leadTake',0))||0,true)
    const item=prefetchVoiceLine(script.lines[0],script.lang)

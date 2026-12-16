@@ -334,8 +334,7 @@ export function validateChat(out,count){
   result.topicIndex=Number.isInteger(out.topicIndex)?out.topicIndex:-1
  }
  if(typeof out.spoken==='string'&&/[a-z]/i.test(out.spoken)&&!/[一-鿿]/.test(out.spoken)){
-  const spoken=cleanStr(out.spoken,121)
-  if(spoken.length<=120&&out.reply.trim().length<=120)result.spoken=spoken
+  result.spoken=completeLine(out.spoken)
  }
  if(radioActions.includes(out.action)){
   result.action=out.action
@@ -409,8 +408,8 @@ export function buildOpeningPrompt(data){
 export function validateOpening(out){
  if(!out||typeof out.greeting!=='string'||!out.greeting.trim()||typeof out.confirmLine!=='string'||!out.confirmLine.trim())throw Error()
  return {
-  greeting:out.greeting.trim().slice(0,110),
-  confirmLine:out.confirmLine.trim().slice(0,30)
+  greeting:completeLine(out.greeting),
+  confirmLine:completeLine(out.confirmLine,30)
  }
 }
 
@@ -588,7 +587,7 @@ export function buildHostPrompt(data){
  ].filter(Boolean).join('\n')
 }
 
-function completeLine(value,max=220){
+function completeLine(value,max=260){
  const line=cleanStr(value,max+1)
  if(line.length>max)throw Error('Voice line too long')
  return line

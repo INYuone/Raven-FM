@@ -89,7 +89,7 @@ console.log('PASS Kuro chat, bounded history, anonymous reference, optional reco
 
 import {renderVoice,createVoiceRenderer} from './voice.mjs'
 const request={voice:'ting',rate:190,line:'测试'}
-for(const change of [{voice:'other'},{voice:'qwen:unknown'},{voice:'qwen:uncle_fu'},{voice:'qwen:dylan'},{voice:'qwen:eric'},{voice:'qwen:ryan'},{rate:500},{scene:'台风'},{scene:''},{line:' '},{line:'\n\t'},{line:'长'.repeat(121)}]){
+for(const change of [{voice:'other'},{voice:'qwen:unknown'},{voice:'qwen:uncle_fu'},{voice:'qwen:dylan'},{voice:'qwen:eric'},{voice:'qwen:ryan'},{rate:500},{scene:'台风'},{scene:''},{line:' '},{line:'\n\t'},{line:'长'.repeat(261)}]){
  await assert.rejects(renderVoice({...request,...change}),{status:400})
 }
 const fakeWav=Buffer.concat([Buffer.from('RIFF'),Buffer.alloc(160,1)])
@@ -333,8 +333,13 @@ assert.throws(()=>expandShow({...shortShow,segments:[]},five))
 assert.throws(()=>validateHostShow(expandShow({...shortShow,order:[0,1,2,3,3]},five),5))
 console.log('PASS compact show validation, opening-only show and incomplete segment rejection')
 
-assert.equal(validateChat({reply:'你好',spoken:'A'.repeat(121),plan:[]},0).spoken,undefined)
-assert.throws(()=>validateHostBridge({line:'A'.repeat(221),zh:'不能截半句'},'en'))
+const longSpeech='A'.repeat(260)
+assert.equal(validateChat({reply:'你好',spoken:longSpeech,plan:[]},0).spoken,longSpeech)
+assert.throws(()=>validateChat({reply:'你好',spoken:longSpeech+'x',plan:[]},0))
+await okVoice.renderVoiceWithMeta({voice:'qwen:aiden',rate:190,line:longSpeech})
+assert.equal(lastQwen.line,longSpeech)
+assert.equal(validateHostBridge({line:longSpeech,zh:'完整'},'en').lines[0].text,longSpeech)
+assert.throws(()=>validateHostBridge({line:'A'.repeat(261),zh:'不能截半句'},'en'))
 const credits=buildHostPrompt({mode:'bridge',lang:'zh',hour:12,track:{composer:'作曲甲',lyricist:'作词乙',arranger:'编曲丙',tags:[]},scenes:['阅读']})
 assert.match(credits,/作曲甲/);assert.match(credits,/作词乙/);assert.match(credits,/编曲丙/)
 assert.match(credits,/不编造具体访谈或八卦/)

@@ -196,7 +196,7 @@ class QwenWorker{
       if(this.pending?.id===id){this.pending=null}
       this.close()
       reject(new Error('qwen synthesis timeout'))
-     },this.reqTimeoutMs)
+     },line.length>120?Math.max(this.reqTimeoutMs,60000):this.reqTimeoutMs)
      timer.unref?.()
      this.pending={
       id,
@@ -256,7 +256,7 @@ export function createVoiceRenderer({
   if(cache.size>cacheSize)cache.delete(cache.keys().next().value)
  }
  async function renderVoiceWithMeta({line,voice,rate,scene},signal){
-  if(typeof line!=='string'||!line.trim()||line.length>120||(!sayVoices.has(voice)&&!qwenVoices.has(voice))||!rateInstructs.has(rate)||(scene!==undefined&&!sceneTones.has(scene)))
+  if(typeof line!=='string'||!line.trim()||line.length>260||(!sayVoices.has(voice)&&!qwenVoices.has(voice))||!rateInstructs.has(rate)||(scene!==undefined&&!sceneTones.has(scene)))
    throw Object.assign(new Error('invalid voice input'),{status:400})
   const text=cleanLine(line)
   if(!text||!/[\p{L}\p{N}]/u.test(text))throw Object.assign(new Error('empty line'),{status:400})

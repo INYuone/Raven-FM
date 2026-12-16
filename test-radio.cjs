@@ -298,7 +298,21 @@ await talk('这首真好听')
 assert.equal(voiceReq.line,'Let us listen.')
 assert.equal(turns.at(-1).text,'一起听吧。')
 assert.equal($('#words').textContent,'一起听吧。')
+interruptKuro()
+const longChatLine='A'.repeat(259)+'.'
+fetch=async(path,opt)=>path==='/chat'?{ok:true,json:async()=>({reply:'完整。',spoken:longChatLine,plan:[]})}:savedFetchZh(path,opt)
+await talk('接着聊聊')
+assert.equal(voiceReq.line,longChatLine)
+assert.equal(turns.at(-1).spoken,longChatLine)
 interruptKuro();fetch=savedFetchZh
+voiceReq=null
+$('#voice').checked=true
+const longPre=prefetchVoiceLine(longChatLine,'en')
+assert.equal(voiceReq.line,longChatLine)
+await longPre.promise
+assert.equal(prefetchVoiceLine(longChatLine+'x','en'),null)
+clearPreIntro()
+console.log('PASS 260-character chat, replay data and prefetch')
 assert.equal(localChatReply('明天上海天气怎么样？',true),'')
 assert.equal(localChatReply('按今天天气选歌',true),'')
 $('#speaker').value=oldSpeaker;phase=oldPhase
