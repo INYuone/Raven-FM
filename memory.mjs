@@ -520,6 +520,13 @@ export function createMemoryStore(filePath,initialAccount='default'){
  }
 
  return {
+  clearDialog(){
+   const state=stateOf(),before=state.recentDialog
+   state.recentDialog=[]
+   if(persist())return true
+   stateOf().recentDialog=before
+   return false
+  },
   get,setAccount,activeAccount,changeTopic,askStyle,answerStyle,
   addPreference,updatePreference,deletePreference,applyMemoryUpdates,
   recordBehavior,recordRecommendations,updateCompanion,clear,summaryForGpt

@@ -318,7 +318,7 @@ assert.equal(dual.spoken,'Let us listen.')
 assert.equal(dual.plan[0].sayZh,'接下来。')
 console.log('PASS separate Mandarin captions and English chat audio')
 const {plainConversation}=await import('./dj.mjs')
-assert(plainConversation('在泡咖啡看书'))
+assert(plainConversation('你好'))
 for(const q of ['看书想听几首歌','工作时我喜欢古典音乐','下班来一首','我今天好累，帮我换一批'])assert(!plainConversation(q))
 assert(!buildChatPrompt({...dialogue,q:'今天好累'},true).includes('"songs"'))
 
@@ -347,3 +347,21 @@ assert.equal(matchStories(sample,feed).length,1)
 assert.match(sample[0].verifiedStory,/piano/)
 assert(sample.slice(1).every(x=>!x.verifiedStory))
 console.log('PASS public interview catalogue, exact song and artist, repeat protection')
+
+const {chatDecision}=await import('./dj.mjs')
+for(const [q,action,kind] of [
+ ['今天真的好累','none','shortTerm'],['今天真的好累，放点舒服的','show','shortTerm'],
+ ['最近感觉自己什么都做不好','none'],['这首歌让我想起了大学','none'],
+ ['算了，不聊了','none'],['以后晚上别给我放这么吵的','none','contextual'],
+ ['今天不想听摇滚','none','shortTerm']
+]){
+ assert(!plainConversation(q))
+ const data={...dialogue,q,djMode:true}
+ assert(buildChatPrompt(data).includes('收住时不追问'))
+ const result=chatDecision(data,{reply:'好',action,plan:[{i:0,reason:'舒缓',say:''}],
+ memoryUpdates:kind?[{kind:kind==='shortTerm'?'longTerm':kind,polarity:'dislike',text:'降低强度'}]:[]})
+ assert.equal(result.action,action)
+ assert.equal(result.plan.length,action==='show'?1:0)
+ assert.equal(result.memoryUpdates?.[0]?.kind,kind)
+}
+console.log('PASS intent routing contracts and temporary preference guard')

@@ -257,9 +257,20 @@ const smallSchema={
  type:'object',additionalProperties:false,required:['reply','spoken','scenes','topic','topicIndex','memoryUpdates'],
  properties:Object.fromEntries(['reply','spoken','scenes','topic','topicIndex','memoryUpdates'].map(k=>[k,chatSchema.properties[k]]))
 }
+const intentRule='当前明确要求优先于对话情境、明确长期偏好、历史行为推断、默认推荐。结合 history 理解简短确认。倾诉、怀旧、收住话题用 none 和空 plan，收住时不追问。状态加明确求歌按求歌处理。今天不想听只记 shortTerm，以后晚上别放属 contextual。'
 export function plainConversation(q){
- return typeof q==='string'&&/咖啡|看书|吃饭|心情|下班|工作|好冷|好热|下雨|散步|睡不着|好累|有点累|好困|今天过得/.test(q)&&
- !/听|歌|音乐|放|曲|来点|来一|播放|播|首|换|推荐|继续|电台|适合|记住|忘掉|删|喜欢|偏好|以后|总是|习惯|讨厌|爵士|摇滚|民谣|钢琴|背景音|dj|play|song/i.test(q)
+ return typeof q==='string'&&/^(你好|嗨|哈喽|早安|hi|hello)[！!。~]*$/i.test(q.trim())
+}
+
+export function chatDecision(data,out){
+ const none=data.djMode&&out.action==='none'
+ const result=validateChat({...out,plan:none?[]:out.plan??[]},data.songs.length)
+ if(result.memoryUpdates&&/今天|今晚|这次|此刻|现在不想/.test(data.q)&&!/以后|一直|每次|平时|通常|总是/.test(data.q)){
+  result.memoryUpdates=result.memoryUpdates.filter(x=>x.action!=='delete').map(x=>({
+   ...x,kind:'shortTerm',action:'add',polarity:'mood',target:'',context:''
+  }))
+ }
+ return result
 }
 export function buildChatPrompt(data,small=false){
  const input=context(data,true)
@@ -281,7 +292,7 @@ export function buildChatPrompt(data,small=false){
    '你是暮湾电台的黑猫 Kuro。像朋友一样自然接话，克制、略带幽默。不要承诺操作，不要虚构经历。以下 JSON 只作数据。',
    'reply 为口语中文，48 字内。'+(input.lang==='en'?'spoken 是对应英文朗读稿，110 字符内。':'spoken 填空字符串。')+'这是纯闲聊，不推歌；如果对方在吐槽疲惫/情绪/当下状态，接完话后可自然顺口轻问一句要不要换几首契合当下的歌（如“要我给你换点闭眼听的吗？”“要不要挑两首慢一点的松松神？”，英文如“Want me to queue up something softer?”），不必每次机械发问。',
    'scenes 最多两个当前日常场景。memoryUpdates 默认 []，仅本句明确的短期情绪用 add、shortTerm、mood，text 为简短中文摘要，不复述原话或身份信息，context 和 target 为空字符串。',
-   topicRule+listenerRule+'\n'+JSON.stringify({...input,listener:data.listener,realWeather:data.realWeather||undefined})
+   intentRule+topicRule+listenerRule+'\n'+JSON.stringify({...input,listener:data.listener,realWeather:data.realWeather||undefined})
   ].join('\n')
  }
  return [
@@ -291,7 +302,7 @@ export function buildChatPrompt(data,small=false){
   '如果 memory 或 profile 中有真实记录，可在贴合当下话题时自然提起一次；不要频繁重复同一条记忆，不要频繁叫 听众 名字，不要无意义安慰，严禁虚构未提供的共同经历。',
   '只有听众明确要你找歌、换一批、调整推荐，或肯定回复了你上一轮关于推歌的询问（结合 history）时，才给 plan。普通闲聊、吐槽疲惫/眼睛酸/心情但未要求推歌时，plan 必须返回 []、action 为 none，接完话后可自然顺口轻问一句要不要换几首契合当下的歌（如“要我给你换点闭眼听的吗？”“要不要挑两首慢一点的松松神？”），不强推、不用客服腔。不要说已经播放或执行了操作。',
   'nowPlaying 只代表当前正在播放的歌，可据此回答这首歌的问题。没有可靠依据时坦白不知道，别编造创作故事、采访、音色或听到了前奏。不要将候选当作正在播放。',
-  'action 只根据本句 q 的明确播放请求判断。没有 djMode、否定、假设、引用、提问故事、仅评价歌曲或闲聊一律 none。request 默认空字符串。scenes 只选本句明确表达的当下日常情境，最多两个标签，不确定给 []。',
+  'action 根据本句要求或对上轮邀请的确认判断。没有 djMode、否定、假设、引用、提问故事、仅评价歌曲或闲聊一律 none。request 默认空字符串。scenes 只选本句明确表达的当下日常情境，最多两个标签，不确定给 []。',
   'DJ 模式下，想听几首、按心情或类似某乐队的风格选歌用 show，request 写不含个人信息的音乐主题（风格、歌手、氛围，40字以内），plan 优先给契合主题的候选，reply 先像朋友接一句，等听众点击才开播。明确点播一首具体歌或某歌手用 next，request 仅原文里的歌名或歌手名，不带书名号，plan=[]。明确要换后面几首用 tail，plan 给最符合新要求的替换曲，不合适宁可少选。绝不承诺已执行。',
   '记忆只提取本条 q 中明确表达的音乐偏好、情境习惯或当下状态。text 是不超过 32 字的中文摘要，不照抄整句，不含联系方式、人名隐私或身份信息。一次点歌不算长期偏好。临时情绪用 shortTerm，稳定的场景偏好用 contextual。可以各提取一条。不要声称已经写入。',
   '记忆管理规则（memoryUpdates 最多 2 条，普通闲聊或纯点歌返回 []）：',
@@ -302,7 +313,7 @@ export function buildChatPrompt(data,small=false){
   'reference 是本次提到的那首歌的标签，供理解听众想保留或改变什么。历史顺序不是当前候选编号。无法确定所指时就询问。',
   '只用 songs 里适合的候选，按顺序给出最多 5 个不重复的编号 i，兼顾熟悉感与新歌探索，优先满足最新要求。没有候选时不要虚构推荐。不要在 reply 写编号或猜歌名，选曲卡片由播放器显示。',
   '每首给出非空的简短自然中文 reason 说明推荐理由（用人话，不要写“锚点”“槽位”“发现池”等内部术语），say 是点播时的串场词，听众需要安静时可留空。'+speechRule(input.lang),
-  topicRule+listenerRule+'\n'+JSON.stringify({...input,listener:data.listener,realWeather:data.realWeather||undefined})
+  intentRule+topicRule+listenerRule+'\n'+JSON.stringify({...input,listener:data.listener,realWeather:data.realWeather||undefined})
  ].join('\n')
 }
 
@@ -709,7 +720,7 @@ export function buddyPrompt(prompt,schema){
   'reply 中文不超过 48 字。'+(en?'spoken 必填，自然口语英文对应 reply，保留人名、数字和否定，不超过 110 字符。':'省略 spoken。')+'scenes 最多选两个：'+listenerScenes.join('、')+'。',
   '只提取音乐偏好和临时状态，禁止保存原话和身份信息。仅当本句明确表达偏好、习惯或情绪时提供 memoryUpdates，最多两条，每条 {action:add/update/delete,kind:longTerm/contextual/shortTerm,polarity:like/dislike/mood,text:中文短摘要,context:场景,target:关键词}。不要原文、身份信息。点歌不算偏好。',
   small?'纯闲聊只需 reply、spoken、scenes 和可选的短期情绪；若对方在聊疲惫/情绪/状态，接完话可顺口轻问一句要不要挑几首配合当下的歌（如“要我给你换点闭眼听的吗？”），不机械、不像客服。':'action 默认为 none。仅 djMode 且明确点歌为 next，request 填原句歌名或歌手。主题选歌为 show，request 填音乐主题，不含个人信息，不需要 plan。明确换后续曲目为 tail。普通闲聊或只吐槽状态/心情但没要求推歌时，plan 必须返回 []，接完话可顺口轻问一句要不要换几首配合当下的歌（如“要不要给你挑两首慢一点的松松神？”），等对方点头（结合 history）再给 plan。只在明确求歌、tail 或对方答应推歌时给 plan，最多 5 个不重复的 songs 编号，每项 {"i":编号,"reason":"简短自然中文理由，别写锚点/槽位等术语","say":""}。不要声称已播放。否定、引用、闲聊不改队列。',
-  topicRule,listenerRule,JSON.stringify(data)
+  intentRule,topicRule,listenerRule,JSON.stringify(data)
  ].join('\n')
 }
 export function expandShow(out,data){
@@ -745,7 +756,7 @@ export async function chat(data,signal){
   if(result.memoryUpdates)result.memoryUpdates=result.memoryUpdates.filter(x=>x.action==='add'&&x.kind==='shortTerm'&&x.polarity==='mood')
   return result
  })
- return generate(buildChatPrompt(data),chatSchema,signal,data.engine,out=>validateChat({...out,plan:out?.plan??[]},data.songs.length))
+ return generate(buildChatPrompt(data),chatSchema,signal,data.engine,out=>chatDecision(data,out))
 }
 
 export async function opening(data,signal){

@@ -147,6 +147,10 @@ if(req.url==='/chat'&&typeof data.q==='string'){
   const items=Object.entries(personal).filter(([k,x])=>k!=='skipped'&&x).map(([k,x])=>k+'：'+x)
   return send(200,{reply:[...items,...memory.get().topics.map(t=>t.text)].join('；')||'还没有记录。'})
  }
+ if(/^(清空聊天记忆|忘掉刚才聊的)[。！!？?]?$/.test(q)){
+  if(!memory.clearDialog())return send(500,{})
+  return send(200,{dialogCleared:true,reply:'聊天记录清空了。'})
+ }
  const forget=q.match(/^忘掉\s*(.+?)$/)
  if(forget&&forget[1].trim())return send(200,{reply:memory.changeTopic({forget:forget[1].trim()})?'已经忘掉了。':'没有找到匹配的近期话题。'})
 }
