@@ -145,7 +145,7 @@ if(req.url==='/chat'&&typeof data.q==='string'){
  const q=data.q.trim()
  if(/^你记得我什么[。！!？?]?$/.test(q)){
   const items=Object.entries(personal).filter(([k,x])=>k!=='skipped'&&x).map(([k,x])=>k+'：'+x)
-  return send(200,{local:true,reply:[...items,...(data.useMemory===false?[]:memory.get().topics.map(t=>t.text))].join('；')||'还没有记录。'})
+  return send(200,{reply:[...items,...(data.useMemory===false?[]:memory.get().topics.map(t=>t.text))].join('；')||'还没有记录。'})
  }
  if(/^(清空聊天记忆|忘掉刚才聊的)[。！!？?]?$/.test(q)){
   if(!memory.clearDialog())return send(500,{})

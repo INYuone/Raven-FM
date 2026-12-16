@@ -1258,7 +1258,11 @@ assert(!localStorage.getItem('bay.kuroTurns'))
 lastChatBridgeAt=123
 saveTurn('user','旧对话',true)
 fetch=async()=>({ok:true,json:async()=>({dialogCleared:true,reply:'已清空'})})
-await talk('忘掉刚才聊的')
+const oldClearProtocol=location.protocol
+location.protocol='http:'
+$('#req').value='忘掉刚才聊的'
+await $('form').onsubmit({preventDefault(){}})
+location.protocol=oldClearProtocol
 assert.equal(lastChatBridgeAt,0)
 assert.equal(turns.length,0)
 console.log('PASS page-only chat lifecycle and server clear signal')

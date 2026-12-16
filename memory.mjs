@@ -498,7 +498,7 @@ export function createMemoryStore(filePath,initialAccount='default'){
   else if(scope==='behaviors')state.behaviors={repeats:[],scenes:[],events:[],trackScores:{},tagScores:{},playLedger:{}}
   else if(scope==='recommended')state.recentRecommended=[]
   else throw Object.assign(Error('未知清除范围。'),{status:400})
-  persist(now)
+  if(!persist(now))throw Error('Memory clear failed')
   return get(now)
  }
 

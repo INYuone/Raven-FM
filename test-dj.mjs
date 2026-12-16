@@ -378,3 +378,9 @@ for(const lang of ['zh','en'])for(const small of [true,false]){
  assert(prompt.includes('不重复邀请')&&prompt.includes('不必反问')&&prompt.includes('只聊天不提音乐'))
 }
 console.log('PASS shared chat style, no repeated invitation, 100-character reply')
+
+const badGuess={reply:'好。',action:'show',plan:[],topic:'不聊了',memoryUpdates:[{kind:'longTerm',text:'讨厌聊天',polarity:'dislike'}]}
+const stop=chatDecision({...dialogue,q:'算了，不聊了'},badGuess)
+assert(!stop.topic&&!stop.memoryUpdates&&stop.action==='none')
+assert(!chatDecision({...dialogue,useMemory:false},badGuess).memoryUpdates)
+console.log('PASS closing and memory-off responses discard inferred preferences')

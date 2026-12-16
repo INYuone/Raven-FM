@@ -514,7 +514,7 @@ main #welcome15.invitation:not([hidden]){display:block;margin:14px 18px;padding:
     <p id=info aria-live=polite style="font-size:13px;color:#cdb8db;margin:4px 0"></p>
     <button id=runGPT hidden style="margin:6px 0">✦ 立即编排并播放</button>
     <label>听歌习惯<textarea id=taste rows=2 placeholder="工作时喜欢钢琴曲"></textarea></label>
-    <details class=note><summary>Kuro 与隐私说明</summary><p>所选服务会收到输入、最近最多 6 条对话、候选及在播歌曲公开资料、场景和已启用的画像与记忆摘要。自动切换时，Codex 失败后同一请求会转交 WorkBuddy，可能消耗双方额度。请勿输入敏感信息。</p></details>
+    <details class=note><summary>Kuro 与隐私说明</summary><p>所选服务会收到输入、最近最多 8 条对话、候选及在播歌曲公开资料、场景和已启用的画像与记忆摘要。自动切换时，Codex 失败后同一请求会转交 WorkBuddy，可能消耗双方额度。请勿输入敏感信息。</p></details>
    </div>
   </div>
   <div class=tab-pane data-spane=personal hidden>
@@ -565,7 +565,7 @@ main #welcome15.invitation:not([hidden]){display:block;margin:14px 18px;padding:
      <input id=memInput type=text maxlength=120 placeholder="例如：喜欢有点慵懒的爵士 / 最近不想听太吵的摇滚" style="flex:1">
      <button id=addMemBtn type=button>记录</button>
     </div>
-    <p class=note>新对话只留在本页，刷新或关闭即清空。开启记忆后，偏好和情境习惯独立保存，短期情绪默认保留 24 小时。旧版记录可用聊天框的清空按钮删除。</p>
+    <p class=note>刷新只清空气泡。开启记忆时，本机按账号保留最近 16 条 AI 对话，48 小时后过期。清空聊天不删除独立保存的话题和偏好。关闭记忆后仅使用本页临时对话。</p>
     <article id=memList class=mem-list></article>
     <p id=memStats></p>
     <label><input type=checkbox id=useMemory checked> 启用记忆与行为学习（近期对话保留 48 小时，供所选 AI 参考）</label>
@@ -3447,7 +3447,7 @@ let surveyStep=null,surveyBusy=false,surveyAsked=false
 async function askListener(survey,q){
  surveyBusy=true
  try{
-  const res=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({survey,q}),signal:AbortSignal.timeout(3000)})
+  const res=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({survey,q,useMemory:memoryOn()}),signal:AbortSignal.timeout(3000)})
   if(!res.ok)throw Error()
   const info=await res.json()
   if(info.saved){refreshSignals();localConditions=null;weatherTime=0}
@@ -3619,7 +3619,7 @@ async function talk(q,direct=localChatReply(q,isEnglishVoice())){
    return
   }
   let {reply,plan=[],savedMemories,memoryChanges}=result
-  if(epoch!==chatEpoch||(!direct&&!ai.checked&&!result.local))return
+  if(epoch!==chatEpoch||(!direct&&!ai.checked))return
   if((Array.isArray(savedMemories)&&savedMemories.length)||memoryChanges){
    loadMemoryFromServer()
   }
@@ -3646,6 +3646,8 @@ async function talk(q,direct=localChatReply(q,isEnglishVoice())){
    reply+=count?' 后面已按你的要求安排了 '+count+' 首。':' 没找到合适的替换，队列没变。'
    if(spoken)spoken+=count?' I updated the next '+count+(count===1?' track.':' tracks.'):' No suitable replacements. Nothing changed.'
   }
+  // Keep playback confirmation on screen if it would overflow the voice budget.
+  if(lang==='en'&&spoken?.length>260)spoken=result.spoken
   let rows=[]
   if(!action&&picks.length){
    rows=picks.map(({i,...r})=>r)
@@ -3763,7 +3765,11 @@ function startShow(){
 $('#runGPT').onclick=startShow
 $('#compose').onclick=()=>{$('#stationPanel').close();if(!ai.checked)return openSettings('voice');return startShow()}
 $('form').onsubmit=async e=>{e.preventDefault();let q=$('#req').value.trim();if(!q)return;if(composing&&!chatThinking)return;$('#req').value='';scheduleChatAutoHide()
-if(/^(你记得我什么[？?]?|忘掉.+)$/.test(q)&&location.protocol==='http:'){
+if(/^(清空聊天记忆|忘掉刚才聊的)[。！!？?]?$/.test(q)){
+ surveyStep=null
+ return talk(q)
+}
+if(/^(你记得我什么[。！!？?]?|忘掉.+)$/.test(q)&&location.protocol==='http:'){
  surveyStep=null
  saveTurn('user',q,false)
  return askListener(undefined,q)
@@ -3786,7 +3792,6 @@ if(/^(?:请问|你觉得|你看)?(?:我这边|当地|今天|现在|这会儿)?(?
  if(w&&$('#chatVoice').checked)speakChatReply(isEnglishVoice()?w.en:w.zh,isEnglishVoice()?'en':'zh')
  return
 }
-if(/^(清空聊天记忆|忘掉刚才聊的|你记得我什么)[。！!？?]?$/.test(q))return talk(q)
 // Chat in music mode can recommend, but playback requires a player gesture.
 if(!djMode){
  if(ai.checked)return talk(q)
@@ -4069,7 +4074,7 @@ $('#health').onclick=async()=>{
  try{
  const d=await (await fetch('/events')).json()
  const log=d.events.map(x=>new Date(x.time).toLocaleTimeString()+' '+(stages[x.stage]||x.stage)+' · '+(outcomes[x.result]||x.result))
- box.textContent=['Raven FM 3.9.6 · '+(d.blocked?'本机已暂停':'未暂停'),'本次服务实际收到 -460 共 '+Number(d.blocked)+' 次','本页拦下 '+held+' 次播放请求',...log.slice(-8),...(!log.length?['当前还没有接口记录。']:[])].join('\n')
+ box.textContent=['Raven FM 4.0.0 · '+(d.blocked?'本机已暂停':'未暂停'),'本次服务实际收到 -460 共 '+Number(d.blocked)+' 次','本页拦下 '+held+' 次播放请求',...log.slice(-8),...(!log.length?['当前还没有接口记录。']:[])].join('\n')
  }catch{box.textContent='本机服务未连接。请通过启动电台.command 打开。'}
  box.textContent+='\n\n本页播放记录（刷新清空）\n'+(playback.join('\n')||'暂无记录，先播放一首歌。')
 }
@@ -4997,7 +5002,16 @@ $('#addMemBtn').onclick=async()=>{
  }
 }
 $('#useMemory').checked=get('useMemory',true)
-$('#useMemory').onchange=e=>{dismissQuestion();renderChat();save('useMemory',e.target.checked);recentPublicTracks.length=0;lastChatBridgeAt=stamp();resetListener();cancelShowDrafts();refreshSignals().then(offer)}
+$('#useMemory').onchange=e=>{
+ if(chatAbort){chatEpoch++;chatAbort.abort();chatAbort=null;chatThinking=composing=false;aiMode()}
+ dismissQuestion()
+ for(const t of turns)t.ephemeral=false
+ renderChat()
+ save('useMemory',e.target.checked)
+ recentPublicTracks.length=0
+ lastChatBridgeAt=stamp()
+ resetListener();cancelShowDrafts();refreshSignals().then(offer)
+}
 $('#questionCue').checked=get('questionCue',true)
 $('#questionCue').onchange=e=>{
  save('questionCue',e.target.checked)
@@ -5023,10 +5037,10 @@ $('#clearShortMem').onclick=async()=>{
 }
 $('#clearAllMem').onclick=async()=>{
  dismissQuestion();renderChat()
- if(!confirm('清空所有长期记忆、短期情绪与行为记录？歌曲收藏与歌单会保留。'))return
+ if(!confirm('清空近期对话、话题、长期记忆、短期情绪与行为记录？歌曲收藏与歌单会保留。'))return
  if(location.protocol==='http:'){
   const res=await memoryPost('clear',{scope:'all'})
-  if(res?.memory){save('broadcast31',[]);await refreshSignals()}
+  if(res?.memory){clearDialogView();recentPublicTracks.length=0;save('broadcast31',[]);await refreshSignals()}
   if(res?.memory){memoryState=res.memory;rebuildRecMap();renderMemoryList();offer()}
  }else{
   memoryState={preferences:[],behaviors:{repeats:[],scenes:[],events:[]},recentRecommended:[],companion:{enabled:$('#companionOn').checked,lastLateNightDay:null,lastSkipTeaseAt:0}}

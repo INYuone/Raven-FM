@@ -274,12 +274,20 @@ export function plainConversation(q){
 }
 
 export function chatDecision(data,out){
- const none=data.djMode&&out.action==='none'
+ const closing=/^(?:算了[，, ]*)?(?:不聊了|先不聊了|到此为止)[。！!]*$/.test(data.q)
+ if(closing)out={reply:out.reply,spoken:out.spoken,action:'none',plan:[],scenes:[]}
+ const none=data.djMode&&(out.action==='none'||!radioActions.includes(out.action))
  const result=validateChat({...out,plan:none?[]:out.plan??[]},data.songs.length)
+ if(data.useMemory===false){delete result.memoryUpdates;delete result.topic;delete result.topicIndex}
  if(result.memoryUpdates&&/今天|今晚|这次|此刻|现在不想/.test(data.q)&&!/以后|一直|每次|平时|通常|总是/.test(data.q)){
   result.memoryUpdates=result.memoryUpdates.filter(x=>x.action!=='delete').map(x=>({
    ...x,kind:'shortTerm',action:'add',polarity:'mood',target:'',context:''
   }))
+ }
+ // One transient state per turn, even if the engine splits mood and request.
+ if(result.memoryUpdates){
+  const mood=result.memoryUpdates.find(x=>x.kind==='shortTerm'&&x.action!=='delete')
+  result.memoryUpdates=result.memoryUpdates.filter(x=>x.kind!=='shortTerm'||x===mood||x.action==='delete')
  }
  return result
 }
@@ -746,7 +754,7 @@ export async function program(data,signal){
 
 export async function chat(data,signal){
  if(plainConversation(data.q))return generate(buildChatPrompt(data,true),smallSchema,signal,data.engine,out=>{
-  const result=validateChat({...out,action:'none',plan:[]},0)
+  const result=chatDecision(data,{...out,action:'none',plan:[]})
   if(result.memoryUpdates)result.memoryUpdates=result.memoryUpdates.filter(x=>x.action==='add'&&x.kind==='shortTerm'&&x.polarity==='mood')
   return result
  })
