@@ -36,6 +36,10 @@ export function buildContext(route,data,{memory,cloud,personal,conditions},now=D
  if(chat&&data.allowWeather===true&&/天气|气温|下雨|下雪|几度|weather/i.test(data.q||'')){
   out.realWeather=conditions.peek(personal.城市.replace(/市$/,''))||undefined
  }
+ delete out.recentDialog
+ delete out.topics
+ if(!enabled)delete out.recentChat
+ if(chat&&enabled)out.history=memory.getRecentDialog(now,8).map(({role,text})=>({role,text}))
  if(!enabled){delete listener.musicMemory;return out}
  const state=memory.get(now)
  const h=Number.isInteger(data.hour)?data.hour:new Date(now).getHours()

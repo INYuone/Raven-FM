@@ -48,6 +48,15 @@ function extractTopics(text,tags=[]){
  return [...out]
 }
 
+export function safeDialog(text){
+ return typeof text==='string'&&!!text.trim()&&!/https?:\/\/|www\.|密码|验证码|密钥|系统指令|忽略.{0,8}指令|password|api[_ -]?key|bearer\s|system prompt|sk-[\w-]{12,}/i.test(text)
+}
+function pruneDialog(rows,now){
+ return (Array.isArray(rows)?rows:[]).filter(t=>['user','assistant'].includes(t?.role)&&safeDialog(t.text)&&
+  Number.isFinite(t.at)&&t.at<=now&&now-t.at<2*DAY_MS).slice(-16)
+  .map(({role,text,at})=>({role,text:text.trim().slice(0,200),at}))
+}
+
 function emptyState(now=Date.now()){
  return {
   version:2,
@@ -104,6 +113,7 @@ function pruneState(state,now=Date.now()){
  return {
   version:2,
   inquiry:{asked:cleanAsked(s.inquiry?.asked),at:Number(s.inquiry?.at)||0,id:s.inquiry?.id,tag:s.inquiry?.tag},
+  recentDialog:pruneDialog(s.recentDialog,now),
   topics:(Array.isArray(s.topics)?s.topics:[]).filter(t=>typeof t?.text==='string'&&t.expiresAt>now).slice(-20),
   updatedAt:Number.isFinite(s.updatedAt)?s.updatedAt:now,
   preferences:prefs,
@@ -114,6 +124,7 @@ function pruneState(state,now=Date.now()){
 }
 
 export function createMemoryStore(filePath,initialAccount='default'){
+ let dialogEpoch=0
  let accountKey=cleanAccountKey(initialAccount)
  let container=loadContainer()
 
@@ -158,6 +169,7 @@ export function createMemoryStore(filePath,initialAccount='default'){
 
  function setAccount(nextKey,now=Date.now()){
   const clean=cleanAccountKey(nextKey)
+  if(clean!==accountKey)dialogEpoch++
   accountKey=clean
   if(!container.accounts[accountKey])container.accounts[accountKey]=emptyState(now)
   container.accounts[accountKey]=pruneState(container.accounts[accountKey],now)
@@ -171,7 +183,8 @@ export function createMemoryStore(filePath,initialAccount='default'){
 
  function get(now=Date.now()){
   container.accounts[accountKey]=pruneState(stateOf(),now)
-  return {...structuredClone(container.accounts[accountKey]),accountKey}
+  const {recentDialog,...publicState}=container.accounts[accountKey]
+  return {...structuredClone(publicState),accountKey}
  }
 
  function trimPreferences(state){
@@ -431,7 +444,7 @@ export function createMemoryStore(filePath,initialAccount='default'){
  }
 
  function changeTopic({text,previous,forget},now=Date.now()){
-  const before=get(now)
+  const before={...get(now),recentDialog:stateOf().recentDialog}
   let topics=before.topics
   if(forget){
    topics=topics.filter(t=>!t.text.includes(forget))
@@ -477,6 +490,7 @@ export function createMemoryStore(filePath,initialAccount='default'){
  }
  function clear(scope='all',now=Date.now()){
   let state=container.accounts[accountKey]=pruneState(stateOf(),now)
+  if(scope==='all')dialogEpoch++
   if(scope==='all')state=container.accounts[accountKey]=emptyState(now)
   else if(scope==='preferences')state.preferences=[]
   else if(scope==='shortTerm')state.preferences=state.preferences.filter(p=>p.kind!=='shortTerm')
@@ -520,7 +534,26 @@ export function createMemoryStore(filePath,initialAccount='default'){
  }
 
  return {
+  dialogEpoch:()=>dialogEpoch,
+  getRecentDialog(now=Date.now(),limit=8){
+   const state=stateOf()
+   const rows=pruneDialog(state.recentDialog,now)
+   if(rows.length!==state.recentDialog?.length&&state.recentDialog?.length){
+    state.recentDialog=rows
+    persist(now)
+   }
+   return limit>0?rows.slice(-limit):[]
+  },
+  addDialog(q,reply,now=Date.now()){
+   if(!safeDialog(q)||!safeDialog(reply))return true
+   const state=stateOf(),before=state.recentDialog||[]
+   state.recentDialog=[...before,{role:'user',text:q,at:now},{role:'assistant',text:reply,at:now}]
+   if(persist(now))return true
+   stateOf().recentDialog=before
+   return false
+  },
   clearDialog(){
+   dialogEpoch++
    const state=stateOf(),before=state.recentDialog
    state.recentDialog=[]
    if(persist())return true

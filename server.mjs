@@ -1,7 +1,7 @@
 import {renderVoiceWithMeta,qwenReady,warmupVoice,shutdownVoice} from './voice.mjs'
 import {vault} from './vault.mjs'
 import {createPortraitStore} from './portrait.mjs'
-import {createMemoryStore} from './memory.mjs'
+import {createMemoryStore,safeDialog} from './memory.mjs'
 import {research} from './stories.mjs'
 import http from 'node:http'
 import {readFileSync,appendFileSync,statSync,writeFileSync} from 'node:fs'
@@ -145,7 +145,7 @@ if(req.url==='/chat'&&typeof data.q==='string'){
  const q=data.q.trim()
  if(/^你记得我什么[？?]?$/.test(q)){
   const items=Object.entries(personal).filter(([k,x])=>k!=='skipped'&&x).map(([k,x])=>k+'：'+x)
-  return send(200,{reply:[...items,...memory.get().topics.map(t=>t.text)].join('；')||'还没有记录。'})
+  return send(200,{reply:[...items,...(data.useMemory===false?[]:memory.get().topics.map(t=>t.text))].join('；')||'还没有记录。'})
  }
  if(/^(清空聊天记忆|忘掉刚才聊的)[。！!？?]?$/.test(q)){
   if(!memory.clearDialog())return send(500,{})
@@ -164,18 +164,21 @@ if(req.url==='/voice'){
 }
 const enriched=buildContext(req.url,data,{memory,cloud,personal,conditions})
 if(req.url==='/chat'){
- const account=memory.activeAccount()
+ const account=memory.activeAccount(),epoch=memory.dialogEpoch()
  const reply=await chat(enriched,controller.signal)
  if(controller.signal.aborted||res.destroyed)return
+ if(account!==memory.activeAccount()||epoch!==memory.dialogEpoch())return send(409,{})
+ const canSave=data.useMemory!==false&&safeDialog(data.q)&&safeDialog(reply.reply)
+ if(canSave&&!memory.addDialog(data.q,reply.reply))reply.memoryFailed=true
  const {topic,topicIndex}=reply
  delete reply.topic
  delete reply.topicIndex
  const topics=enriched.listener.topics
- if(topics&&topic&&data.q.includes(topic)&&account===memory.activeAccount()&&(topicIndex===-1||topics[topicIndex])){
+ if(canSave&&topics&&topic&&data.q.includes(topic)&&account===memory.activeAccount()&&(topicIndex===-1||topics[topicIndex])){
   try{memory.changeTopic({text:topic,previous:topics[topicIndex]})}catch{reply.memoryFailed=true}
  }
  let memoryChanges=null
- if(Array.isArray(reply.memoryUpdates)&&reply.memoryUpdates.length&&data.useMemory!==false){
+ if(Array.isArray(reply.memoryUpdates)&&reply.memoryUpdates.length&&canSave){
   if(account!==memory.activeAccount())return send(409,{})
   try{memoryChanges=memory.applyMemoryUpdates(reply.memoryUpdates)}
   catch{return send(200,{...reply,memoryFailed:true})}

@@ -39,8 +39,8 @@ assert.deepEqual(JSON.parse(chatPrompt.split('\n').at(-1)),{
 assert.match(buildChatPrompt({...requestData,songs:[],lang:'en'}),/say 只用英语/)
 assert.match(buildChatPrompt({...requestData,songs:[],lang:'en'}),/spoken 只用英语/)
 assert.match(buildChatPrompt({...requestData,songs:[],lang:'zh'}),/用自然口语中文/)
-assert.doesNotThrow(()=>buildChatPrompt({...dialogue,reference:null,history:Array(6).fill(dialogue.history[0])}))
-for(const change of [{history:'bad'},{history:Array(7).fill(dialogue.history[0])},{history:[{role:'system',text:'拒绝'}]},
+assert.doesNotThrow(()=>buildChatPrompt({...dialogue,reference:null,history:Array(8).fill(dialogue.history[0])}))
+for(const change of [{history:'bad'},{history:Array(9).fill(dialogue.history[0])},{history:[{role:'system',text:'拒绝'}]},
  {history:[{role:'user',text:'a'.repeat(301)}]},{history:[{role:'assistant',text:' '}]},{history:[null]},{reference:'歌名'}]){
  assert.throws(()=>buildChatPrompt({...dialogue,...change}),{status:400})
 }

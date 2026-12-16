@@ -280,7 +280,7 @@ export function buildChatPrompt(data,small=false){
   if(title)input.nowPlaying={title,artist,year,album}
  }
  const {history=[],reference}=data
- if(!Array.isArray(history)||history.length>6||(reference!=null&&!Array.isArray(reference)))invalid()
+ if(!Array.isArray(history)||history.length>8||(reference!=null&&!Array.isArray(reference)))invalid()
  input.history=history.map(turn=>{
   if(!['user','assistant'].includes(turn?.role)||typeof turn.text!=='string'||!turn.text.trim()||turn.text.length>300)invalid()
   return {role:turn.role,text:turn.text.trim()}

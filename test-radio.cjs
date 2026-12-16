@@ -267,9 +267,10 @@ for(let k=0;k<9;k++)saveTurn('assistant','对话'+k,true)
 let sent
 fetch=async(path,opt)=>{sent=JSON.parse(opt.body);return {ok:true,json:async()=>({reply:'我听着呢。',plan:[]})}}
 const oldIndex=ix
+$('#useMemory').checked=true
 $('#chatVoice').checked=false
 await talk('你好')
-assert(!intro);assert.equal(effects.length,2);assert.equal(sent.history.length,6)
+assert(!intro);assert.equal(effects.length,2);assert.equal(sent.history.length,0)
 assert(!JSON.stringify(sent).includes('本地操作'))
 assert.equal(ix,oldIndex);assert.equal($('#words').textContent,'我听着呢。')
 // Chat voice reply enabled: triggers Qwen/speech intro with same voice settings, and new message cancels old
@@ -1240,7 +1241,13 @@ assert(turns.length)
 endPage()
 assert.equal(turns.length,0)
 assert(!localStorage.getItem('bay.kuroTurns'))
-console.log('PASS page-only chat lifecycle')
+lastChatBridgeAt=123
+saveTurn('user','旧对话',true)
+fetch=async()=>({ok:true,json:async()=>({dialogCleared:true,reply:'已清空'})})
+await talk('忘掉刚才聊的')
+assert.equal(lastChatBridgeAt,0)
+assert.equal(turns.length,0)
+console.log('PASS page-only chat lifecycle and server clear signal')
 console.log('PASS DJ listener mail, B side, requests, tail, opt-in show, stale and music-mode isolation')
 
 intro=null;voicing=false;chatOpen=false;session.inLead=false;session.startingLead=false;djMode=true
