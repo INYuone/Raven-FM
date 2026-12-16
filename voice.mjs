@@ -222,6 +222,7 @@ export function createVoiceRenderer({
   if(cache.size>cacheSize)cache.delete(cache.keys().next().value)
  }
  async function renderVoiceWithMeta({line,voice,scene},signal){
+  if(voice==='qwen:aiden')voice='qwen:grain' // Already-open 4.0.2 clients
   const rate=190
   if(typeof line!=='string'||!line.trim()||line.length>260||!["qwen:kuro","qwen:grain"].includes(voice)||(scene!==undefined&&!enSceneTones.has(scene)))
    throw Object.assign(new Error('invalid voice input'),{status:400})

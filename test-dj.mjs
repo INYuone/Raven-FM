@@ -114,7 +114,7 @@ const q1Cached=await okVoice.renderVoiceWithMeta({voice:'qwen:kuro',rate:165,sce
 assert.equal(q1Cached.engine,'qwen')
 assert.equal(lastQwen,null)
 
-const q2=await okVoice.renderVoiceWithMeta({voice:'qwen:grain',rate:215,scene:'夜晚',line:'Next up, a bright late-night track.'})
+const q2=await okVoice.renderVoiceWithMeta({voice:'qwen:aiden',rate:215,scene:'夜晚',line:'Next up, a bright late-night track.'})
 assert.equal(q2.engine,'qwen')
 assert.equal(lastQwen.speaker,'design')
 assert.equal(lastQwen.language,'english')
