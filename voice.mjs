@@ -8,21 +8,13 @@ import {fileURLToPath} from 'node:url'
 
 const root=fileURLToPath(new URL('.',import.meta.url))
 const qwenPython=join(root,'.qwen-env','bin','python')
-const qwenModel=join(root,'.qwen-model')
 const qwenWorkerScript=join(root,'qwen-tts-worker.py')
 
 const designModel=join(root,'.qwen-design')
 const kuroStyle='26岁左右的女性，标准普通话，清冷的中低音，声线干净，实声为主，略带慵懒。说话松弛平稳，偶尔流露出漫不经心的幽默感，句尾利落。'
 const sayVoices=new Map([['samantha','Samantha']])
-const englishStyle='Speak naturally and warmly like a friendly private FM radio host'
-
-const enSceneTones=new Map([
- ['黄昏','with a warm golden-hour sunset mood'],
- ['夜晚','with a calm, gentle midnight vibe'],
- ['白天','with a bright, fresh afternoon energy'],
- ['雨天','with a cozy, soft rainy-night intimacy'],
- ['雪天','with a quiet, warm winter fireside feel']
-])
+const englishStyle='Male, 25, West Coast American English. A youthful mid-register tenor, a tiny grain of rasp in the upper notes, forward and bright. He plays guitar in a garage band. Easy, syncopated conversational rhythm, casually skeptical at first, then quietly amused at himself. One fluid thought, short pause, punch the word humming and drop off cleanly.'
+const enSceneTones=new Set(['黄昏','夜晚','白天','雨天','雪天'])
 
 const ready=model=>existsSync(qwenPython)&&existsSync(join(model,'model.safetensors'))&&existsSync(qwenWorkerScript)
 export const qwenReady=ready(designModel)
@@ -65,7 +57,7 @@ async function runMacSay({line,voice,rate},signal){
 }
 
 class QwenWorker{
- constructor({python=qwenPython,model=qwenModel,script=qwenWorkerScript,idleMs=600000,bootTimeoutMs=45000,reqTimeoutMs=25000}={}){
+ constructor({python=qwenPython,model=designModel,script=qwenWorkerScript,idleMs=600000,bootTimeoutMs=45000,reqTimeoutMs=25000}={}){
   this.python=python
   this.model=model
   this.script=script
@@ -199,7 +191,6 @@ class QwenWorker{
 }
 
 const defaultWorker=new QwenWorker({model:designModel})
-const englishWorker=new QwenWorker({idleMs:120000})
 
 export function warmupVoice(){
  if(!qwenReady)return
@@ -208,12 +199,11 @@ export function warmupVoice(){
 
 export function shutdownVoice(){
  defaultWorker.close()
- englishWorker.close()
 }
 
 export function createVoiceRenderer({
- qwenAvailable=english=>english?ready(qwenModel):qwenReady,
- runQwen=(req,signal)=>(req.language==='english'?englishWorker:defaultWorker).synthesize(req,signal),
+ qwenAvailable=()=>qwenReady,
+ runQwen=(req,signal)=>defaultWorker.synthesize(req,signal),
  runSay=runMacSay,
  cacheSize=24
 }={}){
@@ -233,12 +223,12 @@ export function createVoiceRenderer({
  }
  async function renderVoiceWithMeta({line,voice,scene},signal){
   const rate=190
-  if(typeof line!=='string'||!line.trim()||line.length>260||!["qwen:kuro","qwen:aiden"].includes(voice)||(scene!==undefined&&!enSceneTones.has(scene)))
+  if(typeof line!=='string'||!line.trim()||line.length>260||!["qwen:kuro","qwen:grain"].includes(voice)||(scene!==undefined&&!enSceneTones.has(scene)))
    throw Object.assign(new Error('invalid voice input'),{status:400})
   const text=cleanLine(line)
   if(!text||!/[\p{L}\p{N}]/u.test(text))throw Object.assign(new Error('empty line'),{status:400})
-  const english=voice==='qwen:aiden'&&!/[一-鿿]/.test(text)
-  const cacheKey=JSON.stringify([english,english?scene:'',text])
+  const english=voice==='qwen:grain'&&!/[一-鿿]/.test(text)
+  const cacheKey=JSON.stringify([english,text])
   const hit=cacheGet(cacheKey)
   if(hit)return hit
   if(busy>=2)throw Object.assign(new Error('voice busy'),{status:409})
@@ -246,9 +236,8 @@ export function createVoiceRenderer({
   try{
    if(qwenAvailable(english)){
     try{
-     const tone=english&&enSceneTones.get(scene)
-     const instruct=english?englishStyle+(tone?', '+tone:'')+'. Read only the written words, in a clear steady voice.':kuroStyle
-     const wav=await runQwen({line:text,speaker:english?'aiden':'design',language:english?'english':'chinese',instruct},signal)
+     const instruct=english?englishStyle:kuroStyle
+     const wav=await runQwen({line:text,speaker:'design',language:english?'english':'chinese',instruct},signal)
      if(signal?.aborted)throw abortError()
      const out={wav:checkWav(wav),engine:'qwen'}
      cacheSet(cacheKey,out)

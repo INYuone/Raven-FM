@@ -211,11 +211,11 @@ assert.equal(voiceReqs.length,0)
 assert(shouldSpeak(0)&&shouldSpeak(3)&&!shouldSpeak(2))
 $('#cadence').value='0';assert(shouldSpeak(0)&&!shouldSpeak(3))
 $('#cadence').value='1';assert(shouldSpeak(1))
-assert.equal(programVoice('en'),'qwen:aiden')
-assert.equal(programVoice('zh','Something familiar for those sleepy ears.'),'qwen:aiden')
-assert.equal(programVoice(undefined,'Something familiar for those sleepy ears.'),'qwen:aiden')
+assert.equal(programVoice('en'),'qwen:grain')
+assert.equal(programVoice('zh','Something familiar for those sleepy ears.'),'qwen:grain')
+assert.equal(programVoice(undefined,'Something familiar for those sleepy ears.'),'qwen:grain')
 assert.equal(programVoice('zh','Raven，给你换一首。'),'qwen:kuro')
-$('#speaker').value='qwen:aiden'
+$('#speaker').value='qwen:grain'
 assert.equal(programVoice('zh'),'qwen:kuro')
 $('#speaker').value='qwen:kuro'
 console.log('PASS cadence, suppressed prefetch, bilingual replay')
@@ -284,9 +284,9 @@ await talk('今天有点累')
 assert.equal($('#words').textContent,'收到，这就给你找。')
 assert(voiceReq&&voiceReq.line==='收到，这就给你找。'&&voiceReq.voice===$('#speaker').value)
 const oldSpeaker=$('#speaker').value,oldPhase=phase
-$('#speaker').value='qwen:aiden';phase=3
+$('#speaker').value='qwen:grain';phase=3
 await talk('暮湾天气怎么样？')
-assert.equal(voiceReq.voice,'qwen:aiden')
+assert.equal(voiceReq.voice,'qwen:grain')
 assert.match(voiceReq.line,/rain here in Dusk Bay/)
 assert.match($('#words').textContent,/暮湾在下雨/)
 assert.equal(turns.at(-1).text,$('#words').textContent)
@@ -723,7 +723,7 @@ assert.equal($('#play').textContent,'▶')
 assert(!intro&&!shouldSpeak(0)&&!$('#airGroup').hidden&&$('#hostCompose').hidden&&a.paused&&pauseCalls1915>0&&!fm)
 setHostMode(true)
 assert(fm&&queue[0]===4&&$('#showCount').textContent==='1 / 2')
-$('#speaker').value='qwen:aiden';$('#voice').checked=true;$('#cadence').value='1';a.paused=false
+$('#speaker').value='qwen:grain';$('#voice').checked=true;$('#cadence').value='1';a.paused=false
 session.hostSeen=false;chatThinking=false;hostCurrent()
 assert(intro&&intro.lang==='en'&&!/[一-鿿]/.test(intro.line))
 assert.match($('#words').textContent,/[一-鿿]/)
@@ -773,7 +773,7 @@ console.log('PASS dynamic album sources, length caps, variant exclusion, credits
 setHostMode(true)
 phase=3
 const leadSong=tracks.push(example36)-1
-for(const voice of ['qwen:aiden','qwen:kuro']){
+for(const voice of ['qwen:grain','qwen:kuro']){
  $('#speaker').value=voice
  const script=leadScript(leadSong,{dailyOpening:true,say:'confirmation only'},new Date(2026,11,14,21,30))
  assert(script.lines.length>=4&&script.lines.length<=5)
@@ -781,7 +781,7 @@ for(const voice of ['qwen:aiden','qwen:kuro']){
  assert.equal(script.pauses.at(-1),0)
  assert(script.lines.every(x=>x&&x.length<=120&&!x.includes('confirmation only')))
  assert.equal(publicTrackPayload(leadSong,false).verifiedStory,exampleStory.facts)
- if(voice==='qwen:aiden')assert(!/[一-鿿]/.test(script.lines.join('')))
+ if(voice==='qwen:grain')assert(!/[一-鿿]/.test(script.lines.join('')))
 }
 const oldBegin=beginIntro
 const broadcastLines=[]
@@ -1294,7 +1294,7 @@ console.log('PASS Kuro question timing, volume, silent cue and chat click')
 {
  const prevFetch39=fetch
  ai.checked=true;$('#gptOpening').checked=true;$('#voice').checked=true;$('#cadence').value='smart'
- $('#speaker').value='qwen:aiden';$('#vol').value=65;$('#level').value=90
+ $('#speaker').value='qwen:grain';$('#vol').value=65;$('#level').value=90
  djMode=true;fm=true;intro=null;catSound=null;a.paused=false;a.currentTime=5;chatThinking=false
  activeShowDraft=null;nextSideDraft={show:{rows:[]}};listenerDraft=null;clearPreIntro();cancelBridgeDraft();bridgeCache.clear()
  queue=[0,1,2];active=queue.map(i=>({i,key:keyFor(i),lang:'en',aiShow:true,speak:false,lines:[]}))
@@ -1387,7 +1387,7 @@ console.log('PASS Kuro question timing, volume, silent cue and chat click')
   return {ok:true,json:async()=>({})}
  }
  djMode=true;fm=true;ai.checked=true;$('#gptOpening').checked=true;$('#voice').checked=true
- $('#speaker').value='qwen:aiden';$('#vol').value=65;$('#level').value=90
+ $('#speaker').value='qwen:grain';$('#vol').value=65;$('#level').value=90
  a.paused=false;a.currentTime=5;intro=null;catSound=null;session={running:true,hostSeen:false};clearPreIntro();activeShowDraft=null;nextSideDraft=null;bridgeCache.clear()
  // 1) Cold start: Track 1 local, Track 2 AI opening (isOpening: true)
  queue=[0,1,2];active=[

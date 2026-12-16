@@ -485,10 +485,10 @@ main #welcome15.invitation:not([hidden]){display:block;margin:14px 18px;padding:
    </div>
    <div class=group>
     <label><input type=checkbox id=voice> 电台人声 · 节目串场、开场报时和点歌报幕</label>
-    <label><input type=checkbox id=chatVoice> 聊天语音回复 · Aiden 用英语回复，其他声音用中文回复</label>
+    <label><input type=checkbox id=chatVoice> 聊天语音回复 · 跟随播报语言</label>
     <label><input type=checkbox id=autoOnAir> 打开电台时直接自动播放音乐（默认使用 Kuro 互动开场，等你确认再播）</label>
     <div class=field-grid>
-     <label>播报语言 <select id=speaker><option value="qwen:kuro">中文</option><option value="qwen:aiden">English</option></select></label>
+     <label>播报语言 <select id=speaker><option value="qwen:kuro">中文</option><option value="qwen:grain">English</option></select></label>
      <label>节目串场 <select id=cadence><option value=smart>智能 · 按场景留白</option><option value=3>每三首一次</option><option value=0>只播开场</option><option value=1>每首</option></select></label>
      <label>DJ音量 <span id=djPercent></span><input type=range aria-label="DJ音量" id=level max=100></label>
      <label>说话时的音乐音量 <span id=bedPercent></span><input type=range aria-label="说话时的音乐音量" id=bed max=100></label>
@@ -1581,7 +1581,7 @@ $('#helloKuro').onclick=greet
 function isGreeting(text){
  return /^(?:kuro[，,！! ]*)?(?:你好呀?|嗨|哈喽|早安|早上好|下午好|晚上好|我回来啦|我回来了|hi|hello)(?:[，,！! ]*kuro)?[~～。！!,. ]*$/i.test(text)
 }
-function isEnglishVoice(){return $('#speaker').value==='qwen:aiden'}
+function isEnglishVoice(){return $('#speaker').value==='qwen:grain'}
 function voiceScene(){
  const h=new Date().getHours()
  const p=phase===4?(h<6||h>=19?1:h>=16?0:2):phase
@@ -2644,7 +2644,7 @@ function programVoice(lang,line=''){
  // Older saved queues may have a stale/missing language label.
  if(/[a-z]{2,}/i.test(line)&&!/[一-鿿]/.test(line))lang='en'
  if(!lang||isEnglishVoice()===(lang==='en'))return $('#speaker').value
- return lang==='en'?'qwen:aiden':'qwen:kuro'
+ return lang==='en'?'qwen:grain':'qwen:kuro'
 }
 function openingScript(now=new Date(),en=isEnglishVoice()){
  const m=now.getMonth()+1,d=now.getDate(),h=now.getHours(),min=now.getMinutes()
@@ -2788,7 +2788,11 @@ for(let [key,d] of [['vol',65],['voice',true],['chatVoice',true],['autoOnAir',fa
  const el=$('#'+key),prop=['voice','chatVoice','autoOnAir','gptOpening','fade','catEnabled'].includes(key)?'checked':'value'
  el[prop]=key==='level'?get('djLevelV2',Math.round(get(key,d)*.4)):get(key,d)
  if(key==='level'||key==='bed')$(key==='level'?'#djPercent':'#bedPercent').textContent=el.value+'%'
- if(key==='speaker'&&![d,'qwen:aiden'].includes(el.value)){
+ if(key==='speaker'&&get(key,d)==='qwen:aiden'){
+  el.value='qwen:grain'
+  try{save(key,el.value)}catch{}
+ }
+ if(key==='speaker'&&![d,'qwen:grain'].includes(el.value)){
   el.value=d
   try{save(key,d)}catch{}
  }
@@ -2952,7 +2956,7 @@ async function beginIntro(){
   if(job!==intro||(job.trackToken!=null&&job.trackToken!==token))return
   if(job.lead&&err?.name==='NotAllowedError')return done('需要点击播放','blocked')
   if(location.protocol==='http:')return done('本机播报暂时不可用，保留文字。')
-  if(voice!=='qwen:aiden'||/[一-鿿]/.test(job.line))return done('请通过桌面电台使用中文播报。')
+  if(voice!=='qwen:grain'||/[一-鿿]/.test(job.line))return done('请通过桌面电台使用中文播报。')
   const synth=window.speechSynthesis
   const local=synth?.getVoices().find(v=>v.localService&&/^en/i.test(v.lang))
   if(!local)return done('本机语音不可用，已跳过。')
@@ -4047,7 +4051,7 @@ $('#health').onclick=async()=>{
  try{
  const d=await (await fetch('/events')).json()
  const log=d.events.map(x=>new Date(x.time).toLocaleTimeString()+' '+(stages[x.stage]||x.stage)+' · '+(outcomes[x.result]||x.result))
- box.textContent=['Raven FM 4.0.2 · '+(d.blocked?'本机已暂停':'未暂停'),'本次服务实际收到 -460 共 '+Number(d.blocked)+' 次','本页拦下 '+held+' 次播放请求',...log.slice(-8),...(!log.length?['当前还没有接口记录。']:[])].join('\n')
+ box.textContent=['Raven FM 4.0.3 · '+(d.blocked?'本机已暂停':'未暂停'),'本次服务实际收到 -460 共 '+Number(d.blocked)+' 次','本页拦下 '+held+' 次播放请求',...log.slice(-8),...(!log.length?['当前还没有接口记录。']:[])].join('\n')
  }catch{box.textContent='本机服务未连接。请通过启动电台.command 打开。'}
  box.textContent+='\n\n本页播放记录（刷新清空）\n'+(playback.join('\n')||'暂无记录，先播放一首歌。')
 }

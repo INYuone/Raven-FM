@@ -114,11 +114,11 @@ const q1Cached=await okVoice.renderVoiceWithMeta({voice:'qwen:kuro',rate:165,sce
 assert.equal(q1Cached.engine,'qwen')
 assert.equal(lastQwen,null)
 
-const q2=await okVoice.renderVoiceWithMeta({voice:'qwen:aiden',rate:215,scene:'夜晚',line:'Next up, a bright late-night track.'})
+const q2=await okVoice.renderVoiceWithMeta({voice:'qwen:grain',rate:215,scene:'夜晚',line:'Next up, a bright late-night track.'})
 assert.equal(q2.engine,'qwen')
-assert.equal(lastQwen.speaker,'aiden')
+assert.equal(lastQwen.speaker,'design')
 assert.equal(lastQwen.language,'english')
-assert(lastQwen.instruct.includes('naturally')&&lastQwen.instruct.includes('midnight'))
+assert(lastQwen.instruct.includes('West Coast American English'))
 
 await okVoice.renderVoiceWithMeta({voice:'qwen:kuro',rate:190,line:'（轻笑）哈哈，换一首吧。'})
 assert.equal(lastQwen.line,'换一首吧。')
@@ -138,8 +138,8 @@ const fallbackVoice=createVoiceRenderer({
 })
 await assert.rejects(fallbackVoice.renderVoiceWithMeta({voice:'qwen:kuro',rate:190,line:'晚安'}),{status:503})
 assert.equal(fallbackVoiceName,null)
-await assert.rejects(fallbackVoice.renderVoiceWithMeta({voice:'qwen:aiden',rate:190,line:'晚安'}),{status:503})
-await fallbackVoice.renderVoiceWithMeta({voice:'qwen:aiden',rate:190,line:'Good evening.'})
+await assert.rejects(fallbackVoice.renderVoiceWithMeta({voice:'qwen:grain',rate:190,line:'晚安'}),{status:503})
+await fallbackVoice.renderVoiceWithMeta({voice:'qwen:grain',rate:190,line:'Good evening.'})
 assert.equal(fallbackVoiceName,'samantha')
 
 // 3. Qwen unavailable falls back directly without calling Qwen
@@ -171,9 +171,9 @@ const slowVoice=createVoiceRenderer({
  qwenAvailable:()=>false,
  runSay:()=>new Promise(r=>{releases.push(()=>r(fakeWav))})
 })
-const p1=slowVoice.renderVoiceWithMeta({voice:'qwen:aiden',line:'One'})
-const p2=slowVoice.renderVoiceWithMeta({voice:'qwen:aiden',line:'Two'})
-await assert.rejects(slowVoice.renderVoiceWithMeta({voice:'qwen:aiden',line:'Three'}),{status:409})
+const p1=slowVoice.renderVoiceWithMeta({voice:'qwen:grain',line:'One'})
+const p2=slowVoice.renderVoiceWithMeta({voice:'qwen:grain',line:'Two'})
+await assert.rejects(slowVoice.renderVoiceWithMeta({voice:'qwen:grain',line:'Three'}),{status:409})
 for(const fn of releases)fn()
 const [r1,r2]=await Promise.all([p1,p2])
 assert.equal(r1.engine,'say-fallback')
@@ -338,7 +338,7 @@ console.log('PASS compact show validation, opening-only show and incomplete segm
 const longSpeech='A'.repeat(260)
 assert.equal(validateChat({reply:'你好',spoken:longSpeech,plan:[]},0).spoken,longSpeech)
 assert.throws(()=>validateChat({reply:'你好',spoken:longSpeech+'x',plan:[]},0))
-await okVoice.renderVoiceWithMeta({voice:'qwen:aiden',rate:190,line:longSpeech})
+await okVoice.renderVoiceWithMeta({voice:'qwen:grain',rate:190,line:longSpeech})
 assert.equal(lastQwen.line,longSpeech)
 assert.equal(validateHostBridge({line:longSpeech,zh:'完整'},'en').lines[0].text,longSpeech)
 assert.throws(()=>validateHostBridge({line:'A'.repeat(261),zh:'不能截半句'},'en'))
