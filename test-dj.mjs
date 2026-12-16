@@ -88,8 +88,8 @@ assert.throws(()=>validateOpening({greeting:'',confirmLine:'ok'}))
 console.log('PASS Kuro chat, bounded history, anonymous reference, optional recommendations, profile/memory context, opening prompt')
 
 import {renderVoice,createVoiceRenderer} from './voice.mjs'
-const request={voice:'ting',rate:190,line:'测试'}
-for(const change of [{voice:'other'},{voice:'qwen:unknown'},{voice:'qwen:uncle_fu'},{voice:'qwen:dylan'},{voice:'qwen:eric'},{voice:'qwen:ryan'},{rate:500},{scene:'台风'},{scene:''},{line:' '},{line:'\n\t'},{line:'长'.repeat(261)}]){
+const request={voice:'qwen:kuro',rate:190,line:'测试'}
+for(const change of [{voice:'other'},{voice:'qwen:unknown'},{voice:'qwen:uncle_fu'},{voice:'qwen:dylan'},{voice:'qwen:eric'},{voice:'qwen:ryan'},{voice:'ting'},{voice:'qwen:serena'},{scene:'台风'},{scene:''},{line:' '},{line:'\n\t'},{line:'长'.repeat(261)}]){
  await assert.rejects(renderVoice({...request,...change}),{status:400})
 }
 const fakeWav=Buffer.concat([Buffer.from('RIFF'),Buffer.alloc(160,1)])
@@ -101,16 +101,16 @@ const okVoice=createVoiceRenderer({
  runQwen:async req=>{lastQwen=req;return fakeWav},
  runSay:async()=>{sayCalls++;return fakeWav}
 })
-const q1=await okVoice.renderVoiceWithMeta({voice:'qwen:serena',rate:165,scene:'雨天',line:'夜深了，[停顿]听首歌。'})
+const q1=await okVoice.renderVoiceWithMeta({voice:'qwen:kuro',rate:165,scene:'雨天',line:'夜深了，[停顿]听首歌。'})
 assert.equal(q1.engine,'qwen')
-assert.equal(lastQwen.speaker,'serena')
+assert.equal(lastQwen.speaker,'design')
 assert.equal(lastQwen.language,'chinese')
 assert.equal(lastQwen.line,'夜深了， 听首歌。')
-assert(lastQwen.instruct.includes('舒缓')&&!lastQwen.instruct.includes('雨夜'))
+assert.equal(lastQwen.instruct,'26岁左右的女性，标准普通话，清冷的中低音，声线干净，实声为主，略带慵懒。说话松弛平稳，偶尔流露出漫不经心的幽默感，句尾利落。')
 assert.equal(sayCalls,0)
 // Cache hit on identical line/voice/rate/scene does not re-run Qwen
 lastQwen=null
-const q1Cached=await okVoice.renderVoiceWithMeta({voice:'qwen:serena',rate:165,scene:'雨天',line:'夜深了，[停顿]听首歌。'})
+const q1Cached=await okVoice.renderVoiceWithMeta({voice:'qwen:kuro',rate:165,scene:'雨天',line:'夜深了，[停顿]听首歌。'})
 assert.equal(q1Cached.engine,'qwen')
 assert.equal(lastQwen,null)
 
@@ -118,16 +118,16 @@ const q2=await okVoice.renderVoiceWithMeta({voice:'qwen:aiden',rate:215,scene:'�
 assert.equal(q2.engine,'qwen')
 assert.equal(lastQwen.speaker,'aiden')
 assert.equal(lastQwen.language,'english')
-assert(lastQwen.instruct.includes('upbeat')&&lastQwen.instruct.includes('midnight'))
+assert(lastQwen.instruct.includes('naturally')&&lastQwen.instruct.includes('midnight'))
 
-await okVoice.renderVoiceWithMeta({voice:'qwen:serena',rate:190,line:'（轻笑）哈哈，换一首吧。'})
+await okVoice.renderVoiceWithMeta({voice:'qwen:kuro',rate:190,line:'（轻笑）哈哈，换一首吧。'})
 assert.equal(lastQwen.line,'换一首吧。')
 for(const scene of ['白天','夜晚','雨天']){
- await okVoice.renderVoiceWithMeta({voice:'qwen:serena',rate:190,scene,line:'今天接着听吧。'})
- assert.equal(lastQwen.instruct,'用日常聊天的正常语速，连贯地说完，声音干脆利落。')
+ await okVoice.renderVoiceWithMeta({voice:'qwen:kuro',rate:190,scene,line:'今天接着听吧。'})
+ assert.equal(lastQwen.instruct,'26岁左右的女性，标准普通话，清冷的中低音，声线干净，实声为主，略带慵懒。说话松弛平稳，偶尔流露出漫不经心的幽默感，句尾利落。')
 }
-console.log('PASS Serena natural speech uses the approved instruction across scenes')
-await assert.rejects(okVoice.renderVoiceWithMeta({voice:'qwen:serena',rate:190,line:'[laughs] 😹'}),{status:400})
+console.log('PASS VoiceDesign 42 uses the approved instruction across scenes')
+await assert.rejects(okVoice.renderVoiceWithMeta({voice:'qwen:kuro',rate:190,line:'[laughs] 😹'}),{status:400})
 console.log('PASS exclude nonverbal cues and laughter from narration')
 // 2. Qwen runtime error falls back to Mac say
 let fallbackVoiceName=null
@@ -136,11 +136,9 @@ const fallbackVoice=createVoiceRenderer({
  runQwen:async()=>{throw new Error('boom')},
  runSay:async req=>{fallbackVoiceName=req.voice;return fakeWav}
 })
-await assert.rejects(fallbackVoice.renderVoiceWithMeta({voice:'qwen:serena',rate:190,line:'晚安'}),{status:503})
+await assert.rejects(fallbackVoice.renderVoiceWithMeta({voice:'qwen:kuro',rate:190,line:'晚安'}),{status:503})
 assert.equal(fallbackVoiceName,null)
-const fb1=await fallbackVoice.renderVoiceWithMeta({voice:'qwen:aiden',rate:190,line:'晚安'})
-assert.equal(fb1.engine,'say-fallback')
-assert.equal(fallbackVoiceName,'reed')
+await assert.rejects(fallbackVoice.renderVoiceWithMeta({voice:'qwen:aiden',rate:190,line:'晚安'}),{status:503})
 await fallbackVoice.renderVoiceWithMeta({voice:'qwen:aiden',rate:190,line:'Good evening.'})
 assert.equal(fallbackVoiceName,'samantha')
 
@@ -152,9 +150,8 @@ const missingQwen=createVoiceRenderer({
  runSay:async req=>{fallbackVoiceName=req.voice;return fakeWav}
 })
 await assert.rejects(missingQwen.renderVoiceWithMeta({voice:'qwen:vivian',rate:190,line:'你好'}),{status:400})
-const fb2=await missingQwen.renderVoiceWithMeta({voice:'qwen:serena',rate:190,line:'你好'})
-assert.equal(fb2.engine,'say-fallback')
-assert.equal(fallbackVoiceName,'ting')
+await assert.rejects(missingQwen.renderVoiceWithMeta({voice:'qwen:kuro',rate:190,line:'你好'}),{status:503})
+assert.equal(fallbackVoiceName,'samantha')
 assert.equal(qwenCalled,0)
 
 // 4. Aborted request must NOT trigger Mac say fallback
@@ -165,22 +162,22 @@ const abortVoice=createVoiceRenderer({
  runSay:async()=>{abortSayCalls++;return fakeWav}
 })
 const ac=new AbortController();ac.abort()
-await assert.rejects(abortVoice.renderVoiceWithMeta({voice:'qwen:serena',rate:190,line:'取消'},ac.signal),{name:'AbortError'})
+await assert.rejects(abortVoice.renderVoiceWithMeta({voice:'qwen:kuro',rate:190,line:'取消'},ac.signal),{name:'AbortError'})
 assert.equal(abortSayCalls,0)
 
-// 5. Direct Mac say voice + 409 concurrency cap
+// 5. English fallback + 409 concurrency cap
 const releases=[]
 const slowVoice=createVoiceRenderer({
  qwenAvailable:()=>false,
  runSay:()=>new Promise(r=>{releases.push(()=>r(fakeWav))})
 })
-const p1=slowVoice.renderVoiceWithMeta({voice:'ting',rate:190,line:'一'})
-const p2=slowVoice.renderVoiceWithMeta({voice:'mei',rate:190,line:'二'})
-await assert.rejects(slowVoice.renderVoiceWithMeta({voice:'reed',rate:190,line:'三'}),{status:409})
+const p1=slowVoice.renderVoiceWithMeta({voice:'qwen:aiden',line:'One'})
+const p2=slowVoice.renderVoiceWithMeta({voice:'qwen:aiden',line:'Two'})
+await assert.rejects(slowVoice.renderVoiceWithMeta({voice:'qwen:aiden',line:'Three'}),{status:409})
 for(const fn of releases)fn()
 const [r1,r2]=await Promise.all([p1,p2])
-assert.equal(r1.engine,'say')
-assert.equal(r2.engine,'say')
+assert.equal(r1.engine,'say-fallback')
+assert.equal(r2.engine,'say-fallback')
 
 console.log('PASS local speech input limits, Qwen routing, fallback, abort and concurrency')
 

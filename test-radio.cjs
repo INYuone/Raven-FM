@@ -1,4 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert')
+assert.doesNotMatch(fs.readFileSync('index.html','utf8'),/id=rate\b|id=preview\b|qwen:serena|chineseSpeed/)
 const el={},noop=()=>{},ctx={fillRect:noop,fillText:noop,createLinearGradient:()=>({addColorStop:noop})}
 const songs=[{id:'101',title:'同名',artist:'A'},{id:'102',title:'同名',artist:'A'}]
 const env={URL,Blob,console,performance,localStorage:{getItem:k=>k==='bay.level'?'100':k==='bay.online'?JSON.stringify({songs,total:2}):null,setItem:noop},location:{protocol:'file:'},indexedDB:{open:()=>({})},window:{},setInterval:noop,document:{createElement:()=>({append:noop}),querySelector:s=>el[s]??={getContext:()=>ctx,paused:true,pause:noop,play:()=>Promise.resolve(),close:noop,replaceChildren:noop,append:noop}},assert,songs}
@@ -200,7 +201,7 @@ fetch=async(url,opts)=>{
  voiceReqs.push({url,body:JSON.parse(opts.body)})
  return {ok:true,headers:{get:k=>k==='X-Voice-Engine'?'qwen':''},blob:async()=>new Blob(['RIFF'])}
 }
-$('#voice').checked=true;$('#speaker').value='qwen:serena';$('#rate').value='190';$('#vol').value=65;$('#level').value=90
+$('#voice').checked=true;$('#speaker').value='qwen:kuro';$('#vol').value=65;$('#level').value=90
 fm=true;ix=0;active=[{i:0,say:'第一首'},{i:1,say:'第二首串词'}];intro=null;a.paused=false;a.currentTime=5
 $('#cadence').value='smart'
 assert(!shouldSpeak(1,5,[0,1,2,3,4]))
@@ -210,17 +211,13 @@ assert.equal(voiceReqs.length,0)
 assert(shouldSpeak(0)&&shouldSpeak(3)&&!shouldSpeak(2))
 $('#cadence').value='0';assert(shouldSpeak(0)&&!shouldSpeak(3))
 $('#cadence').value='1';assert(shouldSpeak(1))
-assert.equal(chineseSpeed('窗外下着一场小雨。',4,165),1.16)
-assert.equal(chineseSpeed('窗外下着一场小雨。',1,215),.86)
-for(const seconds of [1,4,6.32,10])assert.equal(chineseSpeed('这首歌我第一次听，还真没觉得有多好听。后来有一天，我发现自己在哼它。',seconds,190),1)
-assert.equal(chineseSpeed('Aiden stays the same.',5,190),1)
 assert.equal(programVoice('en'),'qwen:aiden')
 assert.equal(programVoice('zh','Something familiar for those sleepy ears.'),'qwen:aiden')
 assert.equal(programVoice(undefined,'Something familiar for those sleepy ears.'),'qwen:aiden')
-assert.equal(programVoice('zh','Raven，给你换一首。'),'qwen:serena')
+assert.equal(programVoice('zh','Raven，给你换一首。'),'qwen:kuro')
 $('#speaker').value='qwen:aiden'
-assert.equal(programVoice('zh'),'qwen:serena')
-$('#speaker').value='qwen:serena'
+assert.equal(programVoice('zh'),'qwen:kuro')
+$('#speaker').value='qwen:kuro'
 console.log('PASS cadence, suppressed prefetch, bilingual replay')
 prefetchNextIntro()
 prefetchNextIntro()
@@ -776,7 +773,7 @@ console.log('PASS dynamic album sources, length caps, variant exclusion, credits
 setHostMode(true)
 phase=3
 const leadSong=tracks.push(example36)-1
-for(const voice of ['qwen:aiden','qwen:serena']){
+for(const voice of ['qwen:aiden','qwen:kuro']){
  $('#speaker').value=voice
  const script=leadScript(leadSong,{dailyOpening:true,say:'confirmation only'},new Date(2026,11,14,21,30))
  assert(script.lines.length>=4&&script.lines.length<=5)
@@ -800,7 +797,7 @@ assert.equal(await presentLead(token),false)
 assert(session.needsLead&&$('#seek').disabled===false)
 
 // v1.9.13 regression tests: episode archetypes, AI full lead draft, pauses, smart cadence, AI bridge & episode outro
-$('#speaker').value='qwen:serena';ai.checked=true;$('#gptOpening').checked=true
+$('#speaker').value='qwen:kuro';ai.checked=true;$('#gptOpening').checked=true
 const dustyIdx=tracks.push({id:'770001',title:'旧时光',artist:'测试歌手',name:'旧时光'})-1
 book[keyFor(dustyIdx)]={plays:5,full:4,skip:0,night:1,fav:true,last:Date.now()-35*86400000}
 assert.equal(isDustyFavorite(dustyIdx),true)
@@ -862,7 +859,7 @@ fm=true;active=[
  {i:1,key:keyFor(1),lang:'zh',aiShow:true,speak:false,lines:[]},
  {i:2,key:keyFor(2),lang:'zh',aiShow:true,speak:true,lines:[{text:'中段第一句。',pauseMs:5},{text:'中段第二句。',pauseMs:0}]}
 ]
-queue=[0,1,2];$('#cadence').value='3';$('#speaker').value='qwen:serena';a.paused=false
+queue=[0,1,2];$('#cadence').value='3';$('#speaker').value='qwen:kuro';a.paused=false
 ix=1;session={seconds:0};hostCurrent()
 assert.equal(segHeard.length,0) // AI deliberate silence respected
 ix=2;session={seconds:0};hostCurrent()
@@ -942,7 +939,7 @@ console.log('PASS v1.9.18 discovery-first #1 slot, lead anti-lock rotation and e
 // Listener mail. Simulate model replies and transport independently.
 ai.checked=true;djMode=true;fm=true;restricted=false;offline=false
 location.protocol='http:';$('#voice').checked=true;$('#chatVoice').checked=false;$('#gptOpening').checked=true
-$('#speaker').value='qwen:serena';$('#vol').value=60;$('#level').value=80
+$('#speaker').value='qwen:kuro';$('#vol').value=60;$('#level').value=80
 cancelShowDrafts();resetListener();interruptKuro()
 const mailLibrary=remoteIds.slice(0,10)
 ix=mailLibrary[0];active=mailLibrary.slice(0,5).map(i=>({i,key:keyFor(i)}));queue=active.map(r=>r.i)
@@ -1341,7 +1338,7 @@ console.log('PASS Kuro question timing, volume, silent cue and chat click')
  hostCurrent()
  assert.equal(hostSequence,beforeSeq+1)
  assert.equal(silentStreak,0)
- $('#speaker').value='qwen:serena';fetch=prevFetch39
+ $('#speaker').value='qwen:kuro';fetch=prevFetch39
  console.log('PASS 3.9.0 live bridge signals, AI silence, and multi-line English segue')
 }
 {
@@ -1412,7 +1409,7 @@ console.log('PASS Kuro question timing, volume, silent cue and chat click')
  prefetchNextIntro()
  await new Promise(r=>setTimeout(r,20))
  assert.equal(voiceCalls.at(-1),'Flipping to Side B now.')
- nextSideDraft=null;$('#speaker').value='qwen:serena';fetch=prevFetch392
+ nextSideDraft=null;$('#speaker').value='qwen:kuro';fetch=prevFetch392
  console.log('PASS 3.9.2 track-2 cold-start opening, cadence modes, skip resilience, and next-side TTS prefetch')
 }
 console.log('PASS v1.9.3 interrupt, confirmation, failed playback, history, resume and blocked cloud')

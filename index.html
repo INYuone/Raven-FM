@@ -488,14 +488,13 @@ main #welcome15.invitation:not([hidden]){display:block;margin:14px 18px;padding:
     <label><input type=checkbox id=chatVoice> 聊天语音回复 · Aiden 用英语回复，其他声音用中文回复</label>
     <label><input type=checkbox id=autoOnAir> 打开电台时直接自动播放音乐（默认使用 Kuro 互动开场，等你确认再播）</label>
     <div class=field-grid>
-     <label>声音 <select id=speaker><optgroup label="本机 Qwen 语音"><option value="qwen:serena">Serena · 温柔女声</option><option value="qwen:aiden">Aiden · 英文男声</option></optgroup><optgroup label="Mac 系统语音"><option value=ting>婷婷 · 普通话</option><option value=reed>Reed · 普通话</option><option value=mei>美佳 · 台湾国语</option></optgroup></select></label>
+     <label>播报语言 <select id=speaker><option value="qwen:kuro">中文</option><option value="qwen:aiden">English</option></select></label>
      <label>节目串场 <select id=cadence><option value=smart>智能 · 按场景留白</option><option value=3>每三首一次</option><option value=0>只播开场</option><option value=1>每首</option></select></label>
-     <label>语速 <select id=rate><option value=165>舒缓</option><option value=190>自然</option><option value=215>轻快</option></select></label>
      <label>DJ音量 <span id=djPercent></span><input type=range aria-label="DJ音量" id=level max=100></label>
      <label>说话时的音乐音量 <span id=bedPercent></span><input type=range aria-label="说话时的音乐音量" id=bed max=100></label>
     </div>
     <p>智能串场会在专注、深夜或连续跳歌时减少说话。想固定频率，可在「节目串场」中选择。</p>
-    <div class=row><button id=preview>试听声音</button><small id=voiceState role=status></small></div>
+    <div class=row><small id=voiceState role=status></small></div>
     <label><input type=checkbox id=catEnabled> Kuro 的猫咪音效</label>
     <label>猫咪音量 <input type=range id=catLevel max=100></label>
     <p id=catNote>打招呼时真猫喵一声，摸头时呼噜。主动找 Kuro 聊天时可开启上方「聊天语音回复」，安静听歌时保持克制。</p>
@@ -1477,9 +1476,9 @@ a.onwaiting=()=>{
  session.waiting=true;trace('等待音频缓冲')
  }
 }
-a.onseeking=()=>{if(intro&&!intro.chat&&!intro.preview)stopIntro();session.running=false}
+a.onseeking=()=>{if(intro&&!intro.chat)stopIntro();session.running=false}
 a.onseeked=()=>{session.tail=a.duration>0&&a.currentTime>=a.duration*.7?a.currentTime:null;lastTick=a.currentTime;session.running=!a.paused}
-a.onpause=()=>{if(!a.paused)return;if(session.inLead)stopIntro();paintHost();if(intro&&!intro.preview&&!intro.chat)stopIntro();session.running=false;syncPlayButton()}
+a.onpause=()=>{if(!a.paused)return;if(session.inLead)stopIntro();paintHost();if(intro&&!intro.chat)stopIntro();session.running=false;syncPlayButton()}
 
 a.ontimeupdate=a.onloadedmetadata=()=>{capture();followVerse();prepareNotes();prefetchNextIntro();$('#elapsed').textContent=fmt(a.currentTime);$('#total').textContent=fmt(a.duration||0);$('#seek').value=a.currentTime/(a.duration||1)*1000}
 $('#seek').oninput=e=>{if(a.duration)a.currentTime=e.target.value*a.duration/1000}
@@ -1513,7 +1512,6 @@ function openMusic(tab='local'){
  if(tab==='search')$('#keywords').focus?.()
 }
 function openSettings(tab='voice'){
- if(tab!=='voice'&&intro?.preview)stopIntro()
  if(tab!=='account'&&!$('#cancelScan').hidden)stopScan(true)
  switchTab(settingsHub,'data-stab','data-spane',tab)
  if(tab==='taste')renderPortraitView()
@@ -1525,7 +1523,7 @@ for(const b of settingsHub.querySelectorAll?.('[data-stab]')||[])b.onclick=()=>o
 $('#musicBtn').onclick=()=>openMusic('local')
 $('#quickSettings').onclick=()=>openSettings('voice')
 musicHub.onclose=()=>{searchSeq++}
-settingsHub.onclose=()=>{if(intro?.preview)stopIntro();if(!$('#cancelScan').hidden)stopScan(true)}
+settingsHub.onclose=()=>{if(!$('#cancelScan').hidden)stopScan(true)}
 let lastVol=65
 function syncVol(v){
  const n=Math.max(0,Math.min(100,Number(v)||0))
@@ -1589,7 +1587,7 @@ function voiceScene(){
  const p=phase===4?(h<6||h>=19?1:h>=16?0:2):phase
  return ['黄昏','夜晚','白天','雨天','夜晚','雪天','白天'][p]||'夜晚'
 }
-function voiceKey(line,voice,rate,scene){return JSON.stringify([line,voice,rate,scene])}
+function voiceKey(line,voice,scene){return JSON.stringify([line,voice,scene])}
 function clearPreIntro(){
  if(!preIntro)return
  preIntro.controller.abort()
@@ -2646,7 +2644,7 @@ function programVoice(lang,line=''){
  // Older saved queues may have a stale/missing language label.
  if(/[a-z]{2,}/i.test(line)&&!/[一-鿿]/.test(line))lang='en'
  if(!lang||isEnglishVoice()===(lang==='en'))return $('#speaker').value
- return lang==='en'?'qwen:aiden':'qwen:serena'
+ return lang==='en'?'qwen:aiden':'qwen:kuro'
 }
 function openingScript(now=new Date(),en=isEnglishVoice()){
  const m=now.getMonth()+1,d=now.getDate(),h=now.getHours(),min=now.getMinutes()
@@ -2660,25 +2658,17 @@ function openingScript(now=new Date(),en=isEnglishVoice()){
  const timeText=min?`${h}点${String(min).padStart(2,'0')}分`:`${h}点整`
  return `${greetWord}，今天是${m}月${d}日，现在${timeText}。欢迎回到暮湾电台，先听这首吧。`
 }
-function chineseSpeed(text,seconds,rate){
- if(rate===190)return 1 // Preserve Serena’s natural pauses and pace.
- const han=(text.match(/[一-鿿]/g)||[]).length
- if(han<7||!Number.isFinite(seconds)||seconds<=0||/[a-z0-9]/i.test(text))return 1
- const pauses=(text.match(/[，。！？、…]/g)||[]).length*.16
- const target=han/(4.5*rate/190)+pauses
- return Math.min(1.16,Math.max(.86,seconds/target))
-}
 function prefetchVoiceLine(line,lang){
  if(!line||!$('#voice').checked||location.protocol!=='http:')return null
  if(!Number($('#vol').value)||!Number($('#level').value))return null
  if(line.length>260)return null
- const clean=line,voice=programVoice(lang,clean),rate=Number($('#rate').value),scene=voiceScene()
- const key=voiceKey(clean,voice,rate,scene)
+ const clean=line,voice=programVoice(lang,clean),scene=voiceScene()
+ const key=voiceKey(clean,voice,scene)
  if(preIntro?.key===key)return preIntro
  clearPreIntro()
  const controller=new AbortController()
  const item={key,controller,done:false,result:null,promise:null}
- item.promise=fetch('/voice',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({line:clean,voice,rate,scene}),signal:controller.signal})
+ item.promise=fetch('/voice',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({line:clean,voice,scene}),signal:controller.signal})
   .then(async res=>{
    if(!res.ok)throw Error()
    const engine=res.headers?.get('X-Voice-Engine')||''
@@ -2794,11 +2784,11 @@ function prefetchNextIntro(){
  const nextSay=liveAi?nextRow?.say:hostLine(nextIdx,n,order.length,nextRow)
  if(nextSay)prefetchVoiceLine(nextSay,lang)
 }
-for(let [key,d] of [['vol',65],['voice',true],['chatVoice',true],['autoOnAir',false],['gptOpening',true],['catEnabled',true],['catLevel',72],['fade',true],['speaker','qwen:serena'],['cadence','smart'],['rate','190'],['level',100],['bed',22],['taste','']]){
+for(let [key,d] of [['vol',65],['voice',true],['chatVoice',true],['autoOnAir',false],['gptOpening',true],['catEnabled',true],['catLevel',72],['fade',true],['speaker','qwen:kuro'],['cadence','smart'],['level',100],['bed',22],['taste','']]){
  const el=$('#'+key),prop=['voice','chatVoice','autoOnAir','gptOpening','fade','catEnabled'].includes(key)?'checked':'value'
  el[prop]=key==='level'?get('djLevelV2',Math.round(get(key,d)*.4)):get(key,d)
  if(key==='level'||key==='bed')$(key==='level'?'#djPercent':'#bedPercent').textContent=el.value+'%'
- if(key==='speaker'&&(!el.value||el.value==='qwen:vivian')){
+ if(key==='speaker'&&![d,'qwen:aiden'].includes(el.value)){
   el.value=d
   try{save(key,d)}catch{}
  }
@@ -2810,7 +2800,7 @@ for(let [key,d] of [['vol',65],['voice',true],['chatVoice',true],['autoOnAir',fa
   if(['gptOpening','voice','speaker'].includes(key)){resetListener();paintHost()}
   if(key==='gptOpening'&&!el.checked){openingAbort?.abort();cancelLeadDraft();cancelShowDrafts()}
   if(!$('#catEnabled').checked)silenceCat()
-  if(['voice','chatVoice','rate','speaker','cadence'].includes(key)){stopIntro();clearPreIntro()}
+  if(['voice','chatVoice','speaker','cadence'].includes(key)){stopIntro();clearPreIntro()}
   mix()
  }
 }
@@ -2879,7 +2869,6 @@ function stopIntro(msg='',outcome='cancelled'){
  if(job.clip){job.clip.onended=null;job.clip.onerror=null;job.clip.pause();job.clip.removeAttribute?.('src')}
  if(job.url)URL.revokeObjectURL(job.url)
  $('#skipDJ').hidden=true
- $('#preview').textContent='试听声音'
  $('#voiceState').textContent=msg
  if(chatOpen)scheduleChatAutoHide()
 }
@@ -2899,17 +2888,6 @@ function speakChatReply(line,lang,opening=false,display=""){
  beginIntro()
 }
 $('#skipDJ').onclick=()=>stopIntro()
-$('#preview').onclick=()=>{
- const playing=intro?.preview
- interruptKuro()
- if(playing)return
- if(!Number($('#vol').value)||!Number($('#level').value))return $('#voiceState').textContent='请调高主音量和 DJ音量。'
- if(preIntro&&!preIntro.done)clearPreIntro()
- const sample=isEnglishVoice()?"I almost played something faster. Let's stay here a little longer.":$('#speaker').value==='qwen:serena'?'这首歌我第一次听，还真没觉得有多好听。后来有一天，我发现自己在哼它。':'本来想换首快的。想了想，还是再慢一会儿吧。'
- intro={line:sample,preview:true,controller:new AbortController()}
- $('#preview').textContent='停止试听'
- beginIntro()
-}
 async function beginIntro(){
  const job=intro
  if(!job||job.started)return
@@ -2921,16 +2899,16 @@ async function beginIntro(){
   await new Promise(resolve=>setTimeout(resolve,320))
   if(job!==intro||job.trackToken!==token||a.paused)return
  }
- $('#skipDJ').hidden=!!job.preview
+ $('#skipDJ').hidden=false
  const done=(msg='',outcome=msg?'failed':'ended')=>{if(job===intro)stopIntro(msg,outcome)}
  const arm=ms=>{clearTimeout(job.timer);job.timer=setTimeout(()=>done('本次语音超时，已跳过。'),ms)}
- const voice=programVoice(job.lang,job.line),rate=Number($('#rate').value),scene=voiceScene(),isQwen=voice.startsWith('qwen:')
- const key=voiceKey(job.line,voice,rate,scene)
+ const voice=programVoice(job.lang,job.line),scene=voiceScene(),isQwen=voice.startsWith('qwen:')
+ const key=voiceKey(job.line,voice,scene)
  const cached=preIntro?.key===key?preIntro:null
  if(cached){
   preIntro=null
   job.controller.signal.addEventListener('abort',()=>cached.controller.abort(),{once:true})
- }else if(!job.preview)clearPreIntro()
+ }else clearPreIntro()
  // Long clips may wait for a queued request, model startup and local verification.
  arm(isQwen&&job.line.length>120?175000:job.lead?14000:isQwen?40000:6000)
  if(isQwen&&!cached?.done)$('#voiceState').textContent='正在合成 Qwen 语音…'
@@ -2944,7 +2922,7 @@ async function beginIntro(){
    ])
   }
   if(!audioData){
-   const res=await fetch('/voice',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({line:job.line,voice,rate,scene}),signal:job.controller.signal})
+   const res=await fetch('/voice',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({line:job.line,voice,scene}),signal:job.controller.signal})
    if(res.status===503)return done('中文语音合成失败，已跳过这句，保留所选声线。')
    if(res.status===400)return done('已跳过无可朗读内容的语音。')
    if(!res.ok)throw Error()
@@ -2952,13 +2930,9 @@ async function beginIntro(){
   }
   const {engine,blob}=audioData
   if(job!==intro||(job.trackToken!=null&&job.trackToken!==token))return
-  $('#voiceState').textContent=engine==='say-fallback'?'Qwen 暂不可用，已回退系统语音':job.preview?(engine==='qwen'?'本机 Qwen 语音试听中':'Mac 系统语音试听中'):''
+  $('#voiceState').textContent=engine==='say-fallback'?'Qwen 暂不可用，已回退系统语音':''
   job.url=URL.createObjectURL(blob)
   job.clip=new Audio(job.url)
-  if(engine==='qwen'&&voice==='qwen:serena'){
-   job.clip.preservesPitch=true
-   job.clip.onloadedmetadata=()=>{if(job===intro)job.clip.playbackRate=chineseSpeed(job.line,job.clip.duration,rate)}
-  }
   connectDj(job)
   job.clip.onended=()=>done()
   job.clip.onerror=()=>done('无法播放语音。')
@@ -2969,7 +2943,7 @@ async function beginIntro(){
   await job.clip.play()
   if(job===intro&&job.opening)markOpening('voice')
   if(job===intro)job.onAir?.()
-  if(job===intro&&!job.preview){
+  if(job===intro){
    voicing=true
    if(job.display&&(job.lead||job.trackToken!=null))showHostBubble(job.line,job.display)
    else if(job.display||(!job.chat&&job.trackToken==null))speakBubble(job.display||job.line)
@@ -2978,15 +2952,13 @@ async function beginIntro(){
   if(job!==intro||(job.trackToken!=null&&job.trackToken!==token))return
   if(job.lead&&err?.name==='NotAllowedError')return done('需要点击播放','blocked')
   if(location.protocol==='http:')return done('本机播报暂时不可用，保留文字。')
+  if(voice!=='qwen:aiden'||/[一-鿿]/.test(job.line))return done('请通过桌面电台使用中文播报。')
   const synth=window.speechSynthesis
-  const langRe=voice==='qwen:aiden'?/^en/i:/^zh/i
-  const allLocal=synth?.getVoices().filter(v=>v.localService&&langRe.test(v.lang))||[]
-  const local=voice==='qwen:aiden'?[...allLocal.filter(v=>/^en/i.test(v.lang)),...allLocal.filter(v=>!/^en/i.test(v.lang))]:allLocal
-  if(!local.length)return done('本机语音不可用，已跳过。')
+  const local=synth?.getVoices().find(v=>v.localService&&/^en/i.test(v.lang))
+  if(!local)return done('本机语音不可用，已跳过。')
   const u=job.utter=new SpeechSynthesisUtterance(job.line)
-  const hint=({ting:'tingting',mei:'meijia',reed:'reed','qwen:serena':'tingting','qwen:aiden':'reed'})[voice]||'tingting'
-  u.voice=local.find(v=>v.name.toLowerCase().includes(hint))||local[0]
-  u.lang=u.voice.lang;u.rate=rate/190;u.onend=()=>done();u.onerror=()=>done('本机朗读失败。')
+  u.voice=local
+  u.lang=u.voice.lang;u.onend=()=>done();u.onerror=()=>done('本机朗读失败。')
   $('#voiceState').textContent='使用浏览器本地声音'
   arm(job.line.length>120?65000:45000);job.duck=true;mix();synth.speak(u)
  }
@@ -4075,7 +4047,7 @@ $('#health').onclick=async()=>{
  try{
  const d=await (await fetch('/events')).json()
  const log=d.events.map(x=>new Date(x.time).toLocaleTimeString()+' '+(stages[x.stage]||x.stage)+' · '+(outcomes[x.result]||x.result))
- box.textContent=['Raven FM 4.0.1 · '+(d.blocked?'本机已暂停':'未暂停'),'本次服务实际收到 -460 共 '+Number(d.blocked)+' 次','本页拦下 '+held+' 次播放请求',...log.slice(-8),...(!log.length?['当前还没有接口记录。']:[])].join('\n')
+ box.textContent=['Raven FM 4.0.2 · '+(d.blocked?'本机已暂停':'未暂停'),'本次服务实际收到 -460 共 '+Number(d.blocked)+' 次','本页拦下 '+held+' 次播放请求',...log.slice(-8),...(!log.length?['当前还没有接口记录。']:[])].join('\n')
  }catch{box.textContent='本机服务未连接。请通过启动电台.command 打开。'}
  box.textContent+='\n\n本页播放记录（刷新清空）\n'+(playback.join('\n')||'暂无记录，先播放一首歌。')
 }

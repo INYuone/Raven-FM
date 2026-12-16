@@ -112,19 +112,21 @@ def main():
                 raise ValueError("invalid request")
 
             chinese = language == "chinese"
-            if chinese:
+            design = model.config.tts_model_type == 'voice_design'
+            if design or chinese:
                 import mlx.core as mx
-                mx.random.seed(20261214)
+                mx.random.seed(42 if design else 20261214)
+            generate = model.generate_voice_design if design else model.generate_custom_voice
             chunks = []
             sr = default_sr
-            for result in model.generate_custom_voice(
+            for result in generate(
                 text=text,
-                speaker=speaker,
+                **({} if design else {"speaker": speaker}),
                 language=language,
                 instruct=instruct,
-                temperature=0.38 if chinese else 0.65,
-                top_p=0.8 if chinese else 0.9,
-                repetition_penalty=1.1,
+                temperature=0.75 if design else (0.38 if chinese else 0.65),
+                top_p=0.8 if chinese and not design else 0.9,
+                repetition_penalty=1.08 if design else 1.1,
                 max_tokens=min(600, int(speech_bounds(text)[1] * 12.5) + 12),
                 verbose=False,
             ):
