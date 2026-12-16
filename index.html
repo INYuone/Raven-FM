@@ -2225,7 +2225,7 @@ function draftShow(candidateIndices,side='first',greetedRecently=false,ticket=nu
   episode,
   candidates:candidateIndices.map(i=>publicTrackPayload(i,en)),
   greetedRecently,
-  ...(memoryOn()?{recentChat:recentChatTurns()}:{}),
+  ...(memoryOn()?{recentTracks:recentPublicTracks.slice()}:{}),
   ...hostHistory(),
   usePortrait:$('#useCloud').checked,useMemory:$('#useMemory').checked
  }
@@ -2514,18 +2514,19 @@ async function presentSegment(segments,lang,id){
  }
 }
 let lastSpokenPos=-1,lastTrackOutcome='',silentStreak=0,lastChatBridgeAt=0
-function recentChatTurns(){
- const cutoff=stamp()-900000
- return turns
-  .filter(t=>t&&!t.broadcast&&(t.role==='user'||t.role==='assistant')&&typeof t.text==='string'&&(t.time||0)>=cutoff)
-  .slice(-2)
-  .map(t=>({role:t.role,text:t.text.replace(/\s+/g,' ').trim().slice(0,80)}))
-  .filter(t=>t.text)
+const recentPublicTracks=[]
+function rememberPublicTrack(i){
+ const s=tracks[i]
+ if(!memoryOn()||!s||(!s.id&&i>=3))return
+ const {title,artist}=publicTrackPayload(i,false)
+ if(!title)return
+ recentPublicTracks.push({title,artist})
+ if(recentPublicTracks.length>4)recentPublicTracks.shift()
 }
 function hasFreshChat(){
  if(!memoryOn())return false
  const cutoff=stamp()-300000
- return turns.some(t=>t&&!t.broadcast&&t.role==='user'&&typeof t.text==='string'&&(t.time||0)>lastChatBridgeAt&&(t.time||0)>=cutoff)
+ return turns.some(t=>t&&!t.ephemeral&&!t.broadcast&&t.role==='user'&&typeof t.text==='string'&&(t.time||0)>lastChatBridgeAt&&(t.time||0)>=cutoff)
 }
 function hostCurrent(){
  paintHost()
@@ -2744,7 +2745,7 @@ function prefetchNextIntro(){
    weekday:tInfo.weekday,timeText:tInfo.timeText,
    episode:currentEpisode||detectEpisode(order,now,stationIdx),
    prev:prevInfo,
-   ...(memoryOn()?{recentChat:recentChatTurns()}:{}),
+   freshChat,
    track:publicTrackPayload(nextIdx,en),
    ...hostHistory(),
    usePortrait:$('#useCloud').checked,useMemory:$('#useMemory').checked
@@ -3016,6 +3017,7 @@ function syncLink(){
  }).catch(()=>{})
 }
 function endPage(){
+ recentPublicTracks.length=0
  resetBrain();releaseLink()
  chatEpoch++;chatAbort?.abort();chatAbort=null
  composing=chatThinking=false
@@ -4986,7 +4988,7 @@ $('#addMemBtn').onclick=async()=>{
  }
 }
 $('#useMemory').checked=get('useMemory',true)
-$('#useMemory').onchange=e=>{dismissQuestion();renderChat();save('useMemory',e.target.checked);resetListener();cancelShowDrafts();refreshSignals().then(offer)}
+$('#useMemory').onchange=e=>{dismissQuestion();renderChat();save('useMemory',e.target.checked);recentPublicTracks.length=0;lastChatBridgeAt=stamp();resetListener();cancelShowDrafts();refreshSignals().then(offer)}
 $('#questionCue').checked=get('questionCue',true)
 $('#questionCue').onchange=e=>{
  save('questionCue',e.target.checked)
@@ -5073,6 +5075,7 @@ function capture(){
  session.progress=true;trace(session.auto?'自动接播已推进 1 秒':'播放已推进 1 秒')
  }
  if(session.seconds>=2&&!session.counted){
+ rememberPublicTrack(ix)
  session.counted=true;let b=entry(ix);const prevLast=b.last||0;b.plays++;b.last=stamp()
  if(session.manual&&!session.auto&&prevLast&&stamp()-prevLast<86400000){b.repeat=(b.repeat||0)+1;lastTrackOutcome='replayed';recordBehavior('repeat',ix,{playId:session.playId})}
  recent=[name(),...recent.filter(x=>x!==name())].slice(0,40);save('recent',recent);persist()

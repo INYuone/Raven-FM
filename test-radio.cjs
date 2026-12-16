@@ -1305,7 +1305,7 @@ console.log('PASS Kuro question timing, volume, silent cue and chat click')
  assert.equal(liveCalls[0].allowSilence,false)
  assert.equal(liveCalls[0].prev.outcome,'skipped')
  assert.equal(liveCalls[0].silentStreak,1)
- assert.equal(liveCalls[0].recentChat.at(-1).text,'Just finished a long meeting')
+ assert(liveCalls[0].freshChat&&!liveCalls[0].recentChat&&!JSON.stringify(liveCalls[0]).includes('long meeting'))
  // AI chose silence: hostCurrent must stay completely silent and increment silentStreak
  ix=1;session={running:true,hostSeen:false}
  const beforeSeq=hostSequence

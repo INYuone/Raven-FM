@@ -16,9 +16,9 @@ const personal={称呼:'听众',城市:'测试',交流习惯:'安静',音乐记�
 const deps={memory,personal,cloud:{cachedPortrait:()=>({gptSummary:{styles:['民谣']}})},conditions:{peek:()=>({zh:'有雨'})}}
 const input={mode:'bridge',track:{title:'测试歌曲',tags:[]},prev:{tags:[]},scenes:['工作'],allowWeather:true,position:'mid',hour:13}
 const host=buildContext('/host',input,deps,now)
-assert.deepEqual(host.listener.topics,['这周在忙工作'])
+assert.deepEqual(host.listener.topics,['近期在工作'])
 assert(!host.listener.musicMemory&&!host.realWeather)
-assert(buildHostPrompt(host).includes('这周在忙工作'))
+assert(buildHostPrompt(host).includes('近期在工作'))
 assert(!buildHostPrompt(host).includes('露营'))
 assert(buildContext('/host',{...input,track:{title:'纸船'}},deps,now).listener.musicMemory)
 assert(!buildContext('/host',{...input,recentMemory:true},deps,now).listener.topics)
@@ -28,3 +28,25 @@ assert(!off.memory&&!off.profile&&!off.listener.topics&&!off.listener.musicMemor
 assert.equal(localContext(personal,{}).song,'纸船')
 assert.equal(buildContext('/chat',{q:'天气',allowWeather:true},deps).realWeather.zh,'有雨')
 console.log('PASS scoped programme, memory controls, song match, expiry and multi-day learning')
+
+personal.音乐品味='爵士'.repeat(120)
+personal.日常与情境='工作时听钢琴'
+memory.addDialog('刚开会，绝密项目代号','好累吧',now)
+const chatContext=buildContext('/chat',{history:[{text:'重复'}],q:'你好'},deps,now)
+assert.equal(chatContext.history.length,2)
+assert.equal(chatContext.listener.taste.length,240)
+assert(!chatContext.profile)
+const privateInput={...input,history:chatContext.history,recentChat:chatContext.history,recentDialog:chatContext.history,freshChat:true,recentTracks:[{title:'纸船',id:'隐私编号'}]}
+const bridge=buildContext('/host',privateInput,deps,now)
+assert.deepEqual(bridge.scenes,['工作'])
+assert(!bridge.profile&&!bridge.memory&&!bridge.listener.taste&&!bridge.recentTracks)
+const show=buildContext('/host',{...privateInput,mode:'show',candidates:[input.track,input.track]},deps,now)
+assert.equal(show.listener.taste.length,90)
+assert(show.profile&&show.memory)
+assert(buildHostPrompt(show).includes('纸船'))
+for(const c of [show,bridge]){
+ assert.doesNotMatch(buildHostPrompt(c),/绝密|好累吧|隐私编号/)
+ const isolated=buildContext('/host',{...c,useMemory:false},deps,now)
+ assert(!isolated.scenes&&!isolated.listener.topics&&!isolated.recentTracks&&!isolated.recentChat&&!isolated.recentDialog)
+}
+console.log('PASS chat history deduplication, show and bridge minimization')

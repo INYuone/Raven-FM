@@ -1,5 +1,12 @@
 import {listenerSummary} from './profile.mjs'
 
+// Broadcast only a bounded vocabulary, never a quotation from a private turn.
+const states=['咖啡','阅读','寒冷','下雨','散步','工作','学习','通勤','休息','疲惫','开心','低落','放空','失眠','独处','运动','做饭','夜晚','温暖','想家']
+function statusTags(text,avoid){
+ const normalized=text.replace(/好累|有点累|累了/g,'疲惫').replace(/开会|加班|meeting/gi,'工作').replace(/睡不着/g,'失眠')
+ return states.filter(tag=>normalized.includes(tag)&&!avoid?.includes(tag)).slice(0,2)
+}
+
 const day=86400000
 const normalize=s=>String(s||'').trim().toLowerCase()
 const songTitle=story=>{
@@ -30,23 +37,35 @@ export function localContext(personal,state,now=Date.now()){
 export function buildContext(route,data,{memory,cloud,personal,conditions},now=Date.now()){
  const chat=route==='/chat',enabled=data.useMemory!==false
  const listener=listenerSummary(personal)
- if(!chat)delete listener.city
+ const bridge=route==='/host'&&data.mode==='bridge'
+ if(!chat){
+  delete listener.city
+  for(const key of ['taste','routine']){
+   if(bridge||!listener[key])delete listener[key]
+   else listener[key]=listener[key].slice(0,90)
+  }
+ }
  const out={...data,listener,profile:undefined,memory:undefined,realWeather:undefined}
- if(data.usePortrait!==false)out.profile=cloud.cachedPortrait()?.gptSummary
+ const musicQuery=!chat||/歌|听|音乐|放|曲|推荐|换|来点|爵士|摇滚|play|music|song/i.test(data.q||'')
+ if(!bridge&&musicQuery&&data.usePortrait!==false)out.profile=cloud.cachedPortrait()?.gptSummary
  if(chat&&data.allowWeather===true&&/天气|气温|下雨|下雪|几度|weather/i.test(data.q||'')){
   out.realWeather=conditions.peek(personal.城市.replace(/市$/,''))||undefined
  }
  delete out.recentDialog
  delete out.topics
- if(!enabled)delete out.recentChat
+ delete out.recentChat
+ if(!chat)delete out.history
+ if(!enabled||data.mode!=='show')delete out.recentTracks
+ if(!enabled&&!chat)delete out.scenes
  if(chat&&enabled)out.history=memory.getRecentDialog(now,8).map(({role,text})=>({role,text}))
  if(!enabled){delete listener.musicMemory;return out}
  const state=memory.get(now)
  const h=Number.isInteger(data.hour)?data.hour:new Date(now).getHours()
  const slot=h<6||h>=21?3:h<10?0:h<17?1:2
- out.memory=memory.summaryForGpt(now,{slot,scene:data.scene,consecutiveSkips:data.consecutiveSkips})
+ const summary=memory.summaryForGpt(now,{slot,scene:data.scene,consecutiveSkips:data.consecutiveSkips})
+ if(!bridge)out.memory=summary
  const signals=localContext(personal,state,now)
- listener.observedStyles=signals.styles.filter(tag=>!out.memory.longTermDislikes.some(s=>s.includes(tag)))
+ if(!bridge)listener.observedStyles=signals.styles.filter(tag=>!summary.longTermDislikes.some(s=>s.includes(tag)))
  const topics=(state.topics||[]).filter(t=>t.expiresAt>now)
  if(chat){
   listener.topics=topics.map(t=>t.text)
@@ -60,6 +79,17 @@ export function buildContext(route,data,{memory,cloud,personal,conditions},now=D
  const sharedScene=/(工作|写作|阅读|加班|跑步|学习|通勤|散步|睡觉|放松|休息|咖啡|运动)/
  const sceneHints=hints.flatMap(x=>[x,x.match(sharedScene)?.[0]].filter(Boolean))
  const recent=topics.reverse().find(t=>sceneHints.some(x=>t.text.includes(x)))
- if(!listener.musicMemory&&recent&&!data.recentMemory)listener.topics=[recent.text]
+ if(!listener.musicMemory&&recent&&!data.recentMemory){
+  const [tag]=statusTags(recent.text,listener.avoid)
+  if(tag)listener.topics=['近期在'+tag]
+ }
+ if(route==='/host'){
+  const fresh=!bridge||data.freshChat===true
+  const last=fresh?memory.getRecentDialog(now,2).find(t=>t.role==='user'&&now-t.at<(bridge?5:15)*60000):null
+  const tags=Array.isArray(data.scenes)?data.scenes.filter(tag=>states.includes(tag)&&!listener.avoid?.includes(tag)):[]
+  const relevant=tags.length?tags:last?statusTags(last.text,listener.avoid):[]
+  out.scenes=fresh?relevant.slice(0,bridge?2:1):[]
+  if(out.scenes.length&&last)delete listener.topics
+ }
  return out
 }
