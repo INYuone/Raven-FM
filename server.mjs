@@ -2,15 +2,18 @@ import {renderVoiceWithMeta,qwenReady,warmupVoice,shutdownVoice} from './voice.m
 import {vault} from './vault.mjs'
 import {createPortraitStore} from './portrait.mjs'
 import {createMemoryStore,safeDialog} from './memory.mjs'
-import {research} from './stories.mjs'
 import http from 'node:http'
 import {readFileSync,appendFileSync,statSync,writeFileSync} from 'node:fs'
 const clips=new Map(['meow','purr'].map(kind=>{
  const path='/kuro-'+kind+'.mp3'
  return [path,readFileSync(new URL('.'+path,import.meta.url))]
 }))
+for(let i=1;i<=5;i++){
+ const path='/skip-en/'+i+'.wav'
+ try{clips.set(path,readFileSync(new URL('.'+path,import.meta.url)))}catch(err){if(err.code!=='ENOENT')throw err}
+}
 const page=readFileSync(new URL('index.html',import.meta.url))
-import {acquireRadio,shutdownRadio,ready,engines,program,chat,opening,host as djHost} from './dj.mjs'
+import {acquireRadio,shutdownRadio,ready,engines,chat,host as djHost} from './dj.mjs'
 import {interview,readProfile} from './profile.mjs'
 import {weatherService} from './weather.mjs'
 const conditions=weatherService()
@@ -59,7 +62,7 @@ function send(status,data){res.writeHead(status,{'Content-Type':'application/jso
 if(req.headers.host!==host)return send(403,{})
 if(req.method==='GET'&&clips.has(req.url)){
  const clip=clips.get(req.url)
- res.writeHead(200,{'Content-Type':'audio/mpeg','Content-Length':clip.length})
+ res.writeHead(200,{'Content-Type':req.url.endsWith('.wav')?'audio/wav':'audio/mpeg','Content-Length':clip.length})
  return res.end(clip)
 }
 if(req.url==='/'){res.writeHead(200,{'Content-Type':'text/html;charset=utf-8','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer','Cache-Control':'no-store'});return res.end(page)}
@@ -132,7 +135,7 @@ if(req.url.startsWith('/music/')&&isSameOriginJson){
  return cloud(req.url,send,undefined,req.headers['x-radio-tab'])
 }
 
-if((!['/dj','/chat','/voice','/opening','/host'].includes(req.url))||!isSameOriginJson)return send(403,{})
+if((!['/chat','/voice','/host'].includes(req.url))||!isSameOriginJson)return send(403,{})
 
 try{
 const data=await readJson(req,req.url==='/voice'?2048:64000)
@@ -188,23 +191,13 @@ if(req.url==='/chat'){
  const hasChanges=memoryChanges&&(memoryChanges.applied.length||memoryChanges.replaced.length||memoryChanges.deleted.length)
  return send(200,hasChanges?{...reply,savedMemories,memoryChanges}:reply)
 }
-if(req.url==='/opening'){
- const resData=await opening(enriched,controller.signal)
- if(controller.signal.aborted||res.destroyed)return
- return send(200,resData)
-}
 if(req.url==='/host'){
  const owner=memory.activeAccount(),epoch=memory.dialogEpoch()
- const sources=enriched.mode==='show'||data.offline?[]:await research(enriched)
- if(controller.signal.aborted||res.destroyed)return
  const resData=await djHost(enriched,controller.signal)
  if(owner!==memory.activeAccount()||epoch!==memory.dialogEpoch())return send(409,{})
- if(sources.length)resData.sources=sources
  if(controller.signal.aborted||res.destroyed)return
  return send(200,resData)
 }
-const plan=await program(enriched,controller.signal)
-send(200,{plan})
 }catch(e){send([400,401,409,413,503,504].includes(e.status)?e.status:502,{})}
 }).listen(port,'127.0.0.1',()=>{
  console.log('暮湾电台 http://'+host)

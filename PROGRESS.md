@@ -1,4 +1,63 @@
 # 交接记录 2026-12-16
+## 2026-12-17 活人感诊断与第一步方案
+- 只读诊断，未改代码。产出 PLAN-KNOW-ME.md 交给开发 agent。
+- 发现：radio-events.jsonl 只是网易云诊断日志，不含歌名；行为事件只存曲目 key；记忆分散在 default 与登录账号两个分区。
+- 模拟：npm test 104 项 PASS（代码未改动）。浏览器与联网：本轮未进行。
+## 2026-12-17 本地英文吐槽与串场恢复
+- npm test 通过 104 项。另用模拟音频保留正式播报逻辑复核连续三次切歌、下一首后返回、点播。
+- 本地 Qwen Aiden 生成五条 WAV，临时服务逐字节核对，静音 Chrome 五条均触发播放。未做联网 WorkBuddy 端到端试听。
+## 2026-12-17 串场时效
+- npm test 103 项通过。独立模拟实际等待 8 秒验证英文兜底及迟到响应隔离。浏览器与联网语音未实测。
+## 2026-12-17 英文每首串场
+- 模拟 npm test 102 项通过，含进度前后拖动、拖到结尾、连续三次下一首、迟到请求隔离和末曲。额外模拟重复文案后补生成及下一首预取通过。
+- 浏览器和真实联网音频未验收。
+## 2026-12-17 两种模式共享手选画面
+- 取消节目、点歌、翻面和恢复队列的自动换景。保留频道选曲和独立播放队列。
+- 模拟验收通过 npm test，覆盖旧队列兼容、换景不影响播放、工作需求选曲、节目翻面。
+- 浏览器验收通过。独立 Chrome 配置下用本地页面副本点击五个画面、往返两种模式，关闭后重启仍保留时光列车。
+- 未进行联网点歌或真实音频试听。
+## 4.1.4 事件驱动串场 · 2026-12-17
+- 改动：升级 `dj-persona.md`（Kuro 性格、3 句中英对称语感样本与不频繁叫名字）；`context.mjs` 向 `/host` 透传已缓存 `realWeather`（开启天气时）及向 `bridge` 透传 5 分钟内最近 1 句非敏感用户聊天 `lastChat`（关闭记忆/涉密词/show/publicBridge 仍隔离），并修复 `localContext` 将「允许安静」误判为 `quiet: true` 导致 `strictQuiet()` 长期锁死中段串场与切歌短句的问题；`dj.mjs` 新增 `bridgeEventLine` 以“刚发生的事”驱动串场并明确开场/串场谁选的歌；`index.html` 在 `hostInputs` 透传 `allowWeather`，`prefetchBridge` 在 `smart` 模式下加 `hasEvent` 事件门控，并在 `hostCurrent` 中接入 5 句切歌固定短句轮换（任意手动切下一首均触发，下一首已有串词时停顿 350ms 顺接，无串词时单独说完）。
+- 验收：
+  - 模拟：`npm test` 全部 PASS（含 `lastChat`/`realWeather` 连通与隔离、`bridgeEventLine`、开场选歌归属与 `4.1.4 skip quip rotation and bridge handoff`）。
+  - 联网对比实验：轻量实验目录内用 `deepseek-v4.1-flash`（low）实测开场、切歌、聊天承接、整点陪伴，3～10s 产出自然 Kuro 口语。
+  - 浏览器实机播放：本轮未启动浏览器实机试听，待下次开播验收。
+
+## 4.1.4 · 2026-12-17
+模拟 npm test 98 项 PASS，语音质量测试 2 项 PASS。本机同一进程先后合成 Aiden 和 Serena WAV，均返回 qwen。模型下载哈希核验通过。未做浏览器试听或联网节目测试。
+
+## 4.1.3
+- 问题：WorkBuddy 智能模式下「仅第 1 首说话、中段与末曲基本静默」。根因：WebSearch 串场失败即整首报错被前端静默吞掉；allowSilence 默认 true 导致 Kuro 几乎每首选留白；prefetchNextSide 在第 4 首就抢先启动下期 B 面预策划，堵死第 5、6 首串场；bridge 撞 409 后 session.bridgeAttempt 锁死永不重试；buildChatPrompt 漏掉 listenerScenes 白名单导致 WorkBuddy 输出白名单外场景词被滤空。
+- 修改（dj.mjs）：
+  - `generate()` 抽出 `runSubprocess` 局部辅助函数；WebSearch 路径先用 `Math.min(timeout,25000)` 紧凑超时尝试，失败时（非 401/abort）自动回退 `lanes[channel].ask(buddyPrompt(prompt,outputSchema))` 常驻通道，再回退 `--tools ''` 一次性调用，用同一份 `validateResult` 校验。
+  - `bridgePrompt()` 将 `allowSilence` 引导文案从统一「听众选择了每首都聊」改为按原因分化：outro →「这是本期最后一首歌，用 1～2 句自然收尾」；silentStreak≥2 →「已经安静放了几首歌了，自然接 1～2 句」；每首模式 → 保留原句；allowSilence=true →「有想聊的音乐细节…确实没什么想说再返回 silent」。
+  - `publicBridge()` 补传 `position`，让 WebSearch 路径也能拿到 outro 引导。
+  - `buildChatPrompt()` small 分支与正常分支统一补上 `listenerScenes.join('、')` 白名单。
+- 修改（index.html）：
+  - allowSilence 计算：`cadence!=='1'&&(wantsQuiet()||!(silentStreak>=2||pos==='outro'))`，连续静默 ≥2 首或末曲时强制 false，但 wantsQuiet() 为真时保持 true（尊重安静偏好）。
+  - prefetchNextSide 触发时机从 `order.length-3` 改为 `order.length-2`；抽出 `sideDue()` 辅助函数，在 `prefetchNextIntro` 各出口（末曲/cadence 早退/AI 行命中/bridge 不需要）统一检查；bridge 待发或退避中不触发，确保末曲串场优先于下期 B 面预策划。
+  - bridge `/host` 收到 409 时：首次 409 清空 `session.bridgeAttempt`、设 `bridgeRetryAt=Date.now()+6000`；退避到期后 `prefetchNextIntro` 自然补发一次；重试仍 409 则锁死 `bridgeAttempt` 不再重试。
+  - `resetListener()` 与 `updateScene()` 均重置 `session.bridgeRetryAt=0`。
+  - 拆分 `strictQuiet()`（仅档案 `djSignals.quiet` 明确要求安静）与 `wantsQuiet()`（深夜 23:00–06:00 / 专注 / 森林工作室）：深夜与专注不再在 `prefetchNextIntro()` / `hostCurrent()` / `shouldSpeak()` / `prepareBackground()` 中一刀切硬静音，改为拉高留白阈值（连续 3 首或末曲托底开口），且不再拦截手动「每三首 / 每首」档位或已生成的深夜串场。
+- 测试（test-dj.mjs +3 组，test-radio.cjs +3 组）：
+  - 后端：buildChatPrompt 双分支包含 listenerScenes 白名单；bridgePrompt 四种引导文案（outro/streak/every/free）；publicBridge 传 position 且隔离听众数据。
+  - 前端：6 首节目 smart 模式下白天 silentStreak≥2 或末曲 allowSilence=false、深夜/专注（wantsQuiet=true, strictQuiet=false）在 silentStreak=2 保留留白而 silentStreak=3 托底开口且缓存串场正常播报、仅 strictQuiet 时跳过串场；播到第 4 首不触发 prefetchNextSide、第 5 首先完成末曲 bridge 再启动 B 面；bridge 首次 409 清空 attempt 并设退避、退避后补发一次、二次 409 锁死。
+- 回归：`npm test` 全部 PASS（后端 98 项含新增 3 组，前端全部 PASS 含新增 3 组）。未联网实听验证。
+- 未改动：4.1.2 英文 Velvet Prince seed 77 / 中文清亮猫步 seed 42 音色参数、`#welcome15` 开场问候流程、WebSearch publicPrompt 隐私隔离。
+
+## 4.1.2
+- 问题：4.1.1 新英文音色实际放入长英文主持稿时明显偏慢。复现：44 词开场在 Velvet Prince 原指令 + seed 77 下 20.88 秒（135 词/分，停顿 6.79 秒），旧 Grain 同文本 15.76 秒（179 词/分）。
+- 原因：原指令强调圆润松弛、只写 “Moderate, relaxed”，未约束速度与停顿；VoiceDesign 将其读成慢速拖腔，seed 77 进一步放慢。
+- 修正：`englishStyle` 改为要求约 165 词/分、句间停顿短于四分之一秒、禁止拖音与长静音；音色描述、seed 77、中文与设置不变。
+- 验证：同 44 词开场降至 16.96 秒（166 词/分，停顿 4.67 秒），接近旧 Grain 的 15.76 秒；参考聊歌句 6.32 秒（原验收版 6.24 秒）、新串场句 7.52 秒、较长预告句 7.68 秒、傲娇短句 4.32 秒（原验收版 4.08 秒）。
+- 回归与线上：`npm test` 93 项 PASS，`test-voice-quality.py` 2 项 PASS；重启 8786 端口服务后，线上 `/voice` 五段英文（四句测试台词与 44 词开场）均返回 `X-Voice-Engine: qwen`，并与新指令 seed 77 基准 WAV 逐字节一致；中文仍返回 qwen，代码中的中文指令与种子 42 未改动。页面版本 4.1.2。
+- 代码瘦身（零体验退化）：按四阶段删除已无调用的旧链路，保留开场问候卡片 `#welcome15`、`/host mode:'show'` 的 `opening`、`mode:'lead'` 的 `draftLead` 兜底与语音预合成。
+  - 阶段 1：移除 `/opening` 路由及 `openingSchema`、`buildOpeningPrompt()`、`validateOpening()`、`opening()`；移除前端 `openingScript()`、`briefSegment()`、`announce()`、`const draftTheme` 与 `#hostText`（HTML、样式及开关）；`/voice` 去掉 `scene` 与 `speaker` 占位（`voice.mjs`、`qwen-tts-worker.py`、前端 `voiceKey()`）。
+  - 阶段 2：`expandShow()` 与 `validateHostShow()` 只接受 4.1.0 的 `{showTitle,episodeId,order,opening}`，输出统一 `items`（仅首曲 `speak:true` 带开场，其余 `speak:false, lines:[]`）；`validateHostBridge()` 移除旧 `{line, zh}` 兼容，统一 `{speak, lines}`；聊天提示词收敛为一份精炼通用的 `buildChatPrompt()`，删除 `buddyPrompt()` 的二次重写分支，非求歌闲聊裁剪 `songs` 前移到 `buildChatPrompt()`。
+  - 阶段 3：`compose()` 删除 `/dj` else 分支，AI 开启且候选 ≥2 时统一走 `/host mode:'show'`（`#voice` 关闭时仍正常编排并显示开场文字，但不合成语音；失败仍保留本地 5 首兜底）；移除 `/dj` 路由、`program()` 与 `buildPrompt()`。
+  - 阶段 4：`albumStory()` 迁入 `discovery.mjs` 并删除 `stories.mjs`；`server.mjs` 移除 `research` 导入/调用与 `sources`；`cloud.mjs` 移除 `interviewStory`，合并 `/music/notes/:id` 与 `/music/background/:id` 的 `songDetail()` 查询；`package.json`、`package-lock.json` 移除顶层 `xml2js` 依赖（保留 `NeteaseCloudMusicApi` 及其内部依赖）。
+  - 验证：`npm test` 92 项 PASS（删除旧链路对应测试后较原 93 项少 1 项），`test-voice-quality.py` 2 项 PASS；隔离端口 18786 + 静音无头 Chrome（独立临时 profile 与记忆路径，未动 8786）冒烟：开场卡片 `#welcome15`、猫叫与 `/voice` qwen 预合成、点击开播、切歌、注入带 id 曲目的歌曲资料弹窗、聊天、手动「Kuro 编排」均正常，0 未捕获异常、0 `console.error`（仅有既有 `/favicon.ico` 403 与一次手动编排撞后台草稿的 `/host` 409）。`repeat_today` 当天重复打开与首次无上期节目时按既有逻辑不注入天气开场文案，属原设计未改动；本轮未联网验证真实 Codex/WorkBuddy 生成。
+
 ## 4.1.1
 - 英文音色：`voice.mjs` 的 `englishStyle` 换为调音台「沉声小少爷 Velvet Prince」，并让 Qwen worker 请求透传 `seed`；英文固定种子 77，中文仍为 `kuroStyle` 与种子 42，采样参数、原速与设置项不变。
 - 种子取舍：同指令下 42/101/123 在长短句上表现波动较大（42 的短句偏尖），77 在三句参考台词与五句常用英文台词上音高、明亮度更稳定，故固定 77。

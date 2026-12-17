@@ -31,8 +31,9 @@ export function learnedStyles(events=[],now=Date.now()){
   .sort((a,b)=>b[1].score-a[1].score).slice(0,3).map(([tag])=>tag)
 }
 export function localContext(personal,state,now=Date.now()){
+ const style=(personal.交流习惯||'').trim()
  return {song:songTitle(personal.音乐记忆),styles:learnedStyles(state.behaviors?.events,now),
-  quiet:/少说|安静|少聊|只听歌/.test(personal.交流习惯||'')&&!/不想安静|不要安静/.test(personal.交流习惯||'')}
+  quiet:/少说|少聊|只听歌|保持安静|尽量安静|要安静|偏安静|喜欢安静|^安静$/.test(style)&&!/允许安静|可以安静|接受安静|不想安静|不要安静/.test(style)}
 }
 export function buildContext(route,data,{memory,cloud,personal,conditions},now=Date.now()){
  const chat=route==='/chat',enabled=data.useMemory!==false
@@ -49,7 +50,7 @@ export function buildContext(route,data,{memory,cloud,personal,conditions},now=D
  const out={...request,listener,profile:undefined,memory:undefined,realWeather:undefined}
  const musicQuery=!chat||/歌|听|音乐|放|曲|推荐|换|来点|爵士|摇滚|play|music|song/i.test(data.q||'')
  if(!bridge&&musicQuery&&data.usePortrait!==false)out.profile=cloud.cachedPortrait()?.gptSummary
- if(chat&&data.allowWeather===true&&/天气|气温|下雨|下雪|几度|weather/i.test(data.q||'')){
+ if(data.allowWeather===true&&personal.城市&&(!chat||/天气|气温|下雨|下雪|几度|weather/i.test(data.q||''))){
   out.realWeather=conditions.peek(personal.城市.replace(/市$/,''))||undefined
  }
  delete out.recentDialog
@@ -96,6 +97,9 @@ export function buildContext(route,data,{memory,cloud,personal,conditions},now=D
   const tags=Array.isArray(data.scenes)?data.scenes.filter(tag=>states.includes(tag)&&!listener.avoid?.includes(tag)):[]
   const relevant=tags.length?tags:last?statusTags(last.text,listener.avoid):[]
   out.scenes=fresh?relevant.slice(0,bridge?2:1):[]
+  if(bridge&&data.freshChat===true&&last&&!/绝密|机密|密码|口令|token|secret|api.?key|身份证|银行卡|手机号/i.test(last.text)){
+   out.lastChat=last.text.trim().slice(0,60)
+  }
   if(out.scenes.length&&last)delete listener.topics
  }
  return out

@@ -85,7 +85,7 @@ assert.equal((await noteApi('/music/notes/88',send)).status,429)
 assert.equal((await noteApi('/music/notes/12',send)).data.source,'local')
 console.log('PASS credits, record identity, metadata allowlist and pause')
 
-const {albumStory}=await import('./stories.mjs')
+const {albumStory}=await import('./discovery.mjs')
 const record36={id:36,name:'纸飞机',ar:[{name:'测试歌手'}],al:{id:123,name:'专辑'}}
 const album36={id:123,description:'《另一首》的灵感来自雨天。《纸飞机》的录音保留了第一遍的吉他声。'}
 assert.equal(albumStory(album36,record36).facts,'《纸飞机》的录音保留了第一遍的吉他声。')

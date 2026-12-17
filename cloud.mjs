@@ -1,7 +1,6 @@
-import {albumStory,interviewStory} from './stories.mjs'
 import {portrait,stripInternalCache} from './portrait.mjs'
 import {account} from './account.mjs'
-import {songList,analyze,trackInfo,credits} from './discovery.mjs'
+import {songList,analyze,trackInfo,credits,albumStory} from './discovery.mjs'
 export function gateway(load,record=()=>{},store,options={}){
  const session=account(store)
  const profileStore=options.profileStore||null
@@ -74,6 +73,11 @@ export function gateway(load,record=()=>{},store,options={}){
  if(method!=='song_url')note(stage,'ok')
  return response.body
  }
+ async function songDetail(target,timeout){
+ const data=await call('song_detail',{ids:target},timeout)
+ const song=data.songs?.find(s=>String(s.id)===target)
+ return song?.name?song:null
+ }
  const [action,target]=match[1].split('/')
  if(action==='search'){
  const data=await call('search',{keywords:query.trim(),type:1,limit:20})
@@ -144,13 +148,12 @@ export function gateway(load,record=()=>{},store,options={}){
   // Best effort only. Neither credentials nor lyric text leave this handler.
   // Three sequential lookups fit inside the player's 15-second budget.
   const lookupTimeout=4500
-  const data=await call('song_detail',{ids:target},lookupTimeout)
-  const song=data.songs?.find(s=>String(s.id)===target)
-  if(!song?.name)return fail(422,'无法核对歌曲')
+  const song=await songDetail(target,lookupTimeout)
+  if(!song)return fail(422,'无法核对歌曲')
   const info=trackInfo(song)
   const albumId=String(song.al?.id||song.album?.id||'')
-  let story=interviewStory(info)
-  if(!story&&!busy&&!blocked&&/^[1-9]\d{0,15}$/.test(albumId)){
+  let story=null
+  if(!busy&&!blocked&&/^[1-9]\d{0,15}$/.test(albumId)){
    try{
     const record=await call('album',{id:albumId},lookupTimeout)
     story=albumStory(record.album,song)
@@ -162,9 +165,8 @@ export function gateway(load,record=()=>{},store,options={}){
   return send(200,{...info,credits:credits(lyric.lrc?.lyric)})
  }
  if(action==='notes'){
- const data=await call('song_detail',{ids:target},3000)
- const song=data.songs?.find(s=>String(s.id)===target)
- if(!song?.name)return fail(422,'未取得对应歌曲的资料。')
+ const song=await songDetail(target,3000)
+ if(!song)return fail(422,'未取得对应歌曲的资料。')
  return send(200,trackInfo(song))
  }
  if(action==='lyric'){

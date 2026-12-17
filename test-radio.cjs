@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert')
-assert.doesNotMatch(fs.readFileSync('index.html','utf8'),/id=rate\b|id=preview\b|qwen:serena|chineseSpeed/)
+assert.doesNotMatch(fs.readFileSync('index.html','utf8'),/id=rate\b|id=preview\b|qwen:kuro|chineseSpeed/)
 const el={},noop=()=>{},ctx={fillRect:noop,fillText:noop,createLinearGradient:()=>({addColorStop:noop})}
 const songs=[{id:'101',title:'同名',artist:'A'},{id:'102',title:'同名',artist:'A'}]
 const env={URL,Blob,console,performance,localStorage:{getItem:k=>k==='bay.level'?'100':k==='bay.online'?JSON.stringify({songs,total:2}):null,setItem:noop},location:{protocol:'file:'},indexedDB:{open:()=>({})},window:{},setInterval:noop,document:{createElement:()=>({append:noop}),querySelector:s=>el[s]??={getContext:()=>ctx,paused:true,pause:noop,play:()=>Promise.resolve(),close:noop,replaceChildren:noop,append:noop}},assert,songs}
@@ -128,18 +128,43 @@ assert(musicProfile([{artist:'乙',fav:true}]).includes('乙'))
 ai.checked=true;offline=true;$('#taste').value='学习'
 fetch=async(path,options)=>{
  const body=JSON.parse(options.body)
+ assert.equal(path,'/host')
+ assert.equal(body.mode,'show')
  assert(!JSON.stringify(body).includes('secret-cookie'))
- return {ok:true,json:async()=>({plan:body.songs.map((_,i)=>({i,say:'开场'+i,reason:'推荐'}))})}
+ return {ok:true,json:async()=>({
+  showTitle:'测试节目',episodeId:'regular',
+  items:body.candidates.slice(0,Math.min(body.targetCount,6)).map((_,i)=>({i,speak:i===0,reason:'推荐',lines:i===0?[{text:'开场',pauseMs:0},{text:'继续听。',pauseMs:0}]:[]}))
+ })}
 }
 $('#cadence').value='1'
 await compose('读书',++token)
 assert.equal(lastProgram.source,'GPT 节目');assert.equal(active.length,3)
-advance(1);a.paused=false;a.onplaying();assert.equal($('#hostText').textContent,'开场1');stopIntro()
+assert.equal(lastProgram.rows[0].say,'开场')
+advance(1);a.paused=false;a.onplaying();stopIntro()
 const previous=lastProgram
 await compose('晚安',token-1);assert.equal(lastProgram,previous)
 fetch=async()=>({ok:false})
 await compose('晚安',++token);assert.equal(lastProgram.source,'本地节目')
 console.log('PASS local profile, program, stale response and offline fallback')
+{
+ const prevVoice=$('#voice').checked
+ $('#voice').checked=false
+ const paths=[]
+ fetch=async(path,options)=>{
+  paths.push(path)
+  if(path==='/host'){
+   const body=JSON.parse(options.body)
+   return {ok:true,json:async()=>({showTitle:'静音节目',items:body.candidates.slice(0,Math.min(body.targetCount,6)).map((_,i)=>({i,speak:i===0,lines:i===0?[{text:'静音开场',pauseMs:0},{text:'继续。',pauseMs:0}]:[]}))})}
+  }
+  return {ok:true,headers:{get:()=>''},json:async()=>({})}
+ }
+ await compose('静音',++token)
+ assert.equal(lastProgram.source,'GPT 节目')
+ assert(lastProgram.rows[0].say==='静音开场'&&lastProgram.rows.every(r=>r.aiShow))
+ assert(paths.includes('/host')&&!paths.includes('/voice'))
+ $('#voice').checked=prevVoice
+ console.log('PASS voice-off manual compose keeps show order and opening text without speech synthesis')
+}
 let release,requests=0
 fetch=()=>{requests++;return new Promise(done=>release=done)}
 const task=compose('测试',token)
@@ -201,7 +226,7 @@ fetch=async(url,opts)=>{
  voiceReqs.push({url,body:JSON.parse(opts.body)})
  return {ok:true,headers:{get:k=>k==='X-Voice-Engine'?'qwen':''},blob:async()=>new Blob(['RIFF'])}
 }
-$('#voice').checked=true;$('#speaker').value='qwen:kuro';$('#vol').value=65;$('#level').value=90
+$('#voice').checked=true;$('#speaker').value='qwen:serena';$('#vol').value=65;$('#level').value=90
 fm=true;ix=0;active=[{i:0,say:'第一首'},{i:1,say:'第二首串词'}];intro=null;a.paused=false;a.currentTime=5
 $('#cadence').value='smart'
 assert(!shouldSpeak(1,5,[0,1,2,3,4]))
@@ -211,20 +236,20 @@ assert.equal(voiceReqs.length,0)
 assert(shouldSpeak(0)&&shouldSpeak(3)&&!shouldSpeak(2))
 $('#cadence').value='0';assert(shouldSpeak(0)&&!shouldSpeak(3))
 $('#cadence').value='1';assert(shouldSpeak(1))
-assert.equal(programVoice('en'),'qwen:grain')
-assert.equal(programVoice('zh','Something familiar for those sleepy ears.'),'qwen:grain')
-assert.equal(programVoice(undefined,'Something familiar for those sleepy ears.'),'qwen:grain')
-assert.equal(programVoice('zh','Raven，给你换一首。'),'qwen:kuro')
-$('#speaker').value='qwen:grain'
-assert.equal(programVoice('zh'),'qwen:kuro')
-$('#speaker').value='qwen:kuro'
+assert.equal(programVoice('en'),'qwen:aiden')
+assert.equal(programVoice('zh','Something familiar for those sleepy ears.'),'qwen:aiden')
+assert.equal(programVoice(undefined,'Something familiar for those sleepy ears.'),'qwen:aiden')
+assert.equal(programVoice('zh','Raven，给你换一首。'),'qwen:serena')
+$('#speaker').value='qwen:aiden'
+assert.equal(programVoice('zh'),'qwen:serena')
+$('#speaker').value='qwen:serena'
 console.log('PASS cadence, suppressed prefetch, bilingual replay')
 prefetchNextIntro()
 prefetchNextIntro()
 assert.equal(voiceReqs.length,1)
 assert.equal(voiceReqs[0].url,'/voice')
 assert.equal(voiceReqs[0].body.line,'第二首串词')
-assert.equal(voiceReqs[0].body.scene,'雨天')
+assert(!('scene' in voiceReqs[0].body))
 await preIntro.promise
 assert(preIntro&&preIntro.done)
 // Switching track and running beginIntro consumes cache with 0 extra fetch calls
@@ -234,10 +259,13 @@ assert.equal(voiceReqs.length,1)
 assert.equal(audioPlayed,1)
 assert.equal(preIntro,null)
 stopIntro()
-// Changing scene invalidates cached prefetch
+// Switching visual scene keeps cached prefetch for the same line and voice
 ix=0;a.currentTime=5;prefetchNextIntro();await preIntro.promise;assert(preIntro)
+const reqCountBeforeView=voiceReqs.length
 $('#view').onclick()
-assert.equal(preIntro,null)
+assert(preIntro)
+assert.equal(voiceReqs.length,reqCountBeforeView)
+clearPreIntro()
 location.protocol=origProto
 assert.equal(voiceScene().length,2)
 assert(isGreeting('Kuro，你好！'));assert(isGreeting('嗨'));assert(!isGreeting('你好，帮我找一首歌'))
@@ -284,9 +312,9 @@ await talk('今天有点累')
 assert.equal($('#words').textContent,'收到，这就给你找。')
 assert(voiceReq&&voiceReq.line==='收到，这就给你找。'&&voiceReq.voice===$('#speaker').value)
 const oldSpeaker=$('#speaker').value,oldPhase=phase
-$('#speaker').value='qwen:grain';phase=3
+$('#speaker').value='qwen:aiden';phase=3
 await talk('暮湾天气怎么样？')
-assert.equal(voiceReq.voice,'qwen:grain')
+assert.equal(voiceReq.voice,'qwen:aiden')
 assert.match(voiceReq.line,/rain here in Dusk Bay/)
 assert.match($('#words').textContent,/暮湾在下雨/)
 assert.equal(turns.at(-1).text,$('#words').textContent)
@@ -369,12 +397,7 @@ applyPortrait({
 assert($('#tasteSummaryText').textContent.includes('爵士'))
 assert($('#portraitMeta').textContent.includes('100%'))
 assert($('#cloudSummary').textContent.includes('[真实获取]')&&$('#cloudSummary').textContent.includes('[推断分析]')&&$('#cloudSummary').textContent.includes('接口不可获取'))
-// Consecutive manual skip tease & 30-min cooldown
-$('#companionOn').checked=true;memoryState.companion={enabled:true,lastLateNightDay:null,lastSkipTeaseAt:0}
-consecutiveSkips=2;maybeTeaseSkip();assert.notEqual($('#words').textContent,'今天这么挑剔吗？我换个方向找找。')
-consecutiveSkips=3;maybeTeaseSkip();assert.equal($('#words').textContent,'今天这么挑剔吗？我换个方向找找。')
-assert.equal(consecutiveSkips,0)
-speakBubble('普通气泡');consecutiveSkips=3;maybeTeaseSkip();assert.equal($('#words').textContent,'普通气泡')
+consecutiveSkips=3
 // Radio welcome guide & portrait launch actions
 assert(!$('#portraitActions').hidden)
 userStarted=false;a.paused=true;loading=false;composing=false
@@ -382,11 +405,6 @@ offer()
 assert(!$('#welcome15').hidden&&$('#greet15').textContent.includes('欢迎回到暮湾电台')&&$('#greet15').textContent.includes('爵士'))
 assert(!$('#pickPortrait15').hidden)
 // Opening DJ time & date broadcast script (zh & en)
-const sampleDate=new Date(2026,11,13,10,48,0)
-const zhOpen=openingScript(sampleDate,false)
-assert(zhOpen.includes('12月13日')&&zhOpen.includes('10点48分')&&zhOpen.includes('暮湾电台'))
-const enOpen=openingScript(sampleDate,true)
-assert(enOpen.includes('December 13')&&enOpen.includes('10:48')&&enOpen.includes('Raven FM'))
 const openPack=buildOpeningPack()
 assert(openPack.list.length>=1&&openPack.list[0].autoGreeting&&openPack.list[0].say===openPack.line&&openPack.greetingZh)
 console.log('PASS balanced familiarity/exploration pool, rec dedup, multi-dim portrait view, restrained skip tease, welcome guide, DJ opening broadcast')
@@ -597,7 +615,7 @@ assert.equal(turns.at(-1).text,'过时的人声')
 interruptKuro()
 speakBubble('正在播报第三首')
 intro={line:'正在播报第三首',controller:new AbortController()}
-consecutiveSkips=3;memoryState.companion.lastSkipTeaseAt=0;maybeTeaseSkip()
+consecutiveSkips=3;memoryState.companion.lastSkipTeaseAt=0
 assert.equal($('#words').textContent,'正在播报第三首')
 interruptKuro()
 console.log('PASS foreground voice ownership and skip bubble isolation')
@@ -652,7 +670,8 @@ assert.deepEqual(queue,[0,2,1])
 setHostMode(false)
 queue=[1,0,2];ix=1;a.paused=false;rememberLastPlayed()
 const before396={queue:queue.slice(),ix,time:a.currentTime,phase,paused:a.paused}
-const savedVisual396=restoreEpisode().visual
+assert(!('visual' in restoreEpisode()))
+save('djQueue34',{...get('djQueue34'),visual:4}) // legacy DJ snapshots cannot override the background
 $('#place').onclick()
 assert.equal(scene,1)
 assert.equal(get('musicScene',-1),1)
@@ -664,12 +683,20 @@ assert.equal(lastPlayedKey,keyFor(2))
 savedDjState=null
 setHostMode(true)
 assert(fm&&ix===2);assert.deepEqual(queue,[0,2,1])
-assert.equal(scene,savedVisual396)
-assert($('#place').disabled)
-$('#place').onclick();assert.equal(scene,savedVisual396)
-setHostMode(false);assert.equal(scene,1)
-setHostMode(true);assert.equal(scene,savedVisual396)
-console.log('PASS separate music visual, stable playlist, playback and DJ resume')
+assert.equal(scene,1)
+assert(!$('#place').disabled)
+const djPlayback=()=>({queue:queue.slice(),ix,time:a.currentTime,phase,paused:a.paused,currentStation})
+const beforeVisual=djPlayback()
+for(const expected of [2,3,4,0,1,2]){
+ $('#place').onclick()
+ assert.equal(scene,expected)
+ assert.equal($('#place').textContent,sceneNames[expected]+' ↻')
+ assert.equal(get('musicScene',-1),expected)
+ assert.deepEqual(djPlayback(),beforeVisual)
+}
+setHostMode(false);assert.equal(scene,2)
+setHostMode(true);assert.equal(scene,2)
+console.log('PASS shared manual background, stable playlist, playback and DJ resume')
 localStorage.getItem=read34;localStorage.setItem=write34
 console.log('PASS independent DJ and music snapshots, legacy playlist isolation')
 console.log('PASS resume last played track and await bootRestore')
@@ -723,8 +750,8 @@ assert.equal($('#play').textContent,'▶')
 assert(!intro&&!shouldSpeak(0)&&!$('#airGroup').hidden&&$('#hostCompose').hidden&&a.paused&&pauseCalls1915>0&&!fm)
 setHostMode(true)
 assert(fm&&queue[0]===4&&$('#showCount').textContent==='1 / 2')
-$('#speaker').value='qwen:grain';$('#voice').checked=true;$('#cadence').value='1';a.paused=false
-session.hostSeen=false;chatThinking=false;hostCurrent()
+$('#speaker').value='qwen:aiden';$('#voice').checked=true;$('#cadence').value='1';a.paused=false
+session.hostSeen=false;session.hostPending=false;chatThinking=false;hostCurrent()
 assert(intro&&intro.lang==='en'&&!/[一-鿿]/.test(intro.line))
 assert.match($('#words').textContent,/[一-鿿]/)
 assert.equal(turns.at(-1).spoken,intro.line)
@@ -732,7 +759,7 @@ assert.equal(turns.at(-1).text,$('#words').textContent)
 const hostJob=intro
 hostCurrent();assert.equal(intro,hostJob)
 setHostMode(false)
-assert(!intro&&hostJob.controller.signal.aborted&&$('#hostText').hidden&&a.paused)
+assert(!intro&&hostJob.controller.signal.aborted&&a.paused&&$('#words').textContent==='已暂停电台并切到你的歌单 · 按播放开始听歌')
 setHostMode(true)
 assert.deepEqual(queue,[4,3])
 session.inLead=true;session.running=true;a.paused=true
@@ -749,8 +776,6 @@ assert.equal(hostLine(4,0,2,{say:'First up.',lang:'en'}),'First up.')
 console.log('PASS listening and DJ modes, queue identity, one narration per track, English and interrupt')
 const noteSample={id:'186016',title:'晴天',artist:'周杰伦',name:'晴天'}
 assert.equal(storyFor(noteSample),null)
-assert(!briefSegment('长'.repeat(49),false))
-assert(!briefSegment('word '.repeat(23),true))
 const example36={...noteSample,id:'777036',title:'测试曲',name:'测试曲',artist:'示例歌手'}
 const exampleStory={url:'https://music.163.com/album?id=36',facts:'《测试曲》的录音保留了第一遍演唱。'}
 storeBackground(example36,{...example36,story:exampleStory})
@@ -773,7 +798,7 @@ console.log('PASS dynamic album sources, length caps, variant exclusion, credits
 setHostMode(true)
 phase=3
 const leadSong=tracks.push(example36)-1
-for(const voice of ['qwen:grain','qwen:kuro']){
+for(const voice of ['qwen:aiden','qwen:serena']){
  $('#speaker').value=voice
  const script=leadScript(leadSong,{dailyOpening:true,say:'confirmation only'},new Date(2026,11,14,21,30))
  assert(script.lines.length>=4&&script.lines.length<=5)
@@ -781,7 +806,7 @@ for(const voice of ['qwen:grain','qwen:kuro']){
  assert.equal(script.pauses.at(-1),0)
  assert(script.lines.every(x=>x&&x.length<=120&&!x.includes('confirmation only')))
  assert.equal(publicTrackPayload(leadSong,false).verifiedStory,exampleStory.facts)
- if(voice==='qwen:grain')assert(!/[一-鿿]/.test(script.lines.join('')))
+ if(voice==='qwen:aiden')assert(!/[一-鿿]/.test(script.lines.join('')))
 }
 const oldBegin=beginIntro
 const broadcastLines=[]
@@ -797,7 +822,7 @@ assert.equal(await presentLead(token),false)
 assert(session.needsLead&&$('#seek').disabled===false)
 
 // v1.9.13 regression tests: episode archetypes, AI full lead draft, pauses, smart cadence, AI bridge & episode outro
-$('#speaker').value='qwen:kuro';ai.checked=true;$('#gptOpening').checked=true
+$('#speaker').value='qwen:serena';ai.checked=true;$('#gptOpening').checked=true
 const dustyIdx=tracks.push({id:'770001',title:'旧时光',artist:'测试歌手',name:'旧时光'})-1
 book[keyFor(dustyIdx)]={plays:5,full:4,skip:0,night:1,fav:true,last:Date.now()-35*86400000}
 assert.equal(isDustyFavorite(dustyIdx),true)
@@ -859,14 +884,14 @@ fm=true;active=[
  {i:1,key:keyFor(1),lang:'zh',aiShow:true,speak:false,lines:[]},
  {i:2,key:keyFor(2),lang:'zh',aiShow:true,speak:true,lines:[{text:'中段第一句。',pauseMs:5},{text:'中段第二句。',pauseMs:0}]}
 ]
-queue=[0,1,2];$('#cadence').value='3';$('#speaker').value='qwen:kuro';a.paused=false
+queue=[0,1,2];$('#cadence').value='3';$('#speaker').value='qwen:serena';a.paused=false
 ix=1;session={seconds:0};hostCurrent()
 assert.equal(segHeard.length,0) // AI deliberate silence respected
 ix=2;session={seconds:0};hostCurrent()
 await new Promise(r=>setTimeout(r,30))
 assert.deepEqual(segHeard,['中段第一句。','中段第二句。'])
 
-currentStation=0;useDjScene(3)
+currentStation=0;switchScene(3)
 // B-side AI show auto-handoff on advance wrap
 nextSideDraft={show:{showTitle:'B 面新企划',episodeId:'late_night',side:'next',rows:[
  {i:1,key:keyFor(1),lang:'zh',aiShow:true,side:'next',speak:true,lines:[{text:'翻面一',pauseMs:0},{text:'翻面二',pauseMs:0}]},
@@ -874,7 +899,7 @@ nextSideDraft={show:{showTitle:'B 面新企划',episodeId:'late_night',side:'nex
 ]}}
 assert.equal(scene,3)
 advance(1,true)
-assert.equal(scene,1)
+assert.equal(scene,3)
 assert.equal(activeShow.source,'ai')
 assert.equal(activeShow.showTitle,'B 面新企划')
 assert.equal(activeShow.side,'next')
@@ -939,7 +964,7 @@ console.log('PASS v1.9.18 discovery-first #1 slot, lead anti-lock rotation and e
 // Listener mail. Simulate model replies and transport independently.
 ai.checked=true;djMode=true;fm=true;restricted=false;offline=false
 location.protocol='http:';$('#voice').checked=true;$('#chatVoice').checked=false;$('#gptOpening').checked=true
-$('#speaker').value='qwen:kuro';$('#vol').value=60;$('#level').value=80
+$('#speaker').value='qwen:serena';$('#vol').value=60;$('#level').value=80
 cancelShowDrafts();resetListener();interruptKuro()
 const mailLibrary=remoteIds.slice(0,10)
 ix=mailLibrary[0];active=mailLibrary.slice(0,5).map(i=>({i,key:keyFor(i)}));queue=active.map(r=>r.i)
@@ -953,7 +978,7 @@ fetch=async(path,opts)=>{
  const body=JSON.parse(opts.body)
  mailCalls.push(body)
  return {ok:true,json:async()=>path==='/chat'?{reply:'好呀。',plan:[],...mailReply}:body.mode==='bridge'?{line:'慢慢翻书吧。'}:{
- showTitle:'夜色',episodeId:'regular',items:Array.from({length:body.targetCount},(_,i)=>({i,speak:i%2===0||i===body.targetCount-1,lines:i%2===0||i===body.targetCount-1?[{text:'节目台词'}]:[]}))
+ showTitle:'夜色',episodeId:'regular',items:Array.from({length:body.targetCount},(_,i)=>({i,speak:i===0,lines:i===0?(body.side==='next'?[{text:'节目台词'}]:[{text:'节目台词'},{text:'继续听。'}]):[]}))
  }}
 }
 const tickMail=()=>new Promise(r=>setImmediate(r))
@@ -1072,9 +1097,10 @@ assert.equal(requestedChannel('工作结束了，想听老歌'),3)
 assert.equal(requestedChannel('想听点没听过的歌'),4)
 assert.equal(requestedChannel('睡前想听几首慢歌'),1)
 for(const q of ['今天工作好累','学习需要时间','不要放工作音乐','如果要学习，推荐什么歌','放《工作》'])assert.equal(requestedChannel(q),null)
+switchScene(4)
 mailReply={action:'show',request:'轻音乐',scenes:['工作']}
 await talk('我正在工作，放点轻音乐');await tickMail()
-assert.equal(scene,2);assert.equal(listenerDraft.channel,2)
+assert.equal(scene,4);assert.equal(listenerDraft.channel,2)
 assert.equal(mailCalls.at(-1).station,'森林工作室')
 assert.deepEqual(queue,beforeShow)
 console.log('PASS requested activity outranks AI theme, no switch for idle or negative chat')
@@ -1095,7 +1121,7 @@ playProgram=savedManualPlay
 console.log('PASS manual DJ compose uses director')
 const fetch35=fetch
 let respond35
-fetch=()=>new Promise(resolve=>{respond35=(ok=true)=>resolve({ok,json:async()=>({showTitle:'海风',items:[0,1,2,3,4,5].map(i=>({i,speak:i===0,lines:i===0?[{text:'听听今天的海风。'}]:[]}))})})})
+fetch=()=>new Promise(resolve=>{respond35=(ok=true)=>resolve({ok,json:async()=>({showTitle:'海风',items:[0,1,2,3,4,5].map(i=>({i,speak:i===0,lines:i===0?[{text:'听听今天的海风。'},{text:'慢慢听。'}]:[]}))})})})
 cancelShowDrafts()
 fm=false;activeShow=null
 pendingOpening={awaiting:true,list:mailLibrary.slice(1,7).map(i=>({i})),lang:'zh',greeting:'你好'}
@@ -1148,7 +1174,7 @@ fetch=async(path,opts)=>{
  plans37++
  if(plans37===1)return {ok:false,status:504}
  const body=JSON.parse(opts.body)
- return {ok:true,json:async()=>({showTitle:'重连测试',items:body.candidates.slice(0,6).map((_,i)=>({i,lines:[]}))})}
+ return {ok:true,json:async()=>({showTitle:'重连测试',items:body.candidates.slice(0,6).map((_,i)=>({i,speak:i===0,lines:i===0?[{text:'欢迎回来。',pauseMs:0},{text:'接着听吧。',pauseMs:0}]:[]}))})}
 }
 const retry37=retryKuro()
 assert.match($('#compactMode').textContent,/重连/)
@@ -1292,9 +1318,10 @@ assert.equal(turns.filter(turn=>turn.styleId==='cue-test').length,1)
 dismissQuestion()
 console.log('PASS Kuro question timing, volume, silent cue and chat click')
 {
- const prevFetch39=fetch
+ const prevFetch39=fetch,prevQuiet39=wantsQuiet
+ wantsQuiet=()=>false
  ai.checked=true;$('#gptOpening').checked=true;$('#voice').checked=true;$('#cadence').value='smart'
- $('#speaker').value='qwen:grain';$('#vol').value=65;$('#level').value=90
+ $('#speaker').value='qwen:aiden';$('#vol').value=65;$('#level').value=90
  djMode=true;fm=true;intro=null;catSound=null;a.paused=false;a.currentTime=5;chatThinking=false
  activeShowDraft=null;nextSideDraft={show:{rows:[]}};listenerDraft=null;clearPreIntro();cancelBridgeDraft();bridgeCache.clear()
  queue=[0,1,2];active=queue.map(i=>({i,key:keyFor(i),lang:'en',aiShow:true,speak:false,lines:[]}))
@@ -1338,7 +1365,7 @@ console.log('PASS Kuro question timing, volume, silent cue and chat click')
  hostCurrent()
  assert.equal(hostSequence,beforeSeq+1)
  assert.equal(silentStreak,0)
- $('#speaker').value='qwen:kuro';fetch=prevFetch39
+ $('#speaker').value='qwen:serena';fetch=prevFetch39;wantsQuiet=prevQuiet39
  console.log('PASS 3.9.0 live bridge signals, AI silence, and multi-line English segue')
 }
 {
@@ -1358,7 +1385,7 @@ console.log('PASS Kuro question timing, volume, silent cue and chat click')
   autoCalls++
   if(autoCalls===1)return {ok:false,status:504}
   const body=JSON.parse(opts.body)
-  return {ok:true,json:async()=>({showTitle:'静默自愈',items:body.candidates.slice(0,5).map((_,i)=>({i,speak:i===0,lines:i===0?[{text:'回来了。',pauseMs:0}]:[]}))})}
+  return {ok:true,json:async()=>({showTitle:'静默自愈',items:body.candidates.slice(0,5).map((_,i)=>({i,speak:i===0,lines:i===0?[{text:'回来了。',pauseMs:0},{text:'继续听。',pauseMs:0}]:[]}))})}
  }
  const tDraft=draftShow(mailLibrary,'first')
  await tDraft.ready
@@ -1379,7 +1406,8 @@ console.log('PASS Kuro question timing, volume, silent cue and chat click')
  console.log('PASS 3.9.1 silent auto-recovery for transient timeouts and hard-error isolation')
 }
 {
- const prevFetch392=fetch
+ const prevFetch392=fetch,prevQuiet392=wantsQuiet
+ wantsQuiet=()=>false
  const voiceCalls=[]
  fetch=async(url,opts)=>{
   const p=new URL(url,'http://127.0.0.1').pathname
@@ -1387,7 +1415,7 @@ console.log('PASS Kuro question timing, volume, silent cue and chat click')
   return {ok:true,json:async()=>({})}
  }
  djMode=true;fm=true;ai.checked=true;$('#gptOpening').checked=true;$('#voice').checked=true
- $('#speaker').value='qwen:grain';$('#vol').value=65;$('#level').value=90
+ $('#speaker').value='qwen:aiden';$('#vol').value=65;$('#level').value=90
  a.paused=false;a.currentTime=5;intro=null;catSound=null;session={running:true,hostSeen:false};clearPreIntro();activeShowDraft=null;nextSideDraft=null;bridgeCache.clear()
  // 1) Cold start: Track 1 local, Track 2 AI opening (isOpening: true)
  queue=[0,1,2];active=[
@@ -1409,8 +1437,278 @@ console.log('PASS Kuro question timing, volume, silent cue and chat click')
  prefetchNextIntro()
  await new Promise(r=>setTimeout(r,20))
  assert.equal(voiceCalls.at(-1),'Flipping to Side B now.')
- nextSideDraft=null;$('#speaker').value='qwen:kuro';fetch=prevFetch392
- console.log('PASS 3.9.2 track-2 cold-start opening, cadence modes, skip resilience, and next-side TTS prefetch')
+ nextSideDraft=null;$('#speaker').value='qwen:serena';fetch=prevFetch392;wantsQuiet=prevQuiet392
+console.log('PASS 3.9.2 track-2 cold-start opening, cadence modes, skip resilience, and next-side TTS prefetch')
+}
+// 4.1.3: allowSilence safety net — silentStreak>=2 or outro forces speech; wantsQuiet keeps silence
+{
+ const prevFetch=fetch,prevQuiet=wantsQuiet,prevProto=location.protocol
+ wantsQuiet=()=>false;location.protocol='http:'
+ ai.checked=true;$('#gptOpening').checked=true;$('#voice').checked=true;$('#cadence').value='smart'
+ djMode=true;fm=true;intro=null;a.paused=false;a.currentTime=5;chatThinking=false
+ showIssue=null;kuroCheck=null;manualPlan=null;bridgeInFlight=null
+ activeShowDraft=null;nextSideDraft=null;listenerDraft=null;clearPreIntro();cancelBridgeDraft();bridgeCache.clear()
+ const sixQueue=mailLibrary.slice(0,6)
+ queue=sixQueue;active=sixQueue.map(i=>({i,key:keyFor(i),lang:'zh',aiShow:true,speak:false,lines:[]}))
+ const bridgeCalls=[]
+ fetch=async(url,opts)=>{
+  if(url==='/host'){
+   const body=JSON.parse(opts.body)
+   bridgeCalls.push(body)
+   return {ok:true,json:async()=>body.allowSilence?{speak:false,lines:[]}:{speak:true,lines:[{text:'夜深了，轻声接上这首。',zh:'',pauseMs:0}]}}
+  }
+  return {ok:true,headers:{get:()=>'qwen'},blob:async()=>new Blob(['RIFF'])}
+ }
+ // silentStreak>=2 at mid position → allowSilence=false
+ ix=sixQueue[2];silentStreak=2;consecutiveSkips=0;lastSpokenPos=-1;session={running:true,hostSeen:false}
+ prefetchNextIntro()
+ await new Promise(r=>setTimeout(r,20))
+ assert.equal(bridgeCalls.length,1,'bridge requested for song 3')
+ assert.equal(bridgeCalls[0].allowSilence,false,'allowSilence=false when silentStreak>=2')
+ // outro position (song 5, n=5) → allowSilence=false
+ session={running:true,hostSeen:false,bridgeAttempt:null,bridgeRetryAt:0};bridgeCache.clear();clearPreIntro()
+ ix=sixQueue[4];silentStreak=0
+ prefetchNextIntro()
+ await new Promise(r=>setTimeout(r,20))
+ assert.equal(bridgeCalls.length,2,'bridge requested for song 5 (outro)')
+ assert.equal(bridgeCalls[1].allowSilence,false,'allowSilence=false at outro')
+ // wantsQuiet()=true (late night/focus) reduces frequency (streak threshold 3) instead of hard-muting
+ session={running:true,hostSeen:false,bridgeAttempt:null,bridgeRetryAt:0};bridgeCache.clear();clearPreIntro()
+ wantsQuiet=()=>true
+ ix=sixQueue[2];silentStreak=2
+ prefetchNextIntro()
+ await new Promise(r=>setTimeout(r,20))
+ assert.equal(bridgeCalls.length,3,'late-night/focus still requests bridge instead of hard-muting')
+ assert.equal(bridgeCalls[2].allowSilence,true,'late-night/focus keeps allowSilence=true at silentStreak=2')
+ session={running:true,hostSeen:false,bridgeAttempt:null,bridgeRetryAt:0};bridgeCache.clear();clearPreIntro()
+ ix=sixQueue[2];silentStreak=3
+ prefetchNextIntro()
+ await new Promise(r=>setTimeout(r,20))
+ assert.equal(bridgeCalls.length,4,'late-night/focus requests bridge at silentStreak=3')
+ assert.equal(bridgeCalls[3].allowSilence,false,'late-night/focus forces speech at silentStreak=3')
+ // Cached bridge actually plays during late-night/focus (wantsQuiet=true, strictQuiet=false)
+ const prevHostSeq=hostSequence
+ ix=sixQueue[3];session={running:true,hostSeen:false};intro=null;catSound=null
+ hostCurrent()
+ assert.equal(hostSequence,prevHostSeq+1,'cached bridge plays during late-night/focus hours')
+ stopIntro()
+ // strictQuiet()=true (explicit profile quiet preference) keeps full silence in smart mode
+ const prevSignals=djSignals
+ djSignals={...djSignals,quiet:true}
+ session={running:true,hostSeen:false,bridgeAttempt:null,bridgeRetryAt:0};bridgeCache.clear();clearPreIntro()
+ ix=sixQueue[2];silentStreak=3
+ prefetchNextIntro()
+ await new Promise(r=>setTimeout(r,20))
+ assert.equal(bridgeCalls.length,4,'no bridge request when strictQuiet() in smart mode')
+ djSignals=prevSignals;wantsQuiet=prevQuiet;fetch=prevFetch;location.protocol=prevProto
+ console.log('PASS 4.1.3 allowSilence safety net: daytime/late-night thresholds and strictQuiet isolation')
+}
+// 4.1.3: prefetchNextSide waits for song 5 and prioritizes outro bridge over B-side planning
+{
+ const prevFetch=fetch,prevQuiet=wantsQuiet,prevProto=location.protocol
+ wantsQuiet=()=>false;location.protocol='http:'
+ ai.checked=true;$('#gptOpening').checked=true;$('#voice').checked=true;$('#cadence').value='smart'
+ djMode=true;fm=true;intro=null;a.paused=false;a.currentTime=5;chatThinking=false
+ showIssue=null;kuroCheck=null;manualPlan=null;bridgeInFlight=null
+ activeShowDraft=null;nextSideDraft=null;listenerDraft=null;clearPreIntro();cancelBridgeDraft();bridgeCache.clear()
+ const sixQ=mailLibrary.slice(0,6)
+ queue=sixQ;active=sixQ.map(i=>({i,key:keyFor(i),lang:'zh',aiShow:true,speak:false,lines:[]}))
+ const hostCalls=[]
+ fetch=async(url,opts)=>{
+  if(url==='/host'){
+   const body=JSON.parse(opts.body)
+   hostCalls.push(body)
+   return {ok:true,json:async()=>({speak:false,lines:[]})}
+  }
+  return {ok:true,headers:{get:()=>'qwen'},blob:async()=>new Blob(['RIFF'])}
+ }
+ // Song 4 (curPos=3): prefetchNextSide must NOT fire (3 < 4 = order.length-2)
+ ix=sixQ[3];silentStreak=2;consecutiveSkips=0;lastSpokenPos=-1;session={running:true,hostSeen:false}
+ prefetchNextIntro()
+ await new Promise(r=>setTimeout(r,20))
+ assert.equal(hostCalls.length,1,'bridge for song 4 requested')
+ assert.equal(hostCalls[0].position,'mid','song 4 is mid')
+ assert(!nextSideDraft,'prefetchNextSide must not fire at song 4')
+ // Song 5 (curPos=4): outro bridge for song 6 requested BEFORE any B-side planning
+ session={running:true,hostSeen:false,bridgeAttempt:null,bridgeRetryAt:0};bridgeCache.clear();clearPreIntro()
+ ix=sixQ[4]
+ prefetchNextIntro()
+ await new Promise(r=>setTimeout(r,20))
+ assert.equal(hostCalls.length,2,'bridge for song 5 (outro) requested')
+ assert.equal(hostCalls[1].position,'outro','song 5 bridge is outro')
+ assert(!nextSideDraft,'B-side planning must wait for outro bridge')
+ // After outro bridge resolves, B-side planning can proceed
+ session={running:true,hostSeen:false,bridgeAttempt:null,bridgeRetryAt:0};clearPreIntro()
+ prefetchNextIntro()
+ await new Promise(r=>setTimeout(r,20))
+ const showCall=hostCalls.find(x=>x.mode==='show'&&x.side==='next')
+ assert(showCall,'B-side show planning triggered after outro bridge resolved')
+ fetch=prevFetch;wantsQuiet=prevQuiet;location.protocol=prevProto
+ console.log('PASS 4.1.3 prefetchNextSide waits for song 5 and prioritizes outro bridge over B-side')
+}
+// 4.1.3: bridge 409 backoff retry — first 409 clears attempt, one retry, then locked
+{
+ const prevFetch=fetch,prevProto=location.protocol,prevQuiet=wantsQuiet
+ wantsQuiet=()=>false;location.protocol='http:'
+ ai.checked=true;$('#gptOpening').checked=true;$('#voice').checked=true;$('#cadence').value='smart'
+ djMode=true;fm=true;intro=null;a.paused=false;a.currentTime=5;chatThinking=false
+ showIssue=null;kuroCheck=null;manualPlan=null;bridgeInFlight=null
+ activeShowDraft=null;nextSideDraft=null;listenerDraft=null;clearPreIntro();cancelBridgeDraft();bridgeCache.clear()
+ queue=[0,1,2];active=queue.map(i=>({i,key:keyFor(i),lang:'zh',aiShow:true,speak:false,lines:[]}))
+ let bridgeAttempts=0
+ fetch=async(url,opts)=>{
+  if(url==='/host'){
+   const body=JSON.parse(opts.body)
+   if(body.mode==='bridge'){bridgeAttempts++;return {ok:false,status:409}}
+   return {ok:true,json:async()=>({showTitle:'t',items:body.candidates.slice(0,2).map((_,i)=>({i,speak:i===0,lines:i===0?[{text:'a',pauseMs:0}]:[]}))})}
+  }
+  return {ok:true,headers:{get:()=>'qwen'},blob:async()=>new Blob(['RIFF'])}
+ }
+ // First bridge attempt gets 409
+ ix=0;silentStreak=2;consecutiveSkips=0;lastSpokenPos=-1;session={running:true,hostSeen:false}
+ prefetchNextIntro()
+ await new Promise(r=>setTimeout(r,20))
+ assert.equal(bridgeAttempts,1,'first bridge attempt')
+ assert.equal(session.bridgeAttempt,null,'bridgeAttempt cleared after first 409')
+ assert(session.bridgeRetryAt>0,'bridgeRetryAt set after first 409')
+ // Within backoff: no retry
+ clearPreIntro()
+ prefetchNextIntro()
+ await new Promise(r=>setTimeout(r,20))
+ assert.equal(bridgeAttempts,1,'no retry within backoff window')
+ // After backoff expires: one retry allowed
+ session.bridgeRetryAt=Date.now()-1
+ clearPreIntro()
+ prefetchNextIntro()
+ await new Promise(r=>setTimeout(r,20))
+ assert.equal(bridgeAttempts,2,'retry after backoff')
+ assert.equal(session.bridgeRetryAt,0,'bridgeRetryAt cleared after retry 409')
+ // Retry exhausted: bridgeAttempt locked, no further retries
+ clearPreIntro()
+ prefetchNextIntro()
+ await new Promise(r=>setTimeout(r,20))
+ assert.equal(bridgeAttempts,2,'no further retries after second 409')
+ fetch=prevFetch;location.protocol=prevProto;wantsQuiet=prevQuiet
+ console.log('PASS 4.1.3 bridge 409 backoff retry: first 409 clears attempt, one retry, then locked')
+
+ // 4.1.4: skip quip prefixes existing bridge lines, and speaks standalone when no bridge exists
+ djMode=true;fm=true;intro=null;catSound=null;a.paused=false;chatThinking=false;$('#voice').checked=true;$('#cadence').value='smart'
+ $('#vol').value='60';$('#level').value='60'
+ queue=[0,1,2];active=queue.map(i=>({i,key:keyFor(i),lang:'zh',aiShow:true,speak:false,lines:[]}))
+ ix=1;lastTrackOutcome='skipped';silentStreak=0;session={running:true,hostSeen:false};bridgeCache.clear()
+ const bKeySkip=keyFor(1)+':zh:mid'
+ bridgeCache.set(bKeySkip,{speak:true,lines:[{text:'这首吉他挺干净，接着听。',zh:'',pauseMs:0}]})
+ hostCurrent()
+ assert.equal(lastTrackOutcome,'','skip outcome consumed')
+ assert(SKIP_QUIPS.some(q=>q.zh===intro?.line),'first spoken line is skip quip before cached bridge')
+ // Standalone skip quip when next track has no cached bridge
+ ix=2;lastTrackOutcome='skipped';intro=null;session={running:true,hostSeen:false};bridgeCache.clear()
+ const beforeSolo=turns.length
+ hostCurrent()
+ assert.equal(lastTrackOutcome,'','standalone skip outcome consumed')
+ const soloText=turns.slice(beforeSolo).map(t=>t.text).join(' ')
+ assert(SKIP_QUIPS.some(q=>soloText.includes(q.zh)),'standalone skip quip spoken when no bridge')
+ console.log('PASS 4.1.4 skip quip rotation and bridge handoff')
+}
+{
+ location.protocol='http:';djMode=true;fm=true;currentStation=0;restricted=false;offline=false
+ ai.checked=true;$('#gptOpening').checked=true;$('#voice').checked=true;$('#cadence').value='1'
+ $('#speaker').value='qwen:aiden';$('#level').value=70;$('#bed').value=100
+ start=()=>{};a.duration=180;intro=null;catSound=null;chatThinking=false
+ showIssue=null;kuroCheck=null;manualPlan=null;activeShowDraft=null;nextSideDraft=null;listenerDraft=null
+ clearPreIntro();cancelBridgeDraft();bridgeCache.clear();pendingManualSkip=false;lastTrackOutcome=''
+ queue=mailLibrary.slice(0,6);active=queue.map(i=>({i,key:keyFor(i),lang:'en',aiShow:true,speak:false,lines:[]}))
+ ix=queue[0];session={running:true,hostSeen:true,seconds:5};a.paused=false;a.currentTime=5
+ const pauseFor=ms=>new Promise(r=>setTimeout(r,ms))
+ const previousAudio=Audio
+ for(const mode of ['manual','missing','retry','pause','skip','repeat','chat']){
+  const line='Song two '+mode,zh='这首歌的测试串场台词'+mode
+  const played=[],calls=[]
+  clearPreIntro();voiceClips.clear();bridgeCache.clear();clearSkipIntent();stopIntro()
+  ix=queue[0];session={running:true,hostSeen:true,seconds:5};a.paused=false;a.ended=false
+  let attempts=0
+  Audio=function(){this.pause=()=>{};this.play=async()=>{
+   if(mode==='retry'&&!attempts++)throw Error('temporary error')
+   played.push(intro.line);setImmediate(()=>this.onended?.())
+  }}
+  fetch=async(url,opts)=>{
+   if(url==='/voice'||url.startsWith('/skip-en/'))calls.push(url)
+   if(url==='/host'||mode==='missing'&&url.startsWith('/skip-en/'))return {ok:false,status:503}
+   return {ok:true,headers:{get:()=>''},blob:async()=>new Blob(['voice'])}
+  }
+  bridgeCache.set(keyFor(queue[1])+':en:mid',{speak:true,lines:[{text:line,zh}]})
+  await prefetchVoiceLine(line,'en').promise
+  if(mode==='repeat')aired.push({text:zh})
+  chatThinking=mode==='chat'
+  if(['manual','missing','repeat','skip'].includes(mode))$('#next').onclick()
+  else{a.ended=true;a.onended()}
+  a.ended=false;a.paused=false;a.currentTime=3;a.onplaying()
+  if(mode==='chat'){chatThinking=false;session.bridgeDeadline=stamp()-1;prefetchNextIntro()}
+  if(mode==='pause'){a.paused=true;a.onpause();a.paused=false;a.onplaying()}
+  if(mode==='skip'){await pauseFor(350);$('#skipDJ').onclick()}
+  await pauseFor(mode==='manual'?1100:650)
+  if(mode==='skip'){assert(!played.length&&session.hostSeen);continue}
+  if(mode==='repeat'){assert(played.length===1&&played[0]!==line);continue}
+  assert.equal(played.at(-1),line,mode)
+  assert(session.hostSeen,mode)
+  assert.equal(calls.filter(x=>x==='/voice').length,1,mode)
+  if(mode==='manual'||mode==='missing')assert(calls.some(x=>x.startsWith('/skip-en/')))
+  if(mode==='manual')assert.equal(played.length,2)
+  if(mode==='missing')assert.equal(played.length,1)
+ }
+ for(let i=0;i<30;i++){
+  const last=lastSkipQuipIdx,q=nextSkipQuip('en',true)
+  assert.notEqual(lastSkipQuipIdx,last);assert.equal(skipAsset(q.text),'/skip-en/'+(lastSkipQuipIdx+1)+'.wav')
+ }
+ Audio=previousAudio;voiceClips.clear();clearPreIntro();cancelBridgeDraft();bridgeCache.clear();clearSkipIntent()
+ ix=queue[0];session={running:true,hostSeen:true,seconds:5};a.paused=false;a.currentTime=5
+ console.log('PASS cached formal speech, local English skips, failure isolation, retry, pause, skip, duplicate and chat')
+ const jobs=[],spoken=[]
+ beginIntro=()=>{if(intro&&!intro.started){intro.started=true;spoken.push(intro.line)}}
+ presentSegment=lines=>spoken.push(lines.at(-1).text)
+ fetch=async(url,opts)=>{
+  if(url!=='/host')return {ok:true,headers:{get:()=>''},blob:async()=>new Blob(['voice'])}
+  const body=JSON.parse(opts.body)
+  return new Promise(resolve=>jobs.push({body,signal:opts.signal,finish:n=>resolve({ok:true,json:async()=>({speak:true,lines:[{text:'Song '+n,zh:'本次测试歌曲编号'+n}]})})}))
+ }
+ const drag=value=>{$('#seek').oninput({target:{value}});a.onseeking();a.onseeked()}
+ const playNow=()=>{a.paused=false;a.ended=false;a.currentTime=3;a.onplaying()}
+ const skipNow=()=>{$('#next').onclick();playNow()}
+ const settle=()=>new Promise(r=>setTimeout(r,15))
+ prefetchNextIntro();await settle()
+ assert.equal(jobs.length,1);assert.equal(jobs[0].body.lang,'en');assert.strictEqual(jobs[0].body.allowSilence,false)
+ drag(500);drag(100);drag(999);a.ended=true;a.onended();playNow()
+ assert(!jobs[0].signal.aborted);jobs[0].finish(2);await settle();prefetchNextIntro()
+ assert.deepEqual(spoken,['Song 2'])
+ drag(300);drag(700);a.onplaying();assert(intro&&!intro.controller.signal.aborted);assert.equal(spoken.length,1)
+ stopIntro();prefetchNextIntro();await settle()
+ assert.equal(jobs.length,2)
+ skipNow();assert(!jobs[1].signal.aborted);drag(400);skipNow();skipNow()
+ assert(jobs[1].signal.aborted);assert.equal(ix,queue[4])
+ jobs[1].finish(3);await new Promise(r=>setTimeout(r,370))
+ assert.equal(spoken.length,2);assert(SKIP_QUIPS.some(q=>q.en===spoken[1]))
+ spoken.pop();stopIntro();prefetchNextIntro();await settle()
+ assert.equal(jobs.length,3);assert.equal(jobs[2].body.track.title,publicTrackPayload(ix,true).title)
+ jobs[2].finish(5);await settle();prefetchNextIntro()
+ assert.deepEqual(spoken,['Song 2','Song 5'])
+ prefetchNextIntro();await settle();assert.equal(jobs.length,4)
+ jobs[3].finish(6);await settle();assert(preIntro)
+ a.ended=true;a.onended();playNow()
+ assert.deepEqual(spoken,['Song 2','Song 5','Song 6'])
+ stopIntro();clearPreIntro();cancelBridgeDraft()
+ select(queue[1],true,true,false,false,true);playNow();await settle()
+ const slow=jobs.at(-1)
+ assert.equal(slow.body.web,false)
+ session.bridgeDeadline=stamp()-1
+ prefetchNextIntro()
+ assert(slow.signal.aborted);assert.match(spoken.at(-1),/^(Up next|Here’s the next track)/)
+ const count=spoken.length
+ slow.finish(99);await settle();prefetchNextIntro();await settle()
+ assert.equal(spoken.length,count);assert.notEqual(jobs.at(-1),slow)
+ assert.equal(jobs.at(-1).body.track.title,publicTrackPayload(queue[2],true).title)
+ jobs.at(-1).finish(33);await settle();assert(preIntro)
+ console.log('PASS skip debounce, local timeout, late discard and next voice prefetch during speech')
+ console.log('PASS English every-track seek, in-flight handoff, triple skip, late result isolation and outro')
 }
 console.log('PASS v1.9.3 interrupt, confirmation, failed playback, history, resume and blocked cloud')
 })()

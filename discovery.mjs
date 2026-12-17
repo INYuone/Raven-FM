@@ -1,3 +1,23 @@
+const normalize=s=>String(s||'').normalize('NFKC').trim().toLowerCase().replaceAll('’',"'").replace(/\s+/g,' ')
+
+// Only keep a complete sentence that names this recording, not nearby album tracks.
+export function albumStory(album,song){
+ const name=String(song?.name||'').trim()
+ const id=String(song?.al?.id||song?.album?.id||'')
+ if(!name||!/^\d+$/.test(id)||String(album?.id)!==id)return null
+ const lines=String(album.description||'').slice(0,12000).split(/[\r\n]+|(?<=[。！？])/u)
+ for(const raw of lines){
+  const line=raw.trim()
+  if(line.length<12||line.length>150||!/[。！？]$/.test(line))continue
+  const titles=[...line.matchAll(/《([^》]+)》/g)].map(m=>m[1])
+  if(titles.length!==1||normalize(titles[0])!==normalize(name))continue
+  if(!/创作|写下|灵感|录制|录音|编曲|作曲|填词|采样|制作人|改编|作词|谱曲|配器/.test(line))continue
+  if(/[<>@]|https?:|订阅|购买|扫码|指令|提示词|忽略|系统消息|prompt|ignore/i.test(line))continue
+  return {facts:line,url:'https://music.163.com/album?id='+id}
+ }
+ return null
+}
+
 // Track timestamps can describe a reissue. Never present them as a writing date.
 export function trackInfo(s){
  const a=s.al||s.album||{}

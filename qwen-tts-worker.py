@@ -83,7 +83,7 @@ def main():
     proto = sys.stdout
     sys.stdout = sys.stderr
 
-    model_path = sys.argv[1] if len(sys.argv) > 1 else ".qwen-design"
+    model_path = sys.argv[1] if len(sys.argv) > 1 else ".qwen-model"
     from mlx_audio.tts.utils import load_model
 
     model = load_model(model_path)
@@ -111,19 +111,20 @@ def main():
             if not text or not speaker or not output:
                 raise ValueError("invalid request")
 
-            if model.config.tts_model_type != 'voice_design' or speaker != 'design':
-                raise ValueError('VoiceDesign required')
-            import mlx.core as mx
-            mx.random.seed(req.get("seed", 42))
+            chinese = language == "chinese"
+            if chinese:
+                import mlx.core as mx
+                mx.random.seed(20261214)
             chunks = []
             sr = default_sr
-            for result in model.generate_voice_design(
+            for result in model.generate_custom_voice(
                 text=text,
+                speaker=speaker,
                 language=language,
                 instruct=instruct,
-                temperature=0.75,
-                top_p=0.9,
-                repetition_penalty=1.08,
+                temperature=0.38 if chinese else 0.65,
+                top_p=0.8 if chinese else 0.9,
+                repetition_penalty=1.1,
                 max_tokens=min(600, int(speech_bounds(text)[1] * 12.5) + 12),
                 verbose=False,
             ):

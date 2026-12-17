@@ -1,30 +1,20 @@
 import assert from 'node:assert/strict'
-import {publicBridge,validate,context,buildPrompt,buildChatPrompt,validateChat,buildOpeningPrompt,validateOpening,buildHostPrompt,validateHostLead,validateHostBridge,validateHostShow} from './dj.mjs'
+import {publicBridge,validate,context,buildChatPrompt,validateChat,buildHostPrompt,validateHostLead,validateHostBridge,validateHostShow,buddyPrompt,chatSchema,smallSchema} from './dj.mjs'
 const requestData={q:'放松',scene:'雨天',hour:19,songs:[['舒缓','敏感曲名']],likes:['不发送'],recent:['不发送']}
 const input=context(requestData)
 assert.deepEqual(input,{lang:'zh',q:'放松',scene:'雨天',hour:19,songs:[{i:0,tags:['舒缓']}]})
 assert.throws(()=>context({...input,songs:[]}))
 assert.throws(()=>context({...requestData,lang:'en plus text'}))
 assert.throws(()=>context({...requestData,songs:['舒缓']}))
-const zh=buildPrompt(requestData)
-const en=buildPrompt({...requestData,lang:'en'})
-assert.match(zh,/say 只用自然口语中文/)
-assert.match(en,/say 只用英语/)
-for(const prompt of [zh,en]){
- assert.match(prompt,/一个人的电台/)
- assert.doesNotMatch(prompt,/敏感曲名|不发送/)
- assert.deepEqual(JSON.parse(prompt.split('\n').at(-1)),{...input,lang:prompt===zh?'zh':'en'})
-}
-assert.match(buildPrompt({...requestData,songs:Array(8).fill([])}),/恰好选 5 个/)
 const english="Let's slow down a little. Just a little."
 assert.equal(validate({plan:[{i:0,say:english,reason:'放慢节奏'}]},1)[0].say,english)
-console.log('PASS persona, English and Chinese prompts, metadata filtering')
+console.log('PASS context allowlist and English programme line')
 const row={i:0,say:'开场',reason:'放松'}
 for(const plan of [[],[row,row],[row,{...row,i:2}],[row,{...row,i:1,say:''}]]){
  assert.throws(()=>validate({plan},2))
 }
 assert.equal(validate({plan:[row,{...row,i:1}]},2).length,2)
-console.log('PASS GPT context allowlist, length, duplicate, index, text')
+console.log('PASS strict programme validation and duplicate index rejection')
 
 const dialogue={...requestData,q:'第二首再轻快点',reference:['钢琴','敏感曲名'],history:[
  {role:'user',text:'挑些配乐',songId:'不发送'},
@@ -52,50 +42,22 @@ assert.deepEqual(withMem.memoryUpdates,[
  {action:'add',kind:'longTerm',polarity:'like',text:'喜欢有点慵懒的爵士',context:'',target:''},
  {action:'delete',kind:'contextual',polarity:'dislike',text:'',context:'工作',target:'人声'}
 ])
-const enrichedReq={
- q:'来点舒服的',hour:22,scene:'夜晚',strategy:'深夜陪伴 · 目标 80% 熟悉 / 20% 新发现',
- songs:[{tags:['爵士','舒缓','私密歌名'],familiarity:'熟悉',source:'喜欢',title:'夜曲',artist:'周杰伦',year:2005,relation:'尘封宝藏'},{tags:['轻音乐'],familiarity:'新发现',source:'歌单'}],
- profile:{styles:['爵士','轻音乐'],languages:['华语(60%)'],eras:['10年代(50%)'],topArtists:['周杰伦','五月天','陈奕迅'],recentArtists:['Laufey'],tasteSummary:'长期偏爱爵士与轻音乐。',stableTendency:'偏爱爵士',gaps:['年代分布'],secretUid:'99999'},
- memory:{longTermLikes:['喜欢有点慵懒的爵士'],longTermDislikes:['不喜欢重金属'],contextualHabits:['[工作] 工作时不听人声'],shortTermMoods:['今晚想安静'],slotHabits:['爵士'],recentBehavior:{consecutiveSkips:3},rawKey:'n:12345'}
-}
-const enrichedPrompt=buildPrompt(enrichedReq)
-const enrichedJson=JSON.parse(enrichedPrompt.split('\n').at(-1))
-assert.equal(enrichedJson.strategy,'深夜陪伴 · 目标 80% 熟悉 / 20% 新发现')
-assert.equal(enrichedJson.songs[0].familiarity,'熟悉')
-assert.equal(enrichedJson.songs[0].title,'夜曲')
-assert.equal(enrichedJson.songs[0].artist,'周杰伦')
-assert.equal(enrichedJson.songs[0].relation,'尘封宝藏')
-assert.equal(enrichedJson.songs[1].familiarity,'新发现')
-assert.deepEqual(enrichedJson.profile.styles,['爵士','轻音乐'])
-assert.deepEqual(enrichedJson.profile.topArtists,['周杰伦','五月天','陈奕迅'])
-assert.deepEqual(enrichedJson.profile.recentArtists,['Laufey'])
-assert.equal(enrichedJson.profile.tasteSummary,'长期偏爱爵士与轻音乐。')
-assert.deepEqual(enrichedJson.memory.longTermLikes,['喜欢有点慵懒的爵士'])
-assert.deepEqual(enrichedJson.memory.contextualHabits,['[工作] 工作时不听人声'])
-assert.equal(enrichedJson.memory.recentBehavior.consecutiveSkips,3)
-assert(!/私密歌名|99999|n:12345/.test(enrichedPrompt))
 for(const bad of [null,{reply:' ' ,plan:[]},{reply:'你好'}, {...response,plan:[row,row]}, {...response,plan:[{...row,i:6}]},
  {...response,plan:Array.from({length:6},(_,i)=>({...row,i}))}])assert.throws(()=>validateChat(bad,6))
 assert.throws(()=>validateChat(response,0))
 const quietRow={...row,say:' '}
 assert.equal(validateChat({reply:'安静听一会儿。',plan:[quietRow]},1).plan[0].say,'')
 assert.throws(()=>validate({plan:[quietRow]},1))
-console.log('PASS quiet chat recommendation without spoken intro, strict program validation')
-const openPrompt=buildOpeningPrompt({lang:'zh',visitKind:'first',hour:21,dateText:'12月13日',weekday:'星期日',timeText:'晚上9点半',weather:'雨天',weatherLine:'暮湾这边正下着小雨',trackCount:6,newCount:2,recentOpenings:['旧开场']})
-assert.match(openPrompt,/暮湾这边正下着小雨/)
-assert.deepEqual(validateOpening({greeting:'晚上好，暮湾这边正下着小雨。要现在听吗？',confirmLine:'好，放给你听。'}),{greeting:'晚上好，暮湾这边正下着小雨。要现在听吗？',confirmLine:'好，放给你听。'})
-assert.throws(()=>validateOpening({greeting:'',confirmLine:'ok'}))
-console.log('PASS Kuro chat, bounded history, anonymous reference, optional recommendations, profile/memory context, opening prompt')
+console.log('PASS Kuro chat, bounded history, anonymous reference, optional recommendations, memory context')
 
 import {renderVoice,createVoiceRenderer} from './voice.mjs'
 const request={voice:'qwen:kuro',rate:190,line:'测试'}
-for(const change of [{voice:'other'},{voice:'qwen:unknown'},{voice:'qwen:uncle_fu'},{voice:'qwen:dylan'},{voice:'qwen:eric'},{voice:'qwen:ryan'},{voice:'ting'},{voice:'qwen:serena'},{scene:'台风'},{scene:''},{line:' '},{line:'\n\t'},{line:'长'.repeat(261)}]){
+for(const change of [{voice:'other'},{voice:'qwen:unknown'},{voice:'qwen:uncle_fu'},{voice:'qwen:dylan'},{voice:'qwen:eric'},{voice:'qwen:ryan'},{voice:'ting'},{line:' '},{line:'\n\t'},{line:'长'.repeat(261)}]){
  await assert.rejects(renderVoice({...request,...change}),{status:400})
 }
 const fakeWav=Buffer.concat([Buffer.from('RIFF'),Buffer.alloc(160,1)])
-const KURO_STYLE='23岁左右的女生，标准普通话，中高音清亮干净，声线通透，实声为主。像一位松弛的年轻电台主播，语速中等，吐字利落，带着若有若无的笑意。尾音偶尔轻轻上挑，流露出一点小得意和俏皮的劲儿，聪明、不端着，也绝不甜腻。'
-const ENGLISH_STYLE='Male, 23, standard American English. A young adult with a clear light-medium tenor that sits lower and deeper in the chest; full, warm, rounded low-mid resonance, smooth velvety weight, yet still neat and articulate, never muddy and never sluggish. Confident, proud and a little spoiled, a young prince with a playful teasing streak; crisp consonants and a smug little lilt on stressed words, and a low flustered huff when caught caring. Lower speaking pitch, never shrill, never nasal, never squeaky. Moderate, alert pace, relaxed but lively, never sleepy.'
-
+const KURO_STYLE='用日常聊天的正常语速，连贯地说完，声音干脆利落。'
+const ENGLISH_STYLE='Speak naturally and warmly like a friendly private FM radio host. Read only the written words, in a clear steady voice.'
 // 1. Qwen success + dialect & instruct mapping
 let lastQwen=null,sayCalls=0
 const okVoice=createVoiceRenderer({
@@ -103,35 +65,36 @@ const okVoice=createVoiceRenderer({
  runQwen:async req=>{lastQwen=req;return fakeWav},
  runSay:async()=>{sayCalls++;return fakeWav}
 })
-const q1=await okVoice.renderVoiceWithMeta({voice:'qwen:kuro',rate:165,scene:'雨天',line:'夜深了，[停顿]听首歌。'})
+const q1=await okVoice.renderVoiceWithMeta({voice:'qwen:serena',rate:165,line:'夜深了，[停顿]听首歌。'})
 assert.equal(q1.engine,'qwen')
-assert.equal(lastQwen.speaker,'design')
+assert.equal(lastQwen.speaker,'serena')
 assert.equal(lastQwen.language,'chinese')
 assert.equal(lastQwen.line,'夜深了， 听首歌。')
 assert.equal(lastQwen.instruct,KURO_STYLE)
-assert.equal(lastQwen.seed,42)
 assert.equal(sayCalls,0)
-// Cache hit on identical line/voice/rate/scene does not re-run Qwen
+// Cache hit on identical line/voice does not re-run Qwen, even if a scene hint is passed
 lastQwen=null
-const q1Cached=await okVoice.renderVoiceWithMeta({voice:'qwen:kuro',rate:165,scene:'雨天',line:'夜深了，[停顿]听首歌。'})
+const q1Cached=await okVoice.renderVoiceWithMeta({voice:'qwen:kuro',rate:165,scene:'夜晚',line:'夜深了，[停顿]听首歌。'})
 assert.equal(q1Cached.engine,'qwen')
 assert.equal(lastQwen,null)
 
-const q2=await okVoice.renderVoiceWithMeta({voice:'qwen:aiden',rate:215,scene:'夜晚',line:'Next up, a bright late-night track.'})
+const q2=await okVoice.renderVoiceWithMeta({voice:'qwen:aiden',rate:215,line:'Next up, a bright late-night track.'})
 assert.equal(q2.engine,'qwen')
-assert.equal(lastQwen.speaker,'design')
+assert.equal(lastQwen.speaker,'aiden')
 assert.equal(lastQwen.language,'english')
 assert.equal(lastQwen.instruct,ENGLISH_STYLE)
-assert.equal(lastQwen.seed,77)
+await okVoice.renderVoiceWithMeta({voice:'qwen:grain',scene:'雨天',line:'Next up, a bright late-night track.'})
+assert.match(lastQwen.instruct,/rainy-night/)
+assert.equal(lastQwen.speaker,'aiden')
 
 await okVoice.renderVoiceWithMeta({voice:'qwen:kuro',rate:190,line:'（轻笑）哈哈，换一首吧。'})
 assert.equal(lastQwen.line,'换一首吧。')
 for(const scene of ['白天','夜晚','雨天']){
  await okVoice.renderVoiceWithMeta({voice:'qwen:kuro',rate:190,scene,line:'今天接着听吧。'})
  assert.equal(lastQwen.instruct,KURO_STYLE)
- assert.equal(lastQwen.seed,42)
+ assert.equal(lastQwen.speaker,'serena')
 }
-console.log('PASS VoiceDesign 42 uses the approved instruction across scenes')
+console.log('PASS CustomVoice Serena uses the approved instruction across scenes')
 await assert.rejects(okVoice.renderVoiceWithMeta({voice:'qwen:kuro',rate:190,line:'[laughs] 😹'}),{status:400})
 console.log('PASS exclude nonverbal cues and laughter from narration')
 // 2. Qwen runtime error falls back to Mac say
@@ -186,12 +149,6 @@ assert.equal(r2.engine,'say-fallback')
 
 console.log('PASS local speech input limits, Qwen routing, fallback, abort and concurrency')
 
-const segment=buildOpeningPrompt({segment:true,lang:'en',hour:18,tags:['钢琴','私人歌名'],title:'私人歌名',artist:'私人歌手'})
-assert.match(segment,/钢琴/)
-assert.doesNotMatch(segment,/私人歌名|私人歌手/)
-assert.match(segment,/只用英语/)
-console.log('PASS optional program theme uses anonymous music tags')
-
 // v1.9.13 AI host lead & bridge prompt/validation tests
 const hostLeadPrompt=buildHostPrompt({
  mode:'lead',lang:'zh',hour:23,station:'暮湾电台',scene:'雨天',weather:'雨天',weekday:'星期一',timeText:'晚上11点07分',
@@ -227,7 +184,9 @@ const outroInput=JSON.parse(hostOutroPrompt.split('\n').at(-1))
 assert.equal(outroInput.prev.outcome,'skipped')
 assert.equal(outroInput.silentStreak,2)
 assert(!outroInput.recentChat)
-assert.equal(validateHostBridge({line:'One last dusty favorite to close the night.'},'en').line,'One last dusty favorite to close the night.')
+assert.equal(validateHostBridge({speak:true,lines:[{text:'One last dusty favorite to close the night.',zh:'最后一首尘封老歌。',pauseMs:0}]},'en').line,'One last dusty favorite to close the night.')
+assert.throws(()=>validateHostBridge({line:'One last dusty favorite to close the night.'},'en'))
+assert.throws(()=>validateHostBridge({speak:true,lines:[{text:'No caption here.',zh:'',pauseMs:0}]},'en'))
 assert.deepEqual(validateHostBridge({speak:false,lines:[]},'en'),{speak:false,line:'',zh:'',lines:[]})
 assert.throws(()=>validateHostBridge({speak:false,lines:[]},'en',false))
 const multiBridge=validateHostBridge({speak:true,lines:[
@@ -237,7 +196,7 @@ const multiBridge=validateHostBridge({speak:true,lines:[
 assert.equal(multiBridge.speak,true)
 assert.equal(multiBridge.lines.length,2)
 assert.equal(multiBridge.lines[1].pauseMs,0)
-assert.throws(()=>validateHostBridge({line:'含中文的英文串场'},'en'))
+assert.throws(()=>validateHostBridge({speak:true,lines:[{text:'含中文的英文串场',zh:'中文',pauseMs:0}]},'en'))
 console.log('PASS v1.9.13+3.9.0 AI host lead/bridge prompts, live signals, silence, multi-line and validation')
 
 // v1.9.14 AI Show Director (mode: 'show') prompt & validation tests
@@ -258,17 +217,25 @@ assert.doesNotMatch(showPrompt,/绝不外发歌单|999/)
 const validShow=validateHostShow({
  showTitle:'雨夜旧唱片',episodeId:'story_night',
  items:[
-  {i:0,reason:'经典开场',speak:true,lines:[{text:'晚上好，Raven。',pauseMs:350},{text:'暮湾还在下雨。',pauseMs:400},{text:'保罗在梦里听见了它。',pauseMs:999}]},
+  {i:0,reason:'经典开场',speak:true,lines:[{text:'晚上好，Raven。',pauseMs:350},{text:'暮湾还在下雨。',pauseMs:999},{text:'保罗在梦里听见了它。',pauseMs:0}]},
   {i:2,reason:'静静承接',speak:false,lines:[]},
-  {i:1,reason:'童年回忆转折',speak:true,lines:[{text:'刚才那首的余韵还在。',pauseMs:400},{text:'留意一下开头的蟋蟀。',pauseMs:200}]},
-  {i:3,reason:'轻巧收尾',speak:true,lines:[{text:'今晚最后一首，留给一点新鲜信号。',pauseMs:0}]}
+  {i:1,reason:'童年回忆转折',speak:false,lines:[]},
+  {i:3,reason:'轻巧收尾',speak:false,lines:[]}
  ]
 },4,'zh','first')
 assert.equal(validShow.showTitle,'雨夜旧唱片')
+assert.equal(validShow.items[0].lines[1].pauseMs,750)
 assert.equal(validShow.items[0].lines[2].pauseMs,0)
 assert.equal(validShow.items[1].speak,false)
-assert.equal(validShow.items[2].lines.length,2)
-assert.equal(validShow.items[2].lines[1].pauseMs,0)
+assert.deepEqual(validShow.items[2],{i:1,reason:'童年回忆转折',speak:false,lines:[]})
+assert.throws(()=>validateHostShow({showTitle:'bad',episodeId:'regular',items:[
+ {i:0,reason:'r',speak:true,lines:[{text:'晚上好。',pauseMs:0},{text:'听歌吧。',pauseMs:0}]},
+ {i:1,reason:'r',speak:true,lines:[{text:'中段不该有串场。',pauseMs:0}]}
+]},4,'zh','first'))
+assert.throws(()=>validateHostShow({showTitle:'bad',episodeId:'regular',items:[
+ {i:0,reason:'r',speak:true,lines:[{text:'晚上好。',pauseMs:0},{text:'听歌吧。',pauseMs:0}]},
+ {i:1,reason:'r',speak:false,lines:[{text:'非首曲不应带台词。',pauseMs:0}]}
+]},4,'zh','first'))
 // Next-side allows 2-line lightweight opener
 const nextSideShow=validateHostShow({
  showTitle:'B 面慢摇',episodeId:'late_night',
@@ -328,16 +295,25 @@ const {plainConversation}=await import('./dj.mjs')
 assert(plainConversation('你好'))
 for(const q of ['看书想听几首歌','工作时我喜欢古典音乐','下班来一首','我今天好累，帮我换一批'])assert(!plainConversation(q))
 assert(!buildChatPrompt({...dialogue,q:'今天好累'},true).includes('"songs"'))
+const chatInput={...dialogue,djMode:true}
+assert.equal(buddyPrompt(buildChatPrompt(chatInput),chatSchema),buildChatPrompt(chatInput))
+const smallInput={...chatInput,q:'今天好累'}
+assert.equal(buddyPrompt(buildChatPrompt(smallInput,true),smallSchema),buildChatPrompt(smallInput,true))
+assert.match(buddyPrompt('legacy prompt',{type:'object',properties:{}}),/JSON Schema[\s\S]*legacy prompt/)
+const trimmed=JSON.parse(buildChatPrompt({...chatInput,q:'聊聊今天心情',songs:Array(8).fill({tags:['舒缓']})}).split('\n').at(-1))
+assert.equal(trimmed.songs.length,5)
+console.log('PASS unified Codex/WorkBuddy chat prompt and non-music song trimming')
 
 const {expandShow}=await import('./dj.mjs')
-const shortShow={order:[2,1,0,4,3],segments:[['一','二','三'],['观察'],['中段'],['笑话'],['结尾']],topics:['开场','阅读','故事','玩笑','收束']}
 const five={candidates:[0,1,2,3,4],targetCount:5}
-assert.deepEqual(validateHostShow(expandShow(shortShow,five),5).items.map(x=>x.lines.length),[3,1,1,1,1])
-const openingOnlyShow={showTitle:'松弛夜场',order:[2,1,0,4,3],opening:['先别急着切歌。','这首前奏挺舒服。']}
-const expandedOpening=validateHostShow(expandShow(openingOnlyShow,five),5)
+const openingShow={showTitle:'松弛夜场',order:[2,1,0,4,3],opening:[{text:'先别急着切歌。',pauseMs:350},{text:'这首前奏挺舒服。',pauseMs:0}]}
+const expandedOpening=validateHostShow(expandShow(openingShow,five),5)
 assert.deepEqual(expandedOpening.items.map(x=>x.speak),[true,false,false,false,false])
-assert.throws(()=>expandShow({...shortShow,segments:[]},five))
-assert.throws(()=>validateHostShow(expandShow({...shortShow,order:[0,1,2,3,3]},five),5))
+assert.deepEqual(expandedOpening.items.map(x=>x.lines.length),[2,0,0,0,0])
+assert.throws(()=>expandShow({showTitle:'松弛夜场',order:[2,1,0,4,3],segments:[['一','二','三']]},five))
+assert.throws(()=>expandShow({...openingShow,opening:[]},five))
+assert.throws(()=>expandShow({...openingShow,order:[0,1]},five))
+assert.throws(()=>validateHostShow(expandShow({...openingShow,order:[0,1,2,3,3]},five),5))
 console.log('PASS compact show validation, opening-only show and incomplete segment rejection')
 
 const longSpeech='A'.repeat(260)
@@ -345,20 +321,12 @@ assert.equal(validateChat({reply:'你好',spoken:longSpeech,plan:[]},0).spoken,l
 assert.throws(()=>validateChat({reply:'你好',spoken:longSpeech+'x',plan:[]},0))
 await okVoice.renderVoiceWithMeta({voice:'qwen:grain',rate:190,line:longSpeech})
 assert.equal(lastQwen.line,longSpeech)
-assert.equal(validateHostBridge({line:longSpeech,zh:'完整'},'en').lines[0].text,longSpeech)
-assert.throws(()=>validateHostBridge({line:'A'.repeat(261),zh:'不能截半句'},'en'))
+assert.equal(validateHostBridge({speak:true,lines:[{text:longSpeech,zh:'完整',pauseMs:0}]},'en').lines[0].text,longSpeech)
+assert.throws(()=>validateHostBridge({speak:true,lines:[{text:'A'.repeat(261),zh:'不能截半句',pauseMs:0}]},'en'))
 const credits=buildHostPrompt({mode:'bridge',lang:'zh',hour:12,track:{composer:'作曲甲',lyricist:'作词乙',arranger:'编曲丙',tags:[]},scenes:['阅读']})
 assert.match(credits,/作曲甲/);assert.match(credits,/作词乙/);assert.match(credits,/编曲丙/)
 assert.match(credits,/不编造具体访谈或八卦/)
 console.log('PASS paired speech bounds, public credits and story grounding')
-
-const {readStories,matchStories}=await import('./stories.mjs')
-const feed=await readStories('<rss><channel><item><title>Artist - Song</title><description><![CDATA[<p>The artist started out playing piano.</p> <a href="https://songexploder.net/artist">More</a>]]></description></item></channel></rss>')
-const sample=[{artist:'Artist',title:'Song'},{artist:'Other',title:'Song'},{artist:'Artist',title:'Song (Live)'},{artist:'Artist',title:'Song',skipStory:true}]
-assert.equal(matchStories(sample,feed).length,1)
-assert.match(sample[0].verifiedStory,/piano/)
-assert(sample.slice(1).every(x=>!x.verifiedStory))
-console.log('PASS public interview catalogue, exact song and artist, repeat protection')
 
 const {chatDecision}=await import('./dj.mjs')
 for(const [q,action,kind] of [
@@ -400,3 +368,35 @@ assert(!publicBridge({...sample41,offline:true}))
 const draft41=expandShow({order:[0,1],opening:[{text:'晚上好。'},{text:'今天来听陈粒。'}]},{candidates:[{},{}]})
 assert.deepEqual(draft41.items.map(x=>x.speak),[true,false])
 console.log('PASS 4.1 opening only and public search isolation')
+
+// 4.1.3: buildChatPrompt includes listenerScenes whitelist in both branches
+for(const small of [true,false]){
+ const prompt=buildChatPrompt({...dialogue,lang:'zh'},small)
+ assert.match(prompt,/咖啡、阅读、寒冷、下雨/,'scenes whitelist missing in '+(small?'small':'normal')+' chat prompt')
+}
+console.log('PASS 4.1.3 chat prompt includes listenerScenes whitelist in both branches')
+
+// 4.1.3: bridgePrompt guidance varies by allowSilence reason
+const outroGuide=buildHostPrompt({mode:'bridge',lang:'zh',hour:22,position:'outro',allowSilence:false,silentStreak:0,track:{title:'歌',artist:'歌手',tags:[]}})
+assert.match(outroGuide,/这是本期最后一首歌/,'outro guidance missing when allowSilence:false and position:outro')
+assert.doesNotMatch(outroGuide,/听众选择了每首都聊/,'outro should not use default every-track guidance')
+const streakGuide=buildHostPrompt({mode:'bridge',lang:'zh',hour:22,position:'mid',allowSilence:false,silentStreak:3,track:{title:'歌',artist:'歌手',tags:[]}})
+assert.match(streakGuide,/已经安静放了几首歌/,'silentStreak guidance missing when allowSilence:false and silentStreak>=2')
+const everyGuide=buildHostPrompt({mode:'bridge',lang:'zh',hour:22,position:'mid',allowSilence:false,silentStreak:0,track:{title:'歌',artist:'歌手',tags:[]}})
+assert.match(everyGuide,/听众选择了每首都聊/,'every-track guidance missing when allowSilence:false and no streak/outro')
+const freeGuide=buildHostPrompt({mode:'bridge',lang:'zh',hour:22,position:'mid',allowSilence:true,silentStreak:0,track:{title:'歌',artist:'歌手',tags:[]}})
+assert.match(freeGuide,/确实没什么想说/,'free-silence guidance missing when allowSilence:true')
+assert.match(freeGuide,/1～2 句/,'free-silence should guide 1-2 lines')
+console.log('PASS 4.1.3 bridgePrompt guidance by allowSilence reason (outro / streak / every / free)')
+
+// 4.1.3: publicBridge passes position so the search path gets outro guidance too
+const publicOutro=publicBridge({...sample41,position:'outro',allowSilence:false})
+assert.match(publicOutro,/这是本期最后一首歌/,'publicBridge should pass outro position to bridgePrompt')
+assert.doesNotMatch(publicOutro,/PRIVATE/,'publicBridge outro still isolates listener data')
+console.log('PASS 4.1.3 publicBridge passes position and isolates listener data')
+
+const eventPrompt=buildHostPrompt({mode:'bridge',lang:'zh',hour:16,position:'mid',allowSilence:true,silentStreak:0,prev:{title:'山海',artist:'草东没有派对',outcome:'skipped',tags:[]},lastChat:'今天写稿卡壳了',track:{title:'追光者',artist:'岑宁儿',tags:[]}})
+assert.match(eventPrompt,/刚发生的事：.*《山海》切掉了.*今天写稿卡壳了.*你（Kuro）排给他的《追光者》/)
+const autoOpenPrompt=buildHostPrompt({mode:'lead',lang:'zh',hour:16,track:{title:'我不能随便喜欢你',artist:'DSPS',tags:[]}})
+assert.match(autoOpenPrompt,/第一首歌是你（Kuro）挑给他的/)
+console.log('PASS event-driven bridge trigger line and opening picker attribution')

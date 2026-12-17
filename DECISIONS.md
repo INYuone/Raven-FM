@@ -1,4 +1,18 @@
 # 当前决策
+- 2026-12-17 规划「让 Kuro 认识 Raven」第一步，详见 PLAN-KNOW-ME.md：不换模型、不删功能，新增带歌名的日记、可编辑的「了解」与 Kuro 已播台词，注入开场与串场。会把近几天听歌日记发给所选模型，开工前需 Raven 再确认这一隐私边界变更。
+- 2026-12-17 skip-en/1.wav 至 5.wav 按 SKIP_QUIPS 顺序对应，部署时随 server.mjs 分发。英文吐槽随机避开上一条。正式语音最多缓存 8 条。吐槽失败继续，手动跳过则停止。
+- 2026-12-17 连续切歌等待 320 毫秒稳定。每首模式当前曲补文案不联网搜索，最多等 AI 8 秒，下一首仍可检索。语音合成另计。
+- 2026-12-17 串词请求只交给目标歌曲的新播放会话，过期响应不入缓存。每首模式补当前曲，智能模式保留留白。
+- 2026-12-17 取消 3.9.6 的画面联动。沿用 musicScene 保存两种模式的手选画面，忽略旧队列的 visual。频道和主题仍参与选曲。
+- 4.1.4（2026-12-17）事件驱动串场：不做整期大剧本，统一以事件触发（开播、切歌/收藏/重听、刚聊完天、安静连播节律点、收尾）驱动 Kuro 开口；smart 模式平时无事件不发串场请求；context.mjs 在开启天气/记忆时向串场透传缓存的 realWeather 与 5 分钟内最近 1 句非敏感用户聊天（涉密词降级过滤，show 与 publicBridge 仍完全隔离）；dj-persona.md 用 3 句具体语感样本锚定 Kuro 性格，开场明确区分电台挑歌与听众点歌。
+- 4.1.4 恢复 4.0.1 Serena 自然档及 4.0.2 Aiden 场景语气。单个语音进程，旧语音 ID 仅作兼容。
+
+4.1.3 WorkBuddy WebSearch 串场失败时自动回退无工具常驻通道（`lanes[channel].ask(buddyPrompt(...))` → `--tools ''` 一次性），仅 401/abort 不回退；搜索超时上限收紧至 25s 避免单曲干等 56s。
+4.1.3 拆分 `strictQuiet()`（档案明确安静偏好）与 `wantsQuiet()`（深夜 23:00–06:00 / 专注 / 森林工作室）：smart 模式下白天 silentStreak≥2 或末曲强制开口，深夜/专注改为拉高留白阈值（silentStreak≥3 或末曲开口）而非硬静音，仅 `strictQuiet()` 时全静默；`hostCurrent()` 不再因 `wantsQuiet()` 拦截已生成的深夜串场或手动「每首/每三首」档位。bridgePrompt 按原因分化引导文案（outro/streak/every/free）。
+4.1.3 prefetchNextSide 触发时机从 `order.length-3` 推迟到 `order.length-2`（6 首节目播到第 5 首才预备下期 B 面），且要求末曲 bridge 已缓存或不需要才触发，确保末曲串场优先；bridge 撞 409 退避 6s 后补发一次而非锁死 `session.bridgeAttempt`。
+4.1.3 buildChatPrompt 双分支补回 listenerScenes 20 词白名单，避免 WorkBuddy 输出白名单外场景词被 validateChat 滤空。
+4.1.2 英文指令补入 165 词/分左右、停顿短于四分之一秒、禁止拖音与长静音，修正实际长句语速过慢；保留 Velvet Prince 音色、种子 77 与中文设置。
+4.1.2 瘦身只删除已无调用与旧格式兼容：移除 `/opening`、`/dj`、`stories.mjs`、`interviewStory`/`research`、旧 `{line, zh}` 与 `segments` 兼容及顶层 `xml2js`；保留开场问候卡片 `#welcome15`、`/host mode:'show'` 的 `opening`、`mode:'lead'` 的 `draftLead` 兜底、`#voice` 关闭时仍走编排并保留选曲顺序与开场文字、语音预合成及失败本地 5 首兜底；双引擎聊天提示词统一为一份 `buildChatPrompt()`，`buddyPrompt()` 不再对聊天 Prompt 二次重写，非求歌闲聊裁剪 `songs` 前移至此；`albumStory()` 迁入 `discovery.mjs`，`/music/notes/:id` 与 `/music/background/:id` 共用 `songDetail()`。
 4.1.1 英文 englishStyle 换为调音台「沉声小少爷 Velvet Prince」，英文固定种子 77；中文 kuroStyle 与种子 42 不变。
 4.1.0 不预写整期串场。WorkBuddy 可用公开曲目信息搜索，涉及个人回忆时沿用无工具通道。无需额外知识库或总结任务。
 4.0.4 中文 kuroStyle 换为调音台候选 01「清亮猫步」，合成参数、种子 42 与原速不变；旧「清冷慵懒」仅保留在调音台参考样本中。

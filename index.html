@@ -213,7 +213,6 @@ form.chat-input #req::placeholder{color:#d1c8e4}
 #modeStrip[data-mode="music"] #airState{color:#9ad1d4}
 #showTitle{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#ffe5b4}
 #showCount{white-space:nowrap}
-#hostText{display:none!important}
 #airTracks{display:grid;gap:5px;max-height:60vh;overflow:auto}
 #airTracks button{text-align:left}
 #notesDialog{width:min(92vw,490px);padding:0 20px 20px;background:#292544}
@@ -243,9 +242,8 @@ body.mini{padding:0;min-height:100svh}
 .chat-status[data-state=recovering]{--presence:#ffac69}
 .chat-status[data-state=offline]{--presence:#ff9087}
 @media(max-width:306px){.mini main>header{padding:4px;gap:1px}.mini main>header button.ghost{padding:4px 2px}.mini .top-right{gap:0}}
-#place:disabled{opacity:1;cursor:default}
 .mini #place{color:#ffcc95;font-weight:600}
-.mini main>header time,.mini #view,.mini #quickSettings,.mini #modeStrip,.mini #toggleChat,.mini #hostText,.mini #welcome15,.mini main>footer,.mini .vol-inline,.mini #sourceLabel,.mini #badges,.mini .inline-actions,.mini #gptStatus,.mini .notices p:empty{display:none}
+.mini main>header time,.mini #view,.mini #quickSettings,.mini #modeStrip,.mini #toggleChat,.mini #welcome15,.mini main>footer,.mini .vol-inline,.mini #sourceLabel,.mini #badges,.mini .inline-actions,.mini #gptStatus,.mini .notices p:empty{display:none}
 .mini .miniOnly{display:inline-flex;align-items:center;justify-content:center}
 .mini .stage canvas{position:relative}
 .mini #chatOverlay{position:fixed;inset:0;margin:auto;width:min(100vw,384px);height:min(100svh,340px);z-index:10;background:#292443}
@@ -267,7 +265,7 @@ body.mini{padding:0;min-height:100svh}
 .mini .notices{padding:0 12px}
 .mini .notices p:not(:empty){font-size:12px}
 /* The first screen belongs to the listener until a track is selected. */
-main:is(.choosing,:has(#welcome15.invitation:not([hidden]))) :is(#verseBox,#external,#showTitle,#showCount,#hostText,#gptStatus),
+main:is(.choosing,:has(#welcome15.invitation:not([hidden]))) :is(#verseBox,#external,#showTitle,#showCount,#gptStatus),
 main:is(.choosing,:has(#welcome15.invitation:not([hidden])))>section,
 main:is(.choosing,:has(#welcome15.invitation:not([hidden])))>.bar,
 main.choosing #welcome15:not(.invitation){display:none!important}
@@ -348,9 +346,8 @@ main #welcome15.invitation:not([hidden]){display:block;margin:14px 18px;padding:
  </figure>
  <div id=modeStrip>
   <button id=musicMode>♫ 听歌</button><button id=djMode>◉ DJ 电台</button>
-  <div id=airGroup><small id=airState role=status></small><button class=ghost id=showTitle title="查看当前歌单"></button><small id=showCount></small><button id=hostCompose class=ghost hidden>↻ 重连 Kuro</button></div>
+  <div id=airGroup><small id=airState role=status></small><button class=ghost id=showTitle title="查看当前歌单"></button><small id=showCount></small><button id=hostCompose class=ghost hidden>↻ 重连 Kuro</button> </div>
  </div>
- <p id=hostText hidden aria-live=polite></p>
  <section>
   <article>
    <h2></h2>
@@ -488,7 +485,7 @@ main #welcome15.invitation:not([hidden]){display:block;margin:14px 18px;padding:
     <label><input type=checkbox id=chatVoice> 聊天语音回复 · 跟随播报语言</label>
     <label><input type=checkbox id=autoOnAir> 打开电台时直接自动播放音乐（默认使用 Kuro 互动开场，等你确认再播）</label>
     <div class=field-grid>
-     <label>播报语言 <select id=speaker><option value="qwen:kuro">中文</option><option value="qwen:grain">English</option></select></label>
+     <label>播报语言 <select id=speaker><option value="qwen:serena">中文</option><option value="qwen:aiden">English</option></select></label>
      <label>节目串场 <select id=cadence><option value=smart>智能 · 按场景留白</option><option value=3>每三首一次</option><option value=0>只播开场</option><option value=1>每首</option></select></label>
      <label>DJ音量 <span id=djPercent></span><input type=range aria-label="DJ音量" id=level max=100></label>
      <label>说话时的音乐音量 <span id=bedPercent></span><input type=range aria-label="说话时的音乐音量" id=bed max=100></label>
@@ -677,12 +674,9 @@ function hasCaptions(lines){
 function showHostBubble(spokenText,displayText=''){
  const shown=(displayText||spokenText||'').trim()
  if(!shown)return
- $('#hostText').textContent=shown
- $('#hostText').hidden=false
  speakBubble(shown,false,true)
 }
 function hideHostBubble(){
- $('#hostText').hidden=true
  if(message?.broadcast){message=null;bubble.hidden=true}
 }
 function positionBubble(){
@@ -1302,9 +1296,10 @@ function world(k,p,far,near,L){
 
 const sceneNames=['暮湾电台','深夜便利店','森林工作室','时光列车','未知频率']
 const validScene=n=>Number.isInteger(n)&&n>=0&&n<sceneNames.length
-let scene=0,djScene=0,musicScene=get('musicScene',0)
-if(!validScene(musicScene))musicScene=0
-function sceneForTheme(text=''){
+let scene=0
+// Keep the existing key for the last manually selected background in either mode.
+const savedScene=get('musicScene',0)
+function channelForTheme(text=''){
  if(/工作|学习|专注|写作|办公|看书|读书|阅读|复习|备考|写代码|赶稿|自习|森林工作室|写作业|上班|加班|写论文/.test(text))return 2
  if(/怀旧|老歌|经典回顾|尘封|青春回忆|时光列车/.test(text))return 3
  if(/睡前|助眠|失眠|深夜|夜晚|入睡|晚安|睡觉/.test(text))return 1
@@ -1316,29 +1311,14 @@ function requestedChannel(q){
  if(!djMode)return null
  const text=q.replace(/《[^》]*》/g,'').replace(/工作结束了?|下班了?|学完了?|结束工作|结束学习|学习结束了?/g,'')
  if(/如果|假如|比如|不想|不需要|不用|别放|别换|不要|不在工作|不工作|不学习|他说|她说|昨天|刚才|为什么/.test(text))return null
- if(/^(好[呀啊的吧]?|可以|行|来吧|换吧|放吧|嗯)[。！!]*$/.test(text)&&/换|推荐|来点|放几首/.test(turns.at(-1)?.text||''))return sceneForTheme(sceneTags().join(''))
+ if(/^(好[呀啊的吧]?|可以|行|来吧|换吧|放吧|嗯)[。！!]*$/.test(text)&&/换|推荐|来点|放几首/.test(turns.at(-1)?.text||''))return channelForTheme(sceneTags().join(''))
  if(!/想听|放[点些一几首个]|来[点些一几首个]|换[成点几一]|播放|推荐|听[点些几一]|帮我选|给我选|安排.{0,6}[歌音乐]|播[点几首]|(?:需要|想要|适合).{0,20}(?:歌|音乐|曲子|旋律|电台|节目)/.test(text))return null
- return sceneForTheme(text)
+ return channelForTheme(text)
 }
-function programmeScene(channel,show,rows){
- if(channel>0&&validScene(channel))return channel
- const theme=sceneForTheme(show?.showTitle||'')
- if(theme!==null)return theme
- const id=show?.episodeId||detectEpisode(rows.map(r=>r.i),new Date(),0).id
- return ({dusty_favorites:3,discovery_box:4,late_night:1})[id]??0
-}
-function useDjScene(value){
- djScene=validScene(value)?value:0
- if(djMode)switchScene(djScene)
-}
-
 function switchScene(index){
  const prev=scene
  scene=index
- const place=$('#place')
- place.textContent=sceneNames[scene]+(djMode?'':' ↻')
- place.disabled=djMode
- place.title=djMode?'场景跟随当前节目':'只切换画面，不改变选曲'
+ $('#place').textContent=sceneNames[scene]+' ↻'
  if(scene===4&&prev!==4){
   cat.spot='space';cat.targetSpot=null;cat.goal=null;cat.goalY=null;cat.y=92;cat.until=t+45
  }else if(scene===2&&prev!==2){
@@ -1350,10 +1330,8 @@ function switchScene(index){
  }
 }
 $('#place').onclick=()=>{
- if(djMode)return
- musicScene=(scene+1)%sceneNames.length
- switchScene(musicScene)
- try{save('musicScene',musicScene)}catch{}
+ switchScene((scene+1)%sceneNames.length)
+ try{save('musicScene',scene)}catch{}
 }
 const VIRTUAL_WEATHERS={
  sunny:{id:'sunny',label:'晴天',phase:2,tags:['轻快','流行','民谣'],lines:['暮湾这边是个大晴天','暮湾这边阳光正好']},
@@ -1386,7 +1364,7 @@ function resolveVirtualWeather(now=new Date()){
  return w
 }
 let djMode=get('djMode',true),hostSequence=0
-switchScene(djMode?djScene:musicScene)
+switchScene(validScene(savedScene)?savedScene:0)
 function choosing(value){
  $('main').classList?.toggle('choosing',value)
  $('#welcome15').classList?.toggle('invitation',value)
@@ -1437,7 +1415,6 @@ draw();setInterval(draw,125);$('#view').onclick=()=>{
  paintHost()
  const w=weatherForPhase(phase)
  try{save('weather19',{id:w.id,until:Date.now()+3*3600000})}catch{}
- clearPreIntro()
 }
 
 function music(k){
@@ -1469,26 +1446,73 @@ function syncPlayButton(){
 }
 a.onplay=syncPlayButton
 a.onplaying=()=>{session.waiting=false;lastTick=a.currentTime;session.running=true;rememberLastPlayed();commitOpeningPlayback()
- if(!session.startingLead&&!session.inLead)hostCurrent()
- mix();beginIntro()}
+ mix()
+ if(session.resumeHost&&!session.hostSeen&&!intro){
+  const resume=session.resumeHost
+  session.resumeHost=null
+  if(resume.segments)return presentSegment(resume.segments,resume.lang,token)
+  intro={...resume,trackToken:token,controller:new AbortController()}
+  return beginIntro()
+ }
+ if(session.startingLead||session.inLead||session.hostSeen||session.hostPending||session.settling)return beginIntro()
+ const owner=session
+ const startHost=()=>{
+  owner.settling=false
+  if(owner!==session||a.paused||session.failed||session.hostSeen)return
+  const before=hostSequence
+  hostCurrent()
+  if((before===hostSequence||session.quipOnly)&&!session.failed&&aiDirectorEnabled()&&($('#cadence').value==='1'||bridgeInFlight?.owner===session)){
+   session.missingBridge=true
+   session.bridgeDeadline=stamp()+8000
+   owner.bridgeTimer=setTimeout(()=>{
+    if(owner!==session||!owner.missingBridge||chatThinking||intro?.chat)return
+    if(bridgeInFlight?.owner===owner&&bridgeInFlight.target===ix)cancelBridgeDraft()
+    if(owner.quipOnly&&intro?.trackToken===token&&!voicing)stopIntro()
+    prefetchNextIntro()
+   },8000)
+  }
+  beginIntro()
+  if(session.bridgeDeadline||($('#cadence').value==='1'&&aiDirectorEnabled()))prefetchNextIntro()
+ }
+ if(pendingManualSkip&&djMode&&$('#cadence').value==='1'){
+  session.skipSettled=true
+  session.settling=true
+  setTimeout(startHost,320)
+ }else startHost()
+}
 a.onwaiting=()=>{
  if(!a.seeking&&!a.paused&&a.getAttribute('src')&&!session.waiting&&session.progress){
  session.waiting=true;trace('等待音频缓冲')
  }
 }
-a.onseeking=()=>{if(intro&&!intro.chat)stopIntro();session.running=false}
+a.onseeking=()=>{session.running=false}
 a.onseeked=()=>{session.tail=a.duration>0&&a.currentTime>=a.duration*.7?a.currentTime:null;lastTick=a.currentTime;session.running=!a.paused}
-a.onpause=()=>{if(!a.paused)return;if(session.inLead)stopIntro();paintHost();if(intro&&!intro.chat)stopIntro();session.running=false;syncPlayButton()}
+function rememberInterruptedHost(){
+ if(session.hostSeen||session.resumeHost)return
+ if(session.remaining?.segments.length)session.resumeHost=session.remaining
+ else if(intro?.trackToken===token&&!intro.optional&&!intro.lead){
+  const {line,lang,display}=intro
+  session.resumeHost={line,lang,display}
+ }
+}
+a.onpause=()=>{if(!a.paused)return;rememberInterruptedHost();if(session.inLead)stopIntro();paintHost();if(intro&&!intro.chat)stopIntro();session.running=false;syncPlayButton()}
 
 a.ontimeupdate=a.onloadedmetadata=()=>{capture();followVerse();prepareNotes();prefetchNextIntro();$('#elapsed').textContent=fmt(a.currentTime);$('#total').textContent=fmt(a.duration||0);$('#seek').value=a.currentTime/(a.duration||1)*1000}
 $('#seek').oninput=e=>{if(a.duration)a.currentTime=e.target.value*a.duration/1000}
 $('#play').onclick=()=>{
+ if(!a.paused)rememberInterruptedHost()
  if(session.inLead||session.startingLead){token++;session.startingLead=false;a.pause();interruptKuro();return}
  if(!userStarted&&djMode&&a.paused)session.needsLead=true
  if(djMode&&a.paused&&pendingOpening?.awaiting)return confirmOpeningPlay()
  token++;interruptKuro();a.paused?start():a.pause()
 }
-$('#prev').onclick=()=>advance(-1,false);a.onended=()=>{if(!a.ended||session.done||session.failed)return;trace('播放到结尾');finish('end');advance(1,true)};$('#next').onclick=()=>{const manualSkip=finish('next',true);advance(1,false);if(manualSkip)maybeTeaseSkip()}
+function clearSkipIntent(){
+ pendingManualSkip=false
+ if(lastTrackOutcome==='skipped')lastTrackOutcome=''
+}
+$('#prev').onclick=()=>{clearSkipIntent();advance(-1,false)}
+a.onended=()=>{if(!a.ended||session.done||session.failed)return;clearSkipIntent();trace('播放到结尾');finish('end');advance(1,true)}
+$('#next').onclick=()=>{finish('next',true);pendingManualSkip=djMode&&!session.failed&&!a.error;advance(1,false)}
 function favorite(i){
  entry(i).fav=!fav(i);persist()
  const title=tracks[i].name
@@ -1581,13 +1605,14 @@ $('#helloKuro').onclick=greet
 function isGreeting(text){
  return /^(?:kuro[，,！! ]*)?(?:你好呀?|嗨|哈喽|早安|早上好|下午好|晚上好|我回来啦|我回来了|hi|hello)(?:[，,！! ]*kuro)?[~～。！!,. ]*$/i.test(text)
 }
-function isEnglishVoice(){return $('#speaker').value==='qwen:grain'}
+function isEnglishVoice(){return $('#speaker').value==='qwen:aiden'}
 function voiceScene(){
  const h=new Date().getHours()
  const p=phase===4?(h<6||h>=19?1:h>=16?0:2):phase
  return ['黄昏','夜晚','白天','雨天','夜晚','雪天','白天'][p]||'夜晚'
 }
-function voiceKey(line,voice,scene){return JSON.stringify([line,voice,scene])}
+function voiceTone(voice){return voice==='qwen:aiden'?voiceScene():undefined}
+function voiceKey(line,voice){return JSON.stringify([line,voice,voiceTone(voice)])}
 function clearPreIntro(){
  if(!preIntro)return
  preIntro.controller.abort()
@@ -1802,7 +1827,6 @@ function setHostMode(enabled){
  session.inLead=false
  session.startingLead=false
  djMode=enabled
- switchScene(djMode?djScene:musicScene)
  if(!enabled)dismissQuestion()
  if(manualPlan)manualPlan.switched=true
  resetListener(true)
@@ -1849,7 +1873,6 @@ function setHostMode(enabled){
    fm=!!rows.length;active=rows;queue=rows.map(r=>r.i)
    currentStation=restored?.station||0
    activeShow=null;currentEpisode=null
-   useDjScene(restored?.visual??programmeScene(currentStation,null,rows))
    if(restored)activeShow={source:'resume'}
    if(rows.length)select(rows[restored?.start||0].i,false,true,false,true)
   }else{
@@ -1859,7 +1882,6 @@ function setHostMode(enabled){
    currentStation=savedDjState.currentStation
    activeShow=savedDjState.activeShow
    currentEpisode=savedDjState.currentEpisode
-   useDjScene(savedDjState.visual??djScene)
    if(Number.isInteger(savedDjState.ix)&&tracks[savedDjState.ix]&&(savedDjState.ix!==ix||savedDjState.newPlan)){
     select(savedDjState.ix,false,fm,false,true,false,!!savedDjState.newPlan&&savedDjState.ix===queue[0])
    }
@@ -1932,7 +1954,7 @@ function storeBackground(s,data){
 let studyingSong=false
 async function prepareBackground(){
  if(studyingSong||!fm||!djMode||!session.running||!(session.seconds>=8)||restricted||offline)return
- if(!$('#voice').checked||$('#cadence').value==='0'||!Number($('#vol').value)||!Number($('#level').value)||wantsQuiet())return
+ if(!$('#voice').checked||$('#cadence').value==='0'||!Number($('#vol').value)||!Number($('#level').value)||strictQuiet())return
  const pos=active.findIndex(r=>r.i===ix)
  if(pos<0||pos>1)return
  // Research in the gaps after playback starts, never on the launch path.
@@ -2006,7 +2028,7 @@ function noteLine(s,en,includeStory=true,matchEnglish=en){
  return ''
 }
 function prepareNotes(){
- if(!djMode||a.paused||!session.hostSeen||musicPending||loading||restricted||offline||location.protocol!=='http:'||a.currentTime<1.2)return
+ if(!djMode||a.paused||!(session.hostSeen||session.hostPending)||musicPending||loading||restricted||offline||location.protocol!=='http:'||a.currentTime<1.2)return
  prepareBackground()
  if(session.checkedNext&&session.checkedCurrent)return
  const order=listeningOrder(),pos=order.indexOf(ix)
@@ -2185,9 +2207,12 @@ function importantSong(i){
  const title=tracks[i].title||tracks[i].name.replace(/\.[a-z0-9]{2,4}$/i,'')
  return title.trim().toLowerCase()===djSignals.song.toLowerCase()
 }
+function strictQuiet(){
+ return Boolean(memoryOn()&&djSignals.quiet)
+}
 function wantsQuiet(hour=new Date().getHours()){
  return hour>=23||hour<6||sceneTags().some(x=>['工作','阅读','学习','失眠'].includes(x))||
-  (fm&&currentStation===2)||(memoryOn()&&djSignals.quiet)
+  (fm&&currentStation===2)||strictQuiet()
 }
 async function refreshSignals(){
  const ctx=memoryOn()?await memoryPost('context',{}):null
@@ -2195,7 +2220,7 @@ async function refreshSignals(){
 }
 const aired=[]
 function hostInputs(body){
- return {...body,engine:engine.value,consecutiveSkips,
+ return {...body,engine:engine.value,consecutiveSkips,allowWeather:allowWeather(),
   recentMemory:broadcastHistory().some(x=>x.personal&&stamp()-x.at<3*86400000)}
 }
 function hostHistory(){
@@ -2208,7 +2233,8 @@ function repeatedCopy(line){
   (value.length>=8&&(aired.slice(-20).some(x=>phrase(x.text)===value)||broadcastHistory().some(x=>x.line===signature(line))))
 }
 function draftShow(candidateIndices,side='first',greetedRecently=false,ticket=null,retryTheme=''){
- if(!aiDirectorEnabled()||!Array.isArray(candidateIndices)||candidateIndices.length<2)return null
+ const manual=Boolean(ticket?.manual)
+ if((manual?!ai.checked:!aiDirectorEnabled())||!Array.isArray(candidateIndices)||candidateIndices.length<2)return null
  const ctrl=new AbortController(),en=isEnglishVoice(),lang=en?'en':'zh'
  const now=new Date(),tInfo=formatOpeningTime(now,en),stationIdx=ticket?.channel??(fm?currentStation:0)
  const episode=detectEpisode(candidateIndices,now,stationIdx)
@@ -2301,11 +2327,9 @@ function draftShow(candidateIndices,side='first',greetedRecently=false,ticket=nu
      }
      const list=[...prefix,...extra.slice(0,Math.max(remaining.filter(r=>r.listenerRequest).length,episodeSize-prefix.length))]
      const state={active:list,queue:list.map(r=>r.i),activeShow:{source:'ai',showTitle:show.showTitle,episodeId:show.episodeId,side:'first'},currentEpisode:{id:show.episodeId,label:show.showTitle}}
-     const visual=programmeScene(parked?.currentStation??currentStation,show,list)
-     if(parked)Object.assign(parked,state,{newPlan:true,visual})
+     if(parked)Object.assign(parked,state,{newPlan:true})
      else{
       ;({active,queue,activeShow,currentEpisode}=state)
-      useDjScene(visual)
       rememberQueue(keyFor(ix))
       renderProgram()
       if(!a.paused){
@@ -2484,17 +2508,20 @@ async function presentSegment(segments,lang,id){
  try{
   for(let k=0;k<segments.length&&current();k++){
    if(!$('#voice').checked||!Number($('#vol').value)||!Number($('#level').value))break
+   const optional=!!segments[k].optional
+   owner.remaining={segments:segments.slice(k+(optional?1:0)),lang}
    const line=segments[k].text
    const shown=(lang==='en'&&segments[k].zh)?segments[k].zh:line
    showHostBubble(line,shown)
    const outcome=await new Promise(resolve=>{
-    intro={line,lang,display:shown,trackToken:id,lead:true,resolve,controller:new AbortController(),onAir(){
+    intro={optional,line,lang,display:shown,trackToken:id,lead:true,resolve,controller:new AbortController(),onAir(){
      if(!current())return
      saveTurn('assistant',shown,false,{broadcast:true,lang,spoken:line})
      if(k+1<segments.length)prefetchVoiceLine(segments[k+1].text,lang)
     }}
     beginIntro()
    })
+   if(optional&&['failed','blocked'].includes(outcome))continue
    if(outcome!=='ended')break
    const pauseMs=segments[k].pauseMs||0
    if(k+1<segments.length&&pauseMs>0&&current()){
@@ -2503,7 +2530,8 @@ async function presentSegment(segments,lang,id){
    }
   }
  }finally{
-  cancelLeadPause()
+  if(owner===session)cancelLeadPause()
+  owner.remaining=null
   owner.inLead=false
   if(owner===session){
    hideHostBubble()
@@ -2511,7 +2539,25 @@ async function presentSegment(segments,lang,id){
   }
  }
 }
-let lastSpokenPos=-1,lastTrackOutcome='',silentStreak=0,lastChatBridgeAt=0
+let lastSpokenPos=-1,lastTrackOutcome='',silentStreak=0,lastChatBridgeAt=0,lastSkipQuipIdx=-1,pendingManualSkip=false
+const SKIP_QUIPS=[
+ {zh:'这首不要？换。',en:'Not this one? Next.'},
+ {zh:'行，算我挑歪了，听下一首。',en:'Fine, my miss. Next one.'},
+ {zh:'才几秒就切了？你个小挑剔鬼，换。',en:'Skipped in seconds? Look how picky you are. Next.'},
+ {zh:'我挑的歌你就这么不给面子？换一首。',en:'No respect for my picks, huh? Next one.'},
+ {zh:'得，耳朵又挑上了，换这首试试。',en:'Tough crowd today. Let’s try this one.'}
+]
+function nextSkipQuip(lang,hasFollowup){
+ const pool=SKIP_QUIPS.map((_,i)=>i).filter(i=>i!==lastSkipQuipIdx)
+ const idx=pool[Math.floor(Math.random()*pool.length)]
+ lastSkipQuipIdx=idx
+ const q=SKIP_QUIPS[idx]
+ return {optional:true,text:lang==='en'?q.en:q.zh,zh:lang==='en'?q.zh:'',pauseMs:hasFollowup?350:0}
+}
+function skipAsset(line){
+ const n=SKIP_QUIPS.findIndex(q=>q.en===line)
+ return n<0?null:'/skip-en/'+(n+1)+'.wav'
+}
 const recentPublicTracks=[]
 function rememberPublicTrack(i){
  const s=tracks[i]
@@ -2528,9 +2574,9 @@ function hasFreshChat(){
 }
 function hostCurrent(){
  paintHost()
- if(session.hostSeen)return
- session.hostSeen=true
- if(!djMode||a.paused||intro||catSound||session.failed)return
+ if(session.hostSeen||session.hostPending||intro)return
+ if(!djMode||a.paused||catSound||session.failed)return
+ session.hostPending=true
  const order=listeningOrder(),n=order.indexOf(ix)
  if(n<0)return
  const row=fm?active[n]:null
@@ -2538,6 +2584,7 @@ function hostCurrent(){
  // Respect Kuro Show Director's pacing and multi-sentence segments
  if((chatThinking||($('#cadence').value==='0'&&!isOpeningSlot(n)))&&!row?.listenerRequest)return
  if(row?.listenerRequest){
+  clearSkipIntent()
   const zh='刚才你点的《'+trackLabel(tracks[ix]).slice(0,50)+'》，排到这儿了。'
   const line=en?'Here’s the track you asked for.':zh
   recordBehavior('request',ix)
@@ -2548,6 +2595,17 @@ function hostCurrent(){
   if($('#voice').checked)intro={lang,line,display:zh,trackToken:token,controller:new AbortController()}
   return
  }
+ const wasSkipped=(pendingManualSkip||(n>0&&lastTrackOutcome==='skipped'))&&!strictQuiet()
+ const clearSkip=()=>{pendingManualSkip=false;if(lastTrackOutcome==='skipped')lastTrackOutcome=''}
+ const speakSkipOnly=()=>{
+  clearSkip()
+  const q=nextSkipQuip(lang,false)
+  const shown=lang==='en'?q.zh:q.text
+  hostSequence++;lastSpokenPos=n;silentStreak=0
+  saveTurn('assistant',shown,false,{broadcast:true,lang,spoken:q.text})
+  showHostBubble(q.text,shown)
+  if($('#voice').checked)intro={optional:true,lang,line:q.text,display:shown,trackToken:token,controller:new AbortController()}
+ }
  const bridgeKey=keyFor(ix)+':'+lang+':'+(n===order.length-1&&order.length>1?'outro':'mid')
  const cachedBridge=bridgeCache.get(bridgeKey)
  const liveBridge=cachedBridge&&typeof cachedBridge==='object'&&('speak' in cachedBridge||Array.isArray(cachedBridge.lines))
@@ -2555,34 +2613,52 @@ function hostCurrent(){
  if(liveBridge){
   bridgeCache.delete(bridgeKey)
   if(contextual)listenerScene.used=true
-  if(cachedBridge.speak===false||wantsQuiet()){silentStreak++;return}
+  if(cachedBridge.speak===false&&$('#cadence').value==='1'){clearSkip();return localTrackIntro(n)}
+  if(cachedBridge.speak===false||($('#cadence').value==='smart'&&strictQuiet())){
+   if(pendingManualSkip&&!strictQuiet()){speakSkipOnly();return}
+   pendingManualSkip=false;silentStreak++;return
+  }
   const lines=Array.isArray(cachedBridge.lines)?cachedBridge.lines:(cachedBridge.line?[{text:cachedBridge.line,zh:cachedBridge.zh||'',pauseMs:0}]:[])
-  if(!lines.length||lines.some(x=>repeatedCopy(x.zh||x.text))){silentStreak++;return}
+  if(!lines.length||lines.some(x=>repeatedCopy(x.zh||x.text))){
+   if($('#cadence').value==='1'){clearSkip();return localTrackIntro(n)}
+   if(pendingManualSkip&&!strictQuiet()){speakSkipOnly();return}
+   pendingManualSkip=false;silentStreak++;return
+  }
   hostSequence++;lastSpokenPos=n;silentStreak=0
-  if(lines.length>1){
-   presentSegment(lines,lang,token)
+  const spokenLines=wasSkipped?[nextSkipQuip(lang,true),...lines]:lines
+  if(wasSkipped)clearSkip()
+  if(spokenLines.length>1){
+   presentSegment(spokenLines,lang,token)
    return
   }
-  const line=lines[0].text
-  const shown=(lang==='en'&&lines[0].zh)?lines[0].zh:line
+  const line=spokenLines[0].text
+  const shown=(lang==='en'&&spokenLines[0].zh)?spokenLines[0].zh:line
   saveTurn('assistant',shown,false,{broadcast:true,lang,spoken:line})
   showHostBubble(line,shown)
   if($('#voice').checked)intro={lang,line,display:shown,trackToken:token,controller:new AbortController()}
   return
  }
- if(!shouldSpeak(n,order.length,order)){if(n>0)silentStreak++;return}
- if(row?.aiShow&&row.reason&&broadcastHistory().some(x=>x.topic===signature(row.reason)))return
+ if(!shouldSpeak(n,order.length,order)){
+  if(wasSkipped){speakSkipOnly();return}
+  if(n>0)silentStreak++;return
+ }
+ if($('#cadence').value!=='1'&&row?.aiShow&&row.reason&&broadcastHistory().some(x=>x.topic===signature(row.reason)))return
  if(row?.aiShow&&row.lang===lang&&!contextual&&(!en||!row.speak||hasCaptions(row.lines))){
-  if(!row.speak&&$('#cadence').value!=='1'){if(n>0)silentStreak++;return}
-  if(row.lines?.some(x=>repeatedCopy(x.zh||x.text)))return
-  if(row.lines?.length>1){
-   hostSequence++;lastSpokenPos=n;silentStreak=0
-   presentSegment(row.lines,lang,token)
-   return
+  if(!row.speak&&$('#cadence').value!=='1'){
+   if(wasSkipped){speakSkipOnly();return}
+   if(n>0)silentStreak++;return
   }
-  if(row.lines?.length===1){
-   const line=row.lines[0].text
-   const shown=(lang==='en'&&row.lines[0].zh)?row.lines[0].zh:line
+  if(row.lines?.some(x=>repeatedCopy(x.zh||x.text))){clearSkip();if($('#cadence').value==='1')localTrackIntro(n);return}
+  if(row.lines?.length){
+   const spokenLines=wasSkipped?[nextSkipQuip(lang,true),...row.lines]:row.lines
+   if(wasSkipped)clearSkip()
+   if(spokenLines.length>1){
+    hostSequence++;lastSpokenPos=n;silentStreak=0
+    presentSegment(spokenLines,lang,token)
+    return
+   }
+   const line=spokenLines[0].text
+   const shown=(lang==='en'&&spokenLines[0].zh)?spokenLines[0].zh:line
    hostSequence++;lastSpokenPos=n;silentStreak=0
    saveTurn('assistant',shown,false,{broadcast:true,lang,spoken:line})
    showHostBubble(line,shown)
@@ -2594,16 +2670,28 @@ function hostCurrent(){
  const localRow=en&&row?.say&&!/[一-鿿]/.test(row.sayZh||'')?null:row
  const directed=aiDirectorEnabled()
  const supplied=localRow?.say&&(!localRow.lang||localRow.lang===lang)&&(!en||localRow.sayZh&&!/[一-鿿]/.test(localRow.say))
- if(directed&&!cachedBridge&&(!supplied||localRow?.aiShow)){if(n>0)silentStreak++;return}
+ if(directed&&!cachedBridge&&(!supplied||localRow?.aiShow)){
+  if(wasSkipped){
+   session.quipOnly=$('#cadence').value==='1'
+   speakSkipOnly()
+   return
+  }
+  if(n>0)silentStreak++;return
+ }
  const line=directed&&!cachedBridge?localRow.say:hostLine(ix,n,order.length,localRow)
  const shown=!en?line:cachedBridge?.zh&&line===cachedBridge.line?cachedBridge.zh:
   line===localRow?.say&&localRow.sayZh?localRow.sayZh:hostLine(ix,n,order.length,null,false,true)
  if(bridgeCache.has(bridgeKey))bridgeCache.delete(bridgeKey)
- if(repeatedCopy(shown))return
+ if(repeatedCopy(shown)){clearSkip();if($('#cadence').value==='1')localTrackIntro(n);return}
  tracks[ix].lastDetail=line===noteLine(tracks[ix],en)?line:''
+ if(!line){if(wasSkipped)speakSkipOnly();return}
  hostSequence++
  lastSpokenPos=n;silentStreak=0
- if(!line)return
+ if(wasSkipped){
+  clearSkip()
+  presentSegment([nextSkipQuip(lang,true),{text:line,zh:en?shown:'',pauseMs:0}],lang,token)
+  return
+ }
  saveTurn('assistant',shown,false,{broadcast:true,lang,spoken:line})
  showHostBubble(line,shown)
  if($('#voice').checked)intro={lang,line,display:shown,trackToken:token,controller:new AbortController()}
@@ -2620,7 +2708,7 @@ function shouldSpeak(n,total=listeningOrder().length,order=listeningOrder()){
  if(mode==='1')return true
  if(mode==='smart'){
   if(openingSlot)return true
-  if(wantsQuiet())return false
+  if(strictQuiet())return false
   const row=fm?active[n]:null
   if(row?.aiShow&&row.speak&&row.lines?.length){
    if(n===total-1)return true
@@ -2629,6 +2717,7 @@ function shouldSpeak(n,total=listeningOrder().length,order=listeningOrder()){
   if(consecutiveSkips>=2||n===1||lastSpokenPos===n-1)return false
   const i=order?.[n]
   if(!Number.isInteger(i)||!tracks[i]||recentSong(i))return false
+  if(wantsQuiet())return n===total-1||silentStreak>=3
   return importantSong(i)||(n===2&&creatorInfo(tracks[i])&&!storyFor(tracks[order[3]]))||Boolean(storyFor(tracks[i]))||isDustyFavorite(i)||n===total-1||n%3===0
  }
  if(openingSlot)return true
@@ -2645,56 +2734,76 @@ function programVoice(lang,line=''){
  // Older saved queues may have a stale/missing language label.
  if(/[a-z]{2,}/i.test(line)&&!/[一-鿿]/.test(line))lang='en'
  if(!lang||isEnglishVoice()===(lang==='en'))return $('#speaker').value
- return lang==='en'?'qwen:grain':'qwen:kuro'
+ return lang==='en'?'qwen:aiden':'qwen:serena'
 }
-function openingScript(now=new Date(),en=isEnglishVoice()){
- const m=now.getMonth()+1,d=now.getDate(),h=now.getHours(),min=now.getMinutes()
- if(en){
-  const months=['January','February','March','April','May','June','July','August','September','October','November','December']
-  const greetWord=h<5?'Late night':h<12?'Good morning':h<18?'Good afternoon':'Good evening'
-  const clock=h+':'+String(min).padStart(2,'0')
-  return `${greetWord}. It's ${months[m-1]} ${d}, ${clock}. Welcome to Raven FM. Let's start here.`
- }
- const greetWord=h<5?'深夜好':h<9?'早上好':h<12?'上午好':h<14?'中午好':h<18?'下午好':h<22?'晚上好':'夜深了'
- const timeText=min?`${h}点${String(min).padStart(2,'0')}分`:`${h}点整`
- return `${greetWord}，今天是${m}月${d}日，现在${timeText}。欢迎回到暮湾电台，先听这首吧。`
+// Bounded audio cache, independent of the current prefetch pointer.
+const voiceClips=new Map()
+function rememberClip(key,result){
+ voiceClips.delete(key)
+ voiceClips.set(key,result)
+ if(voiceClips.size>8)voiceClips.delete(voiceClips.keys().next().value)
 }
 function prefetchVoiceLine(line,lang){
  if(!line||!$('#voice').checked||location.protocol!=='http:')return null
  if(!Number($('#vol').value)||!Number($('#level').value))return null
  if(line.length>260)return null
- const clean=line,voice=programVoice(lang,clean),scene=voiceScene()
- const key=voiceKey(clean,voice,scene)
+ const clean=line,voice=programVoice(lang,clean)
+ const key=voiceKey(clean,voice)
+ if(skipAsset(line))return null
  if(preIntro?.key===key)return preIntro
  clearPreIntro()
  const controller=new AbortController()
- const item={key,controller,done:false,result:null,promise:null}
- item.promise=fetch('/voice',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({line:clean,voice,scene}),signal:controller.signal})
+ const item={key,controller,owner:session,done:false,result:null,promise:null}
+ if(voiceClips.has(key)){
+  item.done=true;item.result=voiceClips.get(key);item.promise=Promise.resolve(item.result)
+  return preIntro=item
+ }
+ item.promise=fetch('/voice',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({line:clean,voice,scene:voiceTone(voice)}),signal:controller.signal})
   .then(async res=>{
    if(!res.ok)throw Error()
    const engine=res.headers?.get('X-Voice-Engine')||''
    const blob=await res.blob()
    item.done=true;item.result={blob,engine}
+   if(!controller.signal.aborted)rememberClip(key,item.result)
    return item.result
   })
   .catch(()=>{if(preIntro===item)preIntro=null;return null})
  preIntro=item
  return item
 }
-function briefSegment(line,en){
- return en?line.trim().split(/\s+/).length<=22&&line.length<=260:[...line].length<=48
+function localTrackIntro(n){
+ const title=trackLabel(tracks[ix]).slice(0,60)
+ const lang=isEnglishVoice()?'en':'zh'
+ const shown='接下来是《'+title+'》。'
+ const line=lang==='zh'?shown:/^[a-z0-9 .,!?'"’&()–-]+$/i.test(title)?'Up next, '+title+'.':'Here’s the next track. Let’s listen.'
+ hostSequence++;lastSpokenPos=n;silentStreak=0
+ saveTurn('assistant',shown,false,{broadcast:true,lang,spoken:line})
+ showHostBubble(line,shown)
+ intro={lang,line,display:shown,trackToken:token,controller:new AbortController()}
+ beginIntro()
 }
 function prefetchNextIntro(){
  if(chatThinking||(listenerDraft&&!listenerDraft.show&&!listenerDraft.error))return
- if(session.inLead||session.startingLead||!djMode||!$('#voice').checked||intro||a.paused||location.protocol!=='http:')return
- if(!Number($('#vol').value)||!Number($('#level').value)||(a.currentTime||0)<1.5)return
+ const every=$('#cadence').value==='1'&&aiDirectorEnabled()
+ if(session.settling||session.startingLead||!djMode||!$('#voice').checked||a.paused||location.protocol!=='http:')return
+ if((session.inLead||intro)&&(!every||intro?.chat))return
+ if(!Number($('#vol').value)||!Number($('#level').value)||(!every&&(a.currentTime||0)<1.5))return
  if(maybeRecoverShow())return
- const order=listeningOrder(),curPos=order.indexOf(ix),n=curPos+1
- // Trigger next B-side Kuro show director when approaching the end of the current set
- if(curPos>=Math.max(1,order.length-3)&&!activeShowDraft&&!nextSideDraft&&aiDirectorEnabled()&&
-    !(sceneTags().length&&!listenerScene.used&&n<order.length&&!session.bridgeAttempt))prefetchNextSide()
- if(preIntro||n<=0)return
+ const order=listeningOrder(),curPos=order.indexOf(ix)
+ if(curPos<0)return
+ // A prefetched clip left unconsumed by the previous track must not block the queue.
+ if(preIntro&&preIntro.owner!==session&&!intro)clearPreIntro()
+ const waiting=bridgeInFlight?.owner===session&&bridgeInFlight.target===ix
+ if(waiting&&(!session.missingBridge||stamp()<session.bridgeDeadline))return
+ if(waiting)cancelBridgeDraft()
+ const current=!!session.missingBridge&&aiDirectorEnabled()
+ const n=current?curPos:curPos+1
+ // Prefetch the next B-side only near the end of the set, and never while a
+ // remaining bridge (e.g. the outro) is still pending or in flight.
+ const sideDue=()=>!current&&curPos>=Math.max(1,order.length-2)&&!activeShowDraft&&!nextSideDraft&&!bridgeInFlight&&aiDirectorEnabled()
+ if(preIntro&&!current)return
  if(n>=order.length){
+  if(sideDue())prefetchNextSide()
   const nextLine=nextSideDraft?.show?.rows?.[0]?.lines?.[0]?.text
   if(nextLine)prefetchVoiceLine(nextLine,nextSideDraft.lang||(isEnglishVoice()?'en':'zh'))
   return
@@ -2703,37 +2812,65 @@ function prefetchNextIntro(){
  const en=isEnglishVoice(),lang=en?'en':'zh'
  const cadence=$('#cadence').value
  const liveAi=aiDirectorEnabled()
- if(nextRow?.listenerRequest)return
+ const pos=n===order.length-1&&order.length>1?'outro':'mid'
+ const bKey=keyFor(nextIdx)+':'+lang+':'+pos
+ if(current){
+  const expired=stamp()>=session.bridgeDeadline
+  if(expired||bridgeCache.has(bKey)||session.bridgeAttempt===bKey){
+   if(catSound||intro||session.inLead)return
+   session.missingBridge=false
+   if(bridgeCache.has(bKey)){
+    const before=hostSequence
+    session.hostPending=false
+    session.quipOnly=false
+    hostCurrent()
+    beginIntro()
+    if(hostSequence!==before)return
+   }
+   if(every)localTrackIntro(n)
+   return
+  }
+  if(!every){
+   session.missingBridge=false
+   return
+  }
+ }
+ if(!current&&nextRow?.listenerRequest)return
  if(liveAi&&cadence==='smart'){
-  if(wantsQuiet()&&!isOpeningSlot(n))return
- }else if(!shouldSpeak(n,order.length,order))return
+  if(strictQuiet()&&!isOpeningSlot(n)){if(sideDue())prefetchNextSide();return}
+ }else if(!shouldSpeak(n,order.length,order)){if(sideDue())prefetchNextSide();return}
  const refreshStory=liveAi&&nextRow?.speak&&!nextRow.isOpening&&!nextRow.researched&&storyFor(tracks[nextIdx])&&!recentSong(nextIdx)
  const fillGap=nextRow?.aiShow&&!nextRow.speak
  const freshChat=hasFreshChat()&&liveAi
  const contextual=(sceneTags().length&&!listenerScene.used&&liveAi)||freshChat
- if(nextRow?.aiShow&&nextRow.speak&&nextRow.lines?.length&&nextRow.lang===lang&&!refreshStory&&!contextual&&(!en||hasCaptions(nextRow.lines))){
+ if(!current&&nextRow?.aiShow&&nextRow.speak&&nextRow.lines?.length&&nextRow.lang===lang&&!refreshStory&&!contextual&&(!en||hasCaptions(nextRow.lines))){
+  if(sideDue())prefetchNextSide()
   prefetchVoiceLine(nextRow.lines[0].text,lang)
   return
  }
- if(!storyFor(tracks[nextIdx])&&noteInFlight.has(String(tracks[nextIdx]?.id)))return
- const pos=n===order.length-1&&order.length>1?'outro':'mid'
- const bKey=keyFor(nextIdx)+':'+lang+':'+pos
+ if(!every&&!current&&!storyFor(tracks[nextIdx])&&noteInFlight.has(String(tracks[nextIdx]?.id)))return
+ const hasOutcome=['skipped','liked','replayed'].includes(lastTrackOutcome)
+ const hasEvent=contextual||hasOutcome||silentStreak>=2||pos==='outro'||refreshStory||cadence==='1'
  if((nextSideDraft&&!nextSideDraft.show)||bridgeInFlight?.key===bKey)return
  if(activeShowDraft&&!activeShowDraft.show)return
- if(session.bridgeAttempt!==bKey&&(refreshStory||contextual||fillGap||!nextRow?.say)&&ai.checked&&$('#gptOpening').checked&&!bridgeCache.has(bKey)){
+ const bridgePending=Boolean(session.bridgeRetryAt)&&stamp()<session.bridgeRetryAt
+ const bridgeWillRequest=!bridgePending&&session.bridgeAttempt!==bKey&&(cadence!=='smart'||hasEvent)&&(current||refreshStory||contextual||fillGap||!nextRow?.say)&&ai.checked&&$('#gptOpening').checked&&!bridgeCache.has(bKey)
+ if(sideDue()&&!bridgeWillRequest&&!bridgePending)prefetchNextSide()
+ if(bridgeWillRequest){
   cancelBridgeDraft()
   if(freshChat)lastChatBridgeAt=stamp()
   const ctrl=new AbortController(),now=new Date(),tInfo=formatOpeningTime(now,en)
   const stationIdx=fm?currentStation:0
-  const prevInfo=publicTrackPayload(ix,en)
+  const previous=current?session.previousTrack:ix
+  const prevInfo=tracks[previous]?publicTrackPayload(previous,en):{}
   if(lastTrackOutcome)prevInfo.outcome=lastTrackOutcome
   const body={
    mode:'bridge',offline:offline||restricted,
-   publicPrev:Boolean(tracks[ix]?.id),
-   web:!offline&&!restricted&&Boolean(tracks[nextIdx]?.id&&tracks[nextIdx]?.artist),
+   publicPrev:Boolean(tracks[previous]?.id),
+   web:!current&&!offline&&!restricted&&Boolean(tracks[nextIdx]?.id&&tracks[nextIdx]?.artist),
    ...(memoryOn()&&tracks[nextIdx]?.id?{trackKey:keyFor(nextIdx)}:{}),
    lang,hour:now.getHours(),position:pos,scenes:contextual?sceneTags():[],
-   allowSilence:cadence!=='1',
+   allowSilence:cadence!=='1'&&(strictQuiet()||!(silentStreak>=(wantsQuiet()?3:2)||pos==='outro')),
    silentStreak,
    station:en?showIdentity()[0]:channels[stationIdx],
    scene:voiceScene(),weather:weatherForPhase(phase,now.getHours()).label,
@@ -2745,15 +2882,33 @@ function prefetchNextIntro(){
    ...hostHistory(),
    usePortrait:$('#useCloud').checked,useMemory:$('#useMemory').checked
   }
-  const job={key:bKey,ctrl}
-  const owner=session
+  const job={key:bKey,ctrl,target:nextIdx,owner:session}
   session.bridgeAttempt=bKey
   bridgeInFlight=job
   kuroRequest('/host',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(hostInputs(body)),signal:ctrl.signal})
-   .then(r=>r.ok?r.json():null)
+   .then(r=>{
+    if(ctrl.signal.aborted||job.owner!==session)return null
+    if(r.status===409){
+     // Channel busy: back off and allow one retry instead of locking the attempt.
+     if(session.bridgeAttempt===bKey){
+      if(session.bridgeRetryAt&&stamp()>=session.bridgeRetryAt){
+       // Retry also got 409: keep bridgeAttempt locked, clear backoff
+       session.bridgeRetryAt=0
+      }else{
+       // First 409: allow one retry after a short backoff
+       session.bridgeAttempt=null
+       session.bridgeRetryAt=Date.now()+6000
+      }
+     }
+     return null
+    }
+    // Non-409 response: clear retry state
+    session.bridgeRetryAt=0
+    return r.ok?r.json():null
+   })
    .then(data=>{
     if(bridgeInFlight===job)bridgeInFlight=null
-    if(ctrl.signal.aborted||!data||owner!==session||!aiDirectorEnabled()||listeningOrder()[n]!==nextIdx)return
+    if(ctrl.signal.aborted||!data||job.owner!==session||!aiDirectorEnabled()||listeningOrder()[n]!==nextIdx)return
     rememberSources(data)
     if(data.speak===false){
      markResponse()
@@ -2774,7 +2929,7 @@ function prefetchNextIntro(){
     }
     bridgeCache.set(bKey,{speak:true,line:first.text,zh:first.zh||'',lines:rawLines})
     while(bridgeCache.size>16)bridgeCache.delete(bridgeCache.keys().next().value)
-    if(!intro&&!a.paused&&listeningOrder()[listeningOrder().indexOf(ix)+1]===nextIdx)prefetchVoiceLine(first.text,lang)
+    if(!a.paused&&listeningOrder()[listeningOrder().indexOf(ix)+1]===nextIdx&&!preIntro)prefetchVoiceLine(first.text,lang)
    })
    .catch(()=>{if(bridgeInFlight===job)bridgeInFlight=null})
 
@@ -2783,15 +2938,15 @@ function prefetchNextIntro(){
  const nextSay=liveAi?nextRow?.say:hostLine(nextIdx,n,order.length,nextRow)
  if(nextSay)prefetchVoiceLine(nextSay,lang)
 }
-for(let [key,d] of [['vol',65],['voice',true],['chatVoice',true],['autoOnAir',false],['gptOpening',true],['catEnabled',true],['catLevel',72],['fade',true],['speaker','qwen:kuro'],['cadence','smart'],['level',100],['bed',22],['taste','']]){
+for(let [key,d] of [['vol',65],['voice',true],['chatVoice',true],['autoOnAir',false],['gptOpening',true],['catEnabled',true],['catLevel',72],['fade',true],['speaker','qwen:serena'],['cadence','smart'],['level',100],['bed',22],['taste','']]){
  const el=$('#'+key),prop=['voice','chatVoice','autoOnAir','gptOpening','fade','catEnabled'].includes(key)?'checked':'value'
  el[prop]=key==='level'?get('djLevelV2',Math.round(get(key,d)*.4)):get(key,d)
  if(key==='level'||key==='bed')$(key==='level'?'#djPercent':'#bedPercent').textContent=el.value+'%'
- if(key==='speaker'&&get(key,d)==='qwen:aiden'){
-  el.value='qwen:grain'
+ if(key==='speaker'&&get(key,d)==='qwen:grain'){
+  el.value='qwen:aiden'
   try{save(key,el.value)}catch{}
  }
- if(key==='speaker'&&![d,'qwen:grain'].includes(el.value)){
+ if(key==='speaker'&&![d,'qwen:aiden'].includes(el.value)){
   el.value=d
   try{save(key,d)}catch{}
  }
@@ -2875,13 +3030,6 @@ function stopIntro(msg='',outcome='cancelled'){
  $('#voiceState').textContent=msg
  if(chatOpen)scheduleChatAutoHide()
 }
-function announce(line,lang){
- if(!djMode)return start()
- interruptKuro()
- showHostBubble(line)
- if($('#voice').checked)intro={lang,line,trackToken:token,controller:new AbortController()}
- return start()
-}
 function speakChatReply(line,lang,opening=false,display=""){
  if(!$('#chatVoice')?.checked||!line)return
  if(line.length>260){$('#voiceState').textContent='这句太长，仅显示文字。';return}
@@ -2890,7 +3038,14 @@ function speakChatReply(line,lang,opening=false,display=""){
  intro={lang,line,chat:true,opening,display,controller:new AbortController()}
  beginIntro()
 }
-$('#skipDJ').onclick=()=>stopIntro()
+$('#skipDJ').onclick=()=>{
+ if(!intro?.chat){
+  session.hostSeen=true;session.missingBridge=false;session.resumeHost=null
+  clearSkipIntent()
+  if(bridgeInFlight?.target===ix)cancelBridgeDraft()
+ }
+ stopIntro()
+}
 async function beginIntro(){
  const job=intro
  if(!job||job.started)return
@@ -2898,26 +3053,47 @@ async function beginIntro(){
  if(!Number($('#vol').value)||!Number($('#level').value))return stopIntro()
  job.started=true
  // Wait for a manual track choice to settle before fetching or playing a cached intro.
- if(job.trackToken!=null&&session.manual){
+ if(job.trackToken!=null&&session.manual&&!session.skipSettled&&!job.retried){
   await new Promise(resolve=>setTimeout(resolve,320))
   if(job!==intro||job.trackToken!==token||a.paused)return
  }
  $('#skipDJ').hidden=false
- const done=(msg='',outcome=msg?'failed':'ended')=>{if(job===intro)stopIntro(msg,outcome)}
+ const done=(msg='',outcome=msg?'failed':'ended')=>{
+  if(job!==intro)return
+  if(outcome==='failed'&&!job.optional&&!session.hostSeen&&job.trackToken===token&&!job.retried&&!a.paused&&$('#cadence').value==='1'){
+   job.retried=true
+   clearTimeout(job.timer)
+   if(job.clip){job.clip.onended=null;job.clip.onerror=null;job.clip.pause()}
+   if(job.url)URL.revokeObjectURL(job.url)
+   job.sourceNode?.disconnect();job.shape?.disconnect()
+   job.controller.abort()
+   const next={...job,controller:new AbortController(),started:false,clip:null,url:null,duck:false}
+   intro=next
+   setTimeout(()=>{if(intro===next)beginIntro()},200)
+   return
+  }
+  stopIntro(job.optional?'':msg,outcome)
+ }
  const arm=ms=>{clearTimeout(job.timer);job.timer=setTimeout(()=>done('本次语音超时，已跳过。'),ms)}
- const voice=programVoice(job.lang,job.line),scene=voiceScene(),isQwen=voice.startsWith('qwen:')
- const key=voiceKey(job.line,voice,scene)
+ const voice=programVoice(job.lang,job.line),isQwen=voice.startsWith('qwen:')
+ const key=voiceKey(job.line,voice)
+ const asset=skipAsset(job.line)
  const cached=preIntro?.key===key?preIntro:null
  if(cached){
   preIntro=null
   job.controller.signal.addEventListener('abort',()=>cached.controller.abort(),{once:true})
- }else clearPreIntro()
+ }
  // Long clips may wait for a queued request, model startup and local verification.
- arm(isQwen&&job.line.length>120?175000:job.lead?14000:isQwen?40000:6000)
- if(isQwen&&!cached?.done)$('#voiceState').textContent='正在合成 Qwen 语音…'
+ arm(asset?2000:isQwen&&job.line.length>120?175000:job.lead?14000:isQwen?40000:6000)
+ if(isQwen&&!asset&&!cached?.done&&!voiceClips.has(key))$('#voiceState').textContent='正在合成 Qwen 语音…'
  try{
   if(location.protocol!=='http:')throw Error()
-  let audioData=cached?.done?cached.result:null
+  let audioData=voiceClips.get(key)||cached?.result
+  if(asset){
+   const file=await fetch(asset,{signal:job.controller.signal})
+   if(!file.ok)return done('','failed')
+   audioData={blob:await file.blob(),engine:'local'}
+  }
   if(!audioData&&cached?.promise){
    audioData=await Promise.race([
     cached.promise,
@@ -2925,12 +3101,13 @@ async function beginIntro(){
    ])
   }
   if(!audioData){
-   const res=await fetch('/voice',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({line:job.line,voice,scene}),signal:job.controller.signal})
+   const res=await fetch('/voice',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({line:job.line,voice,scene:voiceTone(voice)}),signal:job.controller.signal})
    if(res.status===503)return done('中文语音合成失败，已跳过这句，保留所选声线。')
    if(res.status===400)return done('已跳过无可朗读内容的语音。')
    if(!res.ok)throw Error()
    audioData={engine:res.headers?.get('X-Voice-Engine')||'',blob:await res.blob()}
   }
+  if(!asset&&!job.chat&&job.trackToken!=null&&!job.controller.signal.aborted)rememberClip(key,audioData)
   const {engine,blob}=audioData
   if(job!==intro||(job.trackToken!=null&&job.trackToken!==token))return
   $('#voiceState').textContent=engine==='say-fallback'?'Qwen 暂不可用，已回退系统语音':''
@@ -2945,6 +3122,9 @@ async function beginIntro(){
   arm(job.line.length>120?65000:45000)
   await job.clip.play()
   if(job===intro&&job.opening)markOpening('voice')
+  if(job===intro&&job.trackToken===token&&!job.optional){
+   session.hostSeen=true;session.hostPending=false;session.resumeHost=null
+  }
   if(job===intro)job.onAir?.()
   if(job===intro){
    voicing=true
@@ -2955,7 +3135,7 @@ async function beginIntro(){
   if(job!==intro||(job.trackToken!=null&&job.trackToken!==token))return
   if(job.lead&&err?.name==='NotAllowedError')return done('需要点击播放','blocked')
   if(location.protocol==='http:')return done('本机播报暂时不可用，保留文字。')
-  if(voice!=='qwen:grain'||/[一-鿿]/.test(job.line))return done('请通过桌面电台使用中文播报。')
+  if(voice!=='qwen:aiden'||/[一-鿿]/.test(job.line))return done('请通过桌面电台使用中文播报。')
   const synth=window.speechSynthesis
   const local=synth?.getVoices().find(v=>v.localService&&/^en/i.test(v.lang))
   if(!local)return done('本机语音不可用，已跳过。')
@@ -3027,7 +3207,7 @@ function resetListener(keepProgramme=false){
  radioEpoch++
  listenerDraft?.ctrl?.abort()
  listenerDraft=null;listenerScene=null
- session.bridgeAttempt=null
+ session.bridgeAttempt=null;session.bridgeRetryAt=0
  cancelBridgeDraft();bridgeCache.clear();clearPreIntro()
  if(!keepProgramme&&nextSideDraft){nextSideDraft.ctrl.abort();nextSideDraft=null;paintHost()}
  renderChat()
@@ -3035,7 +3215,7 @@ function resetListener(keepProgramme=false){
 function updateScene(tags){
  if(!Array.isArray(tags)||!tags.length)return
  listenerScene={tags:tags.slice(0,2),expires:stamp()+20*60000}
- session.bridgeAttempt=null
+ session.bridgeAttempt=null;session.bridgeRetryAt=0
  cancelBridgeDraft();bridgeCache.clear();clearPreIntro()
  // A finished B side is already programmed. Never reshuffle it because of small talk.
  if(nextSideDraft&&!nextSideDraft.show){nextSideDraft.ctrl.abort();nextSideDraft=null;paintHost()}
@@ -3115,7 +3295,7 @@ function reviseRadio(rows,insert=false){
  renderProgram();paintHost()
  return count
 }
-function proposeShow(turn,theme,rows,channel=turn.channel??sceneForTheme(theme)){
+function proposeShow(turn,theme,rows,channel=turn.channel??channelForTheme(theme)){
  listenerDraft?.ctrl?.abort()
  const preferred=rows.map(r=>r.i)
  if(channel!==null)preferred.push(...buildCandidatePool(channel).slice(0,10).map(r=>r.i))
@@ -3143,7 +3323,7 @@ function launchListenerShow(ticket){
  currentEpisode={id:show.episodeId,label:show.showTitle}
  station=ticket.channel??0
  pack=show.rows
- renderChat();stationPlay(0,true,true,programmeScene(station,show,pack))
+ renderChat();stationPlay(0,true,true)
 }
 function playTurnPlan(rows,n,channel){
  const list=rows.map((r,k)=>({...r,k,i:tracks.findIndex((s,j)=>!s.archived&&keyFor(j)===r.key)})).filter(r=>r.i>=0&&eligible(r.i))
@@ -3557,7 +3737,6 @@ async function talk(q,direct=localChatReply(q,isEnglishVoice())){
  if(n>=0&&ref<0){chatAbort=null;return say('我没找到这一首，可以说说歌名吗？')}
  const old=new Set(lastProgram?.rows.map(r=>r.key))
  const channel=requestedChannel(q)
- if(channel!==null)useDjScene(channel)
  const quick=quickTheme(q)
  let pool=direct||quick?[]:buildCandidatePool(channel??station,/换一批|换一组|再换|另外|其他|别的/.test(q)?old:null)
  if(!chatOpen)showChatOverlay()
@@ -3634,7 +3813,7 @@ async function talk(q,direct=localChatReply(q,isEnglishVoice())){
   }
   chatThinking=false
   saveTurn('assistant',reply,true,{ephemeral,lang,spoken,...(rows.length?{plan:rows}:{}),channel})
-  if(action==='show')proposeShow(turns.at(-1),result.request,picks,channel??sceneForTheme(result.request))
+  if(action==='show')proposeShow(turns.at(-1),result.request,picks,channel??channelForTheme(result.request))
   if(result.memoryFailed)saveTurn('system','这次记忆未保存，请在设置里重新添加。',false)
   if(replyVoice===voiceEpoch){
    say(reply)
@@ -3823,7 +4002,6 @@ if(/^(播放|听听|来点)?(我的)?(网易云)?歌单$/.test(q)&&remoteIds.len
 if(ai.checked)return talk(q)
 const localChannel=requestedChannel(q)
 if(localChannel!==null){
- useDjScene(localChannel)
  const plan=buildCandidatePool(localChannel).slice(0,episodeSize).map(({key,why})=>({key,why}))
  saveTurn('user',q,false)
  saveTurn('assistant',plan.length?'按这个场景挑了几首，点一下就能听。':'暂时没有合适的曲目。',false,{plan,channel:localChannel})
@@ -3892,7 +4070,6 @@ function advance(dir,auto=false){
    queue=active.map(r=>r.i)
    activeShow={source:'ai',showTitle:nextShow.showTitle,episodeId:nextShow.episodeId,side:'next'}
    currentEpisode={id:nextShow.episodeId,label:nextShow.showTitle}
-   useDjScene(programmeScene(currentStation,nextShow,active))
    renderProgram();paintHost()
    return select(active[0].i,true,true,!auto,false,auto,true)
   }
@@ -3905,7 +4082,6 @@ function advance(dir,auto=false){
   queue=active.map(x=>x.i);n=0
   if(djMode){
    activeShow={source:'local',showTitle:'',episodeId:'',side:'next'}
-   useDjScene(programmeScene(currentStation,null,active))
    return select(active[0].i,true,true,!auto,false,auto,true)
   }
  }
@@ -3920,7 +4096,6 @@ function advance(dir,auto=false){
   fm=true;active=nextShow.rows;queue=active.map(r=>r.i)
   activeShow={source:'ai',showTitle:nextShow.showTitle,episodeId:nextShow.episodeId,side:'next'}
   currentEpisode={id:nextShow.episodeId,label:nextShow.showTitle}
-  useDjScene(programmeScene(currentStation,nextShow,active))
   renderProgram();paintHost()
   return select(active[0].i,true,true,false,false,true,true)
  }
@@ -4051,7 +4226,7 @@ $('#health').onclick=async()=>{
  try{
  const d=await (await fetch('/events')).json()
  const log=d.events.map(x=>new Date(x.time).toLocaleTimeString()+' '+(stages[x.stage]||x.stage)+' · '+(outcomes[x.result]||x.result))
- box.textContent=['Raven FM 4.1.1 · '+(d.blocked?'本机已暂停':'未暂停'),'本次服务实际收到 -460 共 '+Number(d.blocked)+' 次','本页拦下 '+held+' 次播放请求',...log.slice(-8),...(!log.length?['当前还没有接口记录。']:[])].join('\n')
+ box.textContent=['Raven FM 4.1.4 · '+(d.blocked?'本机已暂停':'未暂停'),'本次服务实际收到 -460 共 '+Number(d.blocked)+' 次','本页拦下 '+held+' 次播放请求',...log.slice(-8),...(!log.length?['当前还没有接口记录。']:[])].join('\n')
  }catch{box.textContent='本机服务未连接。请通过启动电台.command 打开。'}
  box.textContent+='\n\n本页播放记录（刷新清空）\n'+(playback.join('\n')||'暂无记录，先播放一首歌。')
 }
@@ -4533,10 +4708,9 @@ function draftLead(i,order=listeningOrder(),greetedRecently=false){
  }).catch(()=>{}).finally(()=>clearTimeout(timer))
  return draft
 }
-const draftTheme=draftLead
-function cancelLeadDraft(){
+function cancelLeadDraft(keepBridge=false){
  cancelLeadPause()
- cancelBridgeDraft()
+ if(!keepBridge)cancelBridgeDraft()
  session?.draft?.ctrl.abort()
  if(session)session.draft=null
 }
@@ -4640,7 +4814,8 @@ async function presentLead(id){
    }
   }
  }finally{
-  cancelLeadPause()
+  if(owner===session)cancelLeadPause()
+  owner.remaining=null
   owner.inLead=false
   draft?.ctrl.abort()
   if(owner===session){
@@ -4732,15 +4907,18 @@ function select(i,go=true,keep=false,manual=!keep,silentInit=false,auto=false,le
  $('#playNotice').textContent=''
  if(fm&&!keep){fm=false;if(queue.length===active.length&&queue.every((v,k)=>v===active[k].i))queue=[]}
  $('#seek').disabled=false;$('#skipDJ').textContent='跳过语音'
- cancelLeadDraft()
- cancelBridgeDraft()
- session={needsLead:djMode&&lead,seconds:0,manual:Boolean(manual)&&!auto,auto:Boolean(auto),playId:makePlayId()};lastTick=0
+ // Transfer only the requested destination. A second skip invalidates the old job.
+ const carry=go&&!lead&&djMode&&bridgeInFlight?.target===i&&bridgeInFlight.owner===session
+ if(session.bridgeTimer)clearTimeout(session.bridgeTimer)
+ cancelLeadDraft(carry)
+ session={previousTrack:ix,needsLead:djMode&&lead,seconds:0,manual:Boolean(manual)&&!auto,auto:Boolean(auto),playId:makePlayId()};lastTick=0
  if(!silentInit){
   if(token>=1)userStarted=true
   cancelOpeningTask()
   $('#welcome15').hidden=true;welcome=null
   token++;interruptKuro();a.pause()
  }
+ if(carry&&bridgeInFlight)bridgeInFlight.owner=session
  ix=(i+tracks.length)%tracks.length;show();resetVerse();updateBadge();renderProgram()
  hideHostBubble()
  const song=tracks[ix]
@@ -5034,17 +5212,6 @@ function recordRecommendedKeys(keys,source){
  const now=stamp()
  for(const k of keys)if(k)recentRecMap.set(k,now)
  if($('#useMemory').checked)memoryPost('recommended',{keys,source})
-}
-function maybeTeaseSkip(){
- if(!djMode)return
- if(intro||catSound||chatThinking)return
- if(!$('#companionOn').checked||consecutiveSkips<3||a.muted||!Number($('#vol').value))return
- const now=stamp(),last=memoryState.companion?.lastSkipTeaseAt||0
- if(now-last<1800000)return
- consecutiveSkips=0
- memoryState.companion={...(memoryState.companion||{}),lastSkipTeaseAt:now}
- memoryPost('companion',{lastSkipTeaseAt:now})
- speakBubble('今天这么挑剔吗？我换个方向找找。')
 }
 function maybeLateNightGreet(){
  if(!djMode)return
@@ -5370,7 +5537,7 @@ function restoreQueue(snapshot){
  const positions=new Map(tracks.map((s,i)=>[keyFor(i),i]))
  const rows=snapshot.keys.map(key=>({key,i:positions.get(key)})).filter(r=>canResumeIndex(r.i))
  if(!rows.length)return null
- return {rows,start:Math.max(0,rows.findIndex(r=>r.key===snapshot.key)),station:snapshot.station||0,visual:validScene(snapshot.visual)?snapshot.visual:undefined}
+ return {rows,start:Math.max(0,rows.findIndex(r=>r.key===snapshot.key)),station:snapshot.station||0}
 }
 function restoreEpisode(){
  return restoreQueue(episodeSnapshot())
@@ -5388,7 +5555,7 @@ function rememberQueue(k){
  const order=djMode?active.map(r=>r.i):listeningOrder()
  if(djMode&&(!fm||!order.includes(ix)))return
  const keys=(order.includes(ix)?order:[ix]).filter(i=>tracks[i]&&!tracks[i].archived).map(keyFor)
- try{save(djMode?'djQueue34':'musicQueue34',{keys,key:k,station:djMode?currentStation:0,...(djMode?{visual:djScene}:{})})}catch{}
+ try{save(djMode?'djQueue34':'musicQueue34',{keys,key:k,station:djMode?currentStation:0})}catch{}
 }
 function persistProgram(){
  // Keep chat-related context and personalised scripts in this session only.
@@ -5612,7 +5779,7 @@ function playProgram(n,manual=false){
  const list=lastProgram.rows.map((r,k)=>({...r,k,i:tracks.findIndex((s,j)=>keyFor(j)===r.key)})).filter(r=>r.i>=0&&eligible(r.i))
  const first=list.findIndex(r=>r.k===n)
  if(first<0)return say('曲目暂不可用，请重新编排。')
- station=lastProgram.station;pack=list;stationPlay(first,manual,!manual&&n===0,programmeScene(station,activeShow,list))
+ station=lastProgram.station;pack=list;stationPlay(first,manual,!manual&&n===0)
 }
 function enforcePlanRatio(rows,pool,channel=station,lang='zh',isExplicit=false){
  if(!Array.isArray(rows)||!rows.length||isExplicit)return rows
@@ -5648,7 +5815,7 @@ function enforcePlanRatio(rows,pool,channel=station,lang='zh',isExplicit=false){
  return annotated.map(({_i,...rest})=>rest)
 }
 async function compose(q,seq){
- const channel=(djMode?sceneForTheme(q):null)??station,lang=isEnglishVoice()?'en':'zh'
+ const channel=(djMode?channelForTheme(q):null)??station,lang=isEnglishVoice()?'en':'zh'
  const hints=/专注|读书|工作|学习|写作|放松|睡|舒缓|安静/.test(q)?q:$('#taste').value
  const preference=/专注|读书|工作|学习|写作/.test(hints)?2:/放松|睡|舒缓|安静/.test(hints)?1:channel
  const pool=buildCandidatePool(preference)
@@ -5668,31 +5835,22 @@ async function compose(q,seq){
  try{
  const strat=strategyOf(preference)
  const strategyLabel=`${strat.name} · 目标 ${Math.round(strat.familiar*100)}% 熟悉 / ${Math.round(strat.explore*100)}% 新发现`
- if(aiDirectorEnabled()&&pool.length>=2){
-  const ticket={manual:true,theme:q,strategy:strategyLabel,channel}
-  const draft=draftShow(pool.slice(0,16).map(x=>x.i),'first',false,ticket)
-  plan.ctrl=draft.ctrl
-  await draft.ready
-  if(plan!==manualPlan||(!plan.switched&&seq!==token)||!ai.checked||!$('#voice').checked||lang!==(isEnglishVoice()?'en':'zh'))return statusGPT('播放状态已改变，已保留当前播放。')
-  const show=draft.show
-  if(!show||show.rows.some(r=>keyFor(r.i)!==r.key||!eligible(r.i))){
-   showIssue={side:'first',reason:planFailure(draft),theme:q}
-   return statusGPT('这期没能完整编排，继续当前播放。')
-  }
-  plannedShow=show
-  rows=show.rows.map(r=>({...r,why:r.reason}))
- }else{
- const response=await kuroRequest('/dj',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(engine.value==='auto'?90000:65000),body:JSON.stringify({engine:engine.value,q,hour:new Date().getHours(),scene:['黄昏','夜晚','白天','雨天','随时间','雪天'][phase],lang,strategy:strategyLabel,songs:pool.map(candidatePayload),usePortrait:$('#useCloud').checked,useMemory:$('#useMemory').checked,consecutiveSkips})},plan)
- if(!response.ok){
- failure=response.status===409?'另一份节目正在编排':response.status===503?'未找到所选引擎':response.status===504?'Kuro 编排超时':'Kuro 请求失败，请检查 Codex 登录与网络'
- throw Error()
+ if(pool.length<2)throw Error('可播候选不足')
+ const ticket={manual:true,theme:q,strategy:strategyLabel,channel}
+ const draft=draftShow(pool.slice(0,16).map(x=>x.i),'first',false,ticket)
+ if(!draft)throw Error('无法编排')
+ if(plan)plan.ctrl=draft.ctrl
+ await draft.ready
+ if((plan&&plan!==manualPlan)||!ai.checked||lang!==(isEnglishVoice()?'en':'zh'))return statusGPT('播放状态已改变，已保留当前播放。')
+ const show=draft.show
+ if(!show||show.rows.some(r=>keyFor(r.i)!==r.key||!eligible(r.i))){
+  showIssue={side:'first',reason:planFailure(draft),theme:q}
+  failure=({504:'Kuro 编排超时',503:'未找到所选引擎',409:'另一份节目正在编排',401:'Kuro 登录已失效'})[draft.status]||planFailure(draft)
+  throw Error('编排失败')
  }
- rows=(await response.json()).plan.map(r=>({key:keyFor(pool[r.i].i),lang,say:r.say,sayZh:r.sayZh,why:r.reason}))
- if(rows.length)markResponse()
- rows=enforcePlanRatio(rows,pool,preference,lang,false)
- }
+ plannedShow=show
+ rows=show.rows.map(r=>({...r,why:r.reason}))
  }catch(error){
- if(plan?.ctrl)return statusGPT('Kuro 编排未完成，继续当前播放。')
  if(error.name==='TimeoutError')failure='Kuro 编排超时'
  source='本地节目'
  rows=pool.slice(0,5).map((r,k)=>({key:keyFor(r.i),why:r.why,lang,say:lang==='en'?["Let's start here.","Here's another pick.","I'll let this one play.","Time for a little change.","One more before we go."][k]:['先听听这首。','这一首，留给你。','这会儿就听歌吧。','换个口味，听听这首。','最后这首，我想留到现在。'][k]}))
@@ -5724,11 +5882,9 @@ async function compose(q,seq){
   const list=rows.map(r=>({...r,i:tracks.findIndex((s,j)=>keyFor(j)===r.key)})).filter(r=>canResumeIndex(r.i))
   if(list.length){
    const state={fm:true,active:list,queue:list.map(r=>r.i),ix:list[0].i,currentStation:channel,activeShow:meta,currentEpisode:episode,newPlan:true}
-   state.visual=programmeScene(channel,meta,list)
    if(!djMode)savedDjState=state
    else{
     fm=true;active=list;queue=state.queue;currentStation=channel;activeShow=meta;currentEpisode=episode
-    useDjScene(state.visual)
     select(state.ix,false,true,false,true,false,true)
    }
    paintHost()
@@ -5802,12 +5958,12 @@ function build(localOnly=false,reshuffle=false,previous=pack){
  }
  pack=selectBalancedQueue(pool,station,episodeSize)
 }
-function stationPlay(index=0,manual=false,lead=index===0,visual){
+function stationPlay(index=0,manual=false,lead=index===0){
  if(!pack.length)return
  if(!djMode)setHostMode(true)
  const nowTs=stamp()
  for(const x of pack){const k=keyFor(x.i);if(k)recentRecMap.set(k,nowTs)}
- fm=true;active=pack.slice();currentStation=station;useDjScene(visual??programmeScene(station,null,active));queue=pack.map(x=>x.i);$('#stationPanel').close();tune(index,manual,false,lead)
+ fm=true;active=pack.slice();currentStation=station;queue=pack.map(x=>x.i);$('#stationPanel').close();tune(index,manual,false,lead)
 }
 function tune(n,manual=false,auto=false,lead=false){
  const row=active[n];if(!row)return
@@ -6112,7 +6268,6 @@ function localOpeningGreeting(ctx){
  return {greeting,confirmLine}
 }
 function renderOpeningPrompt(op,autoplayBlocked=false){
- if(djMode&&op.list?.length)useDjScene(programmeScene(0,op.showDraft?.show,op.list))
  paintHost()
  const box=$('#welcome15')
  choosing(true)
@@ -6173,7 +6328,7 @@ function confirmOpeningPlay(){
   if(op.draft)pack[0].draft=op.draft
   activeShow={source:'local',showTitle:'',episodeId:'',side:'first'}
  }
- stationPlay(0,true,true,programmeScene(station,activeShow,pack))
+ stationPlay(0,true,true)
 }
 function shuffleOpeningBatch(moodHint=''){
  cancelShowDrafts();cancelOpeningTask()
@@ -6213,7 +6368,7 @@ function runResumeOpening(){
  cancelShowDrafts();cancelOpeningTask();pendingOpening=null
  station=restored.station;pack=restored.rows
  activeShow={source:'resume'};currentEpisode=null
- stationPlay(restored.start,true,false,restored.visual)
+ stationPlay(restored.start,true,false)
 }
 function resumeOpeningProgram(){
  if(bootRestore){
