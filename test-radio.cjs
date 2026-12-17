@@ -1440,7 +1440,7 @@ console.log('PASS Kuro question timing, volume, silent cue and chat click')
  nextSideDraft=null;$('#speaker').value='qwen:serena';fetch=prevFetch392;wantsQuiet=prevQuiet392
 console.log('PASS 3.9.2 track-2 cold-start opening, cadence modes, skip resilience, and next-side TTS prefetch')
 }
-// 4.1.3: allowSilence safety net — silentStreak>=2 or outro forces speech; wantsQuiet keeps silence
+// 4.1.3: allowSilence safety net — smart mode permits silence; wantsQuiet keeps silence
 {
  const prevFetch=fetch,prevQuiet=wantsQuiet,prevProto=location.protocol
  wantsQuiet=()=>false;location.protocol='http:'
@@ -1455,23 +1455,23 @@ console.log('PASS 3.9.2 track-2 cold-start opening, cadence modes, skip resilien
   if(url==='/host'){
    const body=JSON.parse(opts.body)
    bridgeCalls.push(body)
-   return {ok:true,json:async()=>body.allowSilence?{speak:false,lines:[]}:{speak:true,lines:[{text:'夜深了，轻声接上这首。',zh:'',pauseMs:0}]}}
+   return {ok:true,json:async()=>body.allowSilence&&bridgeCalls.length!==4?{speak:false,lines:[]}:{speak:true,lines:[{text:'夜深了，轻声接上这首。',zh:'',pauseMs:0}]}}
   }
   return {ok:true,headers:{get:()=>'qwen'},blob:async()=>new Blob(['RIFF'])}
  }
- // silentStreak>=2 at mid position → allowSilence=false
- ix=sixQueue[2];silentStreak=2;consecutiveSkips=0;lastSpokenPos=-1;session={running:true,hostSeen:false}
+ // No recent event still requests a bridge
+ ix=sixQueue[2];silentStreak=0;consecutiveSkips=0;lastSpokenPos=-1;session={running:true,hostSeen:false}
  prefetchNextIntro()
  await new Promise(r=>setTimeout(r,20))
  assert.equal(bridgeCalls.length,1,'bridge requested for song 3')
- assert.equal(bridgeCalls[0].allowSilence,false,'allowSilence=false when silentStreak>=2')
- // outro position (song 5, n=5) → allowSilence=false
+ assert.equal(bridgeCalls[0].allowSilence,true,'allowSilence=true without events')
+ // outro position (song 5, n=5) → allowSilence=true
  session={running:true,hostSeen:false,bridgeAttempt:null,bridgeRetryAt:0};bridgeCache.clear();clearPreIntro()
  ix=sixQueue[4];silentStreak=0
  prefetchNextIntro()
  await new Promise(r=>setTimeout(r,20))
  assert.equal(bridgeCalls.length,2,'bridge requested for song 5 (outro)')
- assert.equal(bridgeCalls[1].allowSilence,false,'allowSilence=false at outro')
+ assert.equal(bridgeCalls[1].allowSilence,true,'allowSilence=true at outro')
  // wantsQuiet()=true (late night/focus) reduces frequency (streak threshold 3) instead of hard-muting
  session={running:true,hostSeen:false,bridgeAttempt:null,bridgeRetryAt:0};bridgeCache.clear();clearPreIntro()
  wantsQuiet=()=>true
@@ -1485,7 +1485,7 @@ console.log('PASS 3.9.2 track-2 cold-start opening, cadence modes, skip resilien
  prefetchNextIntro()
  await new Promise(r=>setTimeout(r,20))
  assert.equal(bridgeCalls.length,4,'late-night/focus requests bridge at silentStreak=3')
- assert.equal(bridgeCalls[3].allowSilence,false,'late-night/focus forces speech at silentStreak=3')
+ assert.equal(bridgeCalls[3].allowSilence,true,'late-night/focus allows silence at silentStreak=3')
  // Cached bridge actually plays during late-night/focus (wantsQuiet=true, strictQuiet=false)
  const prevHostSeq=hostSequence
  ix=sixQueue[3];session={running:true,hostSeen:false};intro=null;catSound=null
@@ -1623,6 +1623,7 @@ console.log('PASS 3.9.2 track-2 cold-start opening, cadence modes, skip resilien
  const previousAudio=Audio
  for(const mode of ['manual','missing','retry','pause','skip','repeat','chat']){
   const line='Song two '+mode,zh='这首歌的测试串场台词'+mode
+  const broadcastLog=[];$("#useMemory").checked=true
   const played=[],calls=[]
   clearPreIntro();voiceClips.clear();bridgeCache.clear();clearSkipIntent();stopIntro()
   ix=queue[0];session={running:true,hostSeen:true,seconds:5};a.paused=false;a.ended=false
@@ -1632,6 +1633,7 @@ console.log('PASS 3.9.2 track-2 cold-start opening, cadence modes, skip resilien
    played.push(intro.line);setImmediate(()=>this.onended?.())
   }}
   fetch=async(url,opts)=>{
+   if(url==="/diary"&&JSON.parse(opts.body).type==="kuro")broadcastLog.push(JSON.parse(opts.body).text)
    if(url==='/voice'||url.startsWith('/skip-en/'))calls.push(url)
    if(url==='/host'||mode==='missing'&&url.startsWith('/skip-en/'))return {ok:false,status:503}
    return {ok:true,headers:{get:()=>''},blob:async()=>new Blob(['voice'])}
@@ -1639,6 +1641,7 @@ console.log('PASS 3.9.2 track-2 cold-start opening, cadence modes, skip resilien
   bridgeCache.set(keyFor(queue[1])+':en:mid',{speak:true,lines:[{text:line,zh}]})
   await prefetchVoiceLine(line,'en').promise
   if(mode==='repeat')aired.push({text:zh})
+  assert.deepEqual(broadcastLog,[])
   chatThinking=mode==='chat'
   if(['manual','missing','repeat','skip'].includes(mode))$('#next').onclick()
   else{a.ended=true;a.onended()}
@@ -1647,6 +1650,7 @@ console.log('PASS 3.9.2 track-2 cold-start opening, cadence modes, skip resilien
   if(mode==='pause'){a.paused=true;a.onpause();a.paused=false;a.onplaying()}
   if(mode==='skip'){await pauseFor(350);$('#skipDJ').onclick()}
   await pauseFor(mode==='manual'?1100:650)
+  assert.deepEqual(broadcastLog.filter(x=>x===line),played.filter(x=>x===line),mode);assert(broadcastLog.every(x=>played.includes(x)))
   if(mode==='skip'){assert(!played.length&&session.hostSeen);continue}
   if(mode==='repeat'){assert(played.length===1&&played[0]!==line);continue}
   assert.equal(played.at(-1),line,mode)

@@ -253,7 +253,7 @@ const enShowWithZh=validateHostShow({
  ]
 },4,'en','next')
 assert.equal(enShowWithZh.items[0].lines[0].zh,'B 面自带一份飞行指南。')
-assert.throws(()=>validateHostShow({showTitle:'bad',episodeId:'regular',items:[{i:0,reason:'r',speak:true,lines:[{text:'只有一句首轮不够',pauseMs:0}]},{i:1,reason:'r',speak:false,lines:[]}]},4,'zh','first'))
+assert(validateHostShow({showTitle:'bad',episodeId:'regular',items:[{i:0,reason:'r',speak:true,lines:[{text:'今天听纸船。',pauseMs:0}]},{i:1,reason:'r',speak:false,lines:[]}]},4,'zh','first'))
 console.log('PASS v1.9.14 AI Show Director prompt, multi-sentence mid/outro, B-side validation and privacy allowlist')
 
 const publicSong={title:'稻香',artist:'周杰伦',year:2008,album:'魔杰座'}
@@ -361,8 +361,7 @@ assert(!chatDecision({...dialogue,useMemory:false},badGuess).memoryUpdates)
 console.log('PASS closing and memory-off responses discard inferred preferences')
 
 const sample41={web:true,track:{title:'奇妙能力歌',artist:'陈粒'},listener:{name:'PRIVATE'},prev:{title:'PRIVATE',artist:'PRIVATE'},recentLines:['PRIVATE']}
-assert.match(publicBridge(sample41),/奇妙能力歌/)
-assert.doesNotMatch(publicBridge(sample41),/PRIVATE/)
+assert.equal(publicBridge(sample41),undefined)
 assert(!publicBridge({...sample41,listener:{moment:'PRIVATE'}}))
 assert(!publicBridge({...sample41,offline:true}))
 const draft41=expandShow({order:[0,1],opening:[{text:'晚上好。'},{text:'今天来听陈粒。'}]},{candidates:[{},{}]})
@@ -389,11 +388,7 @@ assert.match(freeGuide,/确实没什么想说/,'free-silence guidance missing wh
 assert.match(freeGuide,/1～2 句/,'free-silence should guide 1-2 lines')
 console.log('PASS 4.1.3 bridgePrompt guidance by allowSilence reason (outro / streak / every / free)')
 
-// 4.1.3: publicBridge passes position so the search path gets outro guidance too
-const publicOutro=publicBridge({...sample41,position:'outro',allowSilence:false})
-assert.match(publicOutro,/这是本期最后一首歌/,'publicBridge should pass outro position to bridgePrompt')
-assert.doesNotMatch(publicOutro,/PRIVATE/,'publicBridge outro still isolates listener data')
-console.log('PASS 4.1.3 publicBridge passes position and isolates listener data')
+assert.equal(publicBridge({...sample41,position:"outro"}),undefined)
 
 const eventPrompt=buildHostPrompt({mode:'bridge',lang:'zh',hour:16,position:'mid',allowSilence:true,silentStreak:0,prev:{title:'山海',artist:'草东没有派对',outcome:'skipped',tags:[]},lastChat:'今天写稿卡壳了',track:{title:'追光者',artist:'岑宁儿',tags:[]}})
 assert.match(eventPrompt,/刚发生的事：.*《山海》切掉了.*今天写稿卡壳了.*你（Kuro）排给他的《追光者》/)

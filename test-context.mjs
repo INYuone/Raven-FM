@@ -42,7 +42,7 @@ assert(!chatContext.profile)
 const privateInput={...input,history:chatContext.history,recentChat:chatContext.history,recentDialog:chatContext.history,freshChat:true,recentTracks:[{title:'纸船',id:'隐私编号'}]}
 const bridge=buildContext('/host',privateInput,deps,now)
 assert.deepEqual(bridge.scenes,['工作'])
-assert(!bridge.profile&&!bridge.memory&&!bridge.listener.taste&&!bridge.recentTracks)
+assert(!bridge.profile&&!bridge.memory&&bridge.listener.taste.length===90&&!bridge.recentTracks)
 const show=buildContext('/host',{...privateInput,mode:'show',candidates:[input.track,input.track]},deps,now)
 assert.equal(show.listener.taste.length,90)
 assert(show.profile&&show.memory)

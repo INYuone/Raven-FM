@@ -515,6 +515,12 @@ main #welcome15.invitation:not([hidden]){display:block;margin:14px 18px;padding:
   </div>
   <div class=tab-pane data-spane=personal hidden>
    <div class=group>
+    <label><input type=checkbox id=shareDiary> 开启记忆时，允许所选 AI 阅读近期日记、聊天摘录和「了解」并自动更新观察。首次更新会参考档案与偏好。</label>
+    <details id=knowsPanel><summary>Kuro 对你的了解</summary>
+    <pre id=knowsText style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:15em;overflow:auto"></pre>
+    <button type=button id=reflectNow>让 Kuro 现在想一想</button></details>
+   </div>
+   <div class=group>
     <label><input type=checkbox id=realConditions> 适时播报真实天气</label>
     <p>开场向 Open-Meteo 查询档案城市及市级坐标。每天最多主动提一次，深夜和专注时不打扰。随时可以问「今天天气怎么样」。未填写城市、仅推荐本地音乐或查询失败时跳过。</p>
    </div>
@@ -564,7 +570,7 @@ main #welcome15.invitation:not([hidden]){display:block;margin:14px 18px;padding:
     <p class=note>刷新只清空气泡。开启记忆时，本机按账号保留最近 16 条 AI 对话，48 小时后过期。音乐回忆与偏好独立保存，用“忘掉关键词”删除话题或回忆，清空全部记忆可一起删除。关闭记忆后仅使用本页临时对话。</p>
     <article id=memList class=mem-list></article>
     <p id=memStats></p>
-    <label><input type=checkbox id=useMemory checked> 启用记忆与行为学习（近期对话保留 48 小时，供所选 AI 参考）</label>
+    <label><input type=checkbox id=useMemory checked> 启用记忆与行为学习（近期对话保留 48 小时，带歌名的本地日记保留 30 天，跨账号共用）</label>
     <label><input type=checkbox id=companionOn checked> 启用克制的主动陪伴（深夜轻问候、连续切歌轻打趣）</label>
     <div class=row><button id=clearShortMem class=ghost type=button>清除短期情绪</button><button id=clearAllMem class=ghost type=button>清空全部记忆</button></div>
    </div>
@@ -675,6 +681,7 @@ function showHostBubble(spokenText,displayText=''){
  const shown=(displayText||spokenText||'').trim()
  if(!shown)return
  speakBubble(shown,false,true)
+ if(!$('#voice').checked&&!skipAsset(spokenText))diaryPost('kuro',null,{text:spokenText})
 }
 function hideHostBubble(){
  if(message?.broadcast){message=null;bubble.hidden=true}
@@ -2220,7 +2227,7 @@ async function refreshSignals(){
 }
 const aired=[]
 function hostInputs(body){
- return {...body,engine:engine.value,consecutiveSkips,allowWeather:allowWeather(),
+ return {...body,shareDiary:shareDiary(),engine:engine.value,consecutiveSkips,allowWeather:allowWeather(),
   recentMemory:broadcastHistory().some(x=>x.personal&&stamp()-x.at<3*86400000)}
 }
 function hostHistory(){
@@ -2502,6 +2509,12 @@ function hostLine(i,n,total,row,en=isEnglishVoice(),matchEnglish=en){
  return lines[hostSequence%lines.length]
 }
 async function presentSegment(segments,lang,id){
+ if(!$('#voice').checked&&token===id){
+  const lines=segments.filter(s=>!s.optional)
+  const spoken=lines.map(s=>s.text).join(' ')
+  if(spoken)showHostBubble(spoken,lines.map(s=>s.zh||s.text).join(' '))
+  return
+ }
  const owner=session
  owner.inLead=true
  const current=()=>owner===session&&token===id&&!owner.failed&&djMode&&!a.paused
@@ -2785,9 +2798,9 @@ function localTrackIntro(n){
 function prefetchNextIntro(){
  if(chatThinking||(listenerDraft&&!listenerDraft.show&&!listenerDraft.error))return
  const every=$('#cadence').value==='1'&&aiDirectorEnabled()
- if(session.settling||session.startingLead||!djMode||!$('#voice').checked||a.paused||location.protocol!=='http:')return
+ if(session.settling||session.startingLead||!djMode||(!$('#voice').checked&&$('#cadence').value!=='smart')||a.paused||location.protocol!=='http:')return
  if((session.inLead||intro)&&(!every||intro?.chat))return
- if(!Number($('#vol').value)||!Number($('#level').value)||(!every&&(a.currentTime||0)<1.5))return
+ if(!Number($('#vol').value)||($('#voice').checked&&!Number($('#level').value))||(!every&&(a.currentTime||0)<1.5))return
  if(maybeRecoverShow())return
  const order=listeningOrder(),curPos=order.indexOf(ix)
  if(curPos<0)return
@@ -2843,18 +2856,16 @@ function prefetchNextIntro(){
  const fillGap=nextRow?.aiShow&&!nextRow.speak
  const freshChat=hasFreshChat()&&liveAi
  const contextual=(sceneTags().length&&!listenerScene.used&&liveAi)||freshChat
- if(!current&&nextRow?.aiShow&&nextRow.speak&&nextRow.lines?.length&&nextRow.lang===lang&&!refreshStory&&!contextual&&(!en||hasCaptions(nextRow.lines))){
+ if((cadence!=='smart'||nextRow?.isOpening)&&!current&&nextRow?.aiShow&&nextRow.speak&&nextRow.lines?.length&&nextRow.lang===lang&&!refreshStory&&!contextual&&(!en||hasCaptions(nextRow.lines))){
   if(sideDue())prefetchNextSide()
   prefetchVoiceLine(nextRow.lines[0].text,lang)
   return
  }
- if(!every&&!current&&!storyFor(tracks[nextIdx])&&noteInFlight.has(String(tracks[nextIdx]?.id)))return
- const hasOutcome=['skipped','liked','replayed'].includes(lastTrackOutcome)
- const hasEvent=contextual||hasOutcome||silentStreak>=2||pos==='outro'||refreshStory||cadence==='1'
+ if(cadence!=='smart'&&!every&&!current&&!storyFor(tracks[nextIdx])&&noteInFlight.has(String(tracks[nextIdx]?.id)))return
  if((nextSideDraft&&!nextSideDraft.show)||bridgeInFlight?.key===bKey)return
  if(activeShowDraft&&!activeShowDraft.show)return
  const bridgePending=Boolean(session.bridgeRetryAt)&&stamp()<session.bridgeRetryAt
- const bridgeWillRequest=!bridgePending&&session.bridgeAttempt!==bKey&&(cadence!=='smart'||hasEvent)&&(current||refreshStory||contextual||fillGap||!nextRow?.say)&&ai.checked&&$('#gptOpening').checked&&!bridgeCache.has(bKey)
+ const bridgeWillRequest=!bridgePending&&session.bridgeAttempt!==bKey&&(cadence==='smart'||current||refreshStory||contextual||fillGap||!nextRow?.say)&&ai.checked&&$('#gptOpening').checked&&!bridgeCache.has(bKey)
  if(sideDue()&&!bridgeWillRequest&&!bridgePending)prefetchNextSide()
  if(bridgeWillRequest){
   cancelBridgeDraft()
@@ -2870,7 +2881,7 @@ function prefetchNextIntro(){
    web:!current&&!offline&&!restricted&&Boolean(tracks[nextIdx]?.id&&tracks[nextIdx]?.artist),
    ...(memoryOn()&&tracks[nextIdx]?.id?{trackKey:keyFor(nextIdx)}:{}),
    lang,hour:now.getHours(),position:pos,scenes:contextual?sceneTags():[],
-   allowSilence:cadence!=='1'&&(strictQuiet()||!(silentStreak>=(wantsQuiet()?3:2)||pos==='outro')),
+   allowSilence:cadence==='smart'||cadence!=='1'&&(strictQuiet()||!(silentStreak>=(wantsQuiet()?3:2)||pos==='outro')),
    silentStreak,
    station:en?showIdentity()[0]:channels[stationIdx],
    scene:voiceScene(),weather:weatherForPhase(phase,now.getHours()).label,
@@ -2908,6 +2919,7 @@ function prefetchNextIntro(){
    })
    .then(data=>{
     if(bridgeInFlight===job)bridgeInFlight=null
+    if(data?.timingAt)privatePost('/host/timing',{at:data.timingAt,inTime:!current&&ix===previous&&!ctrl.signal.aborted}).catch(()=>{})
     if(ctrl.signal.aborted||!data||job.owner!==session||!aiDirectorEnabled()||listeningOrder()[n]!==nextIdx)return
     rememberSources(data)
     if(data.speak===false){
@@ -3125,6 +3137,7 @@ async function beginIntro(){
   if(job===intro&&job.trackToken===token&&!job.optional){
    session.hostSeen=true;session.hostPending=false;session.resumeHost=null
   }
+  if(job===intro&&!asset&&!job.optional&&(job.opening||job.trackToken!=null))diaryPost('kuro',null,{text:job.line})
   if(job===intro)job.onAir?.()
   if(job===intro){
    voicing=true
@@ -3189,7 +3202,7 @@ function endPage(){
 window.addEventListener?.('pagehide',endPage)
 window.addEventListener?.('pageshow',e=>{if(e.persisted){aiMode();syncLink()}})
 engine.onchange=()=>{
- save('aiEngine',engine.value);engineHint();resetBrain();releaseLink()
+ save('aiEngine',engine.value);syncKnowledge();engineHint();resetBrain();releaseLink()
  resetListener();cancelShowDrafts();cancelLeadDraft();openingAbort?.abort();chatAbort?.abort()
  checkKuro()
 }
@@ -3762,7 +3775,7 @@ async function talk(q,direct=localChatReply(q,isEnglishVoice())){
    body.nowPlaying=playingInfo()
    if(memoryOn()&&tracks[ix]?.id)body.trackKey=keyFor(ix)
    if(ref>=0)body.reference=tagSong(ref)
-   const res=await kuroRequest('/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,allowWeather:allowWeather(),engine:engine.value}),signal:ctrl.signal})
+   const res=await kuroRequest('/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,shareDiary:shareDiary(),allowWeather:allowWeather(),engine:engine.value}),signal:ctrl.signal})
    if(!res.ok)throw Object.assign(Error(),{status:res.status})
    result=await res.json()
    clearTimeout(waiting)
@@ -4225,8 +4238,10 @@ $('#health').onclick=async()=>{
  const box=$('#report');box.hidden=false
  try{
  const d=await (await fetch('/events')).json()
+ const bridges=(d.timings||[]).filter(t=>t.mode==='bridge')
  const log=d.events.map(x=>new Date(x.time).toLocaleTimeString()+' '+(stages[x.stage]||x.stage)+' · '+(outcomes[x.result]||x.result))
- box.textContent=['Raven FM 4.1.4 · '+(d.blocked?'本机已暂停':'未暂停'),'本次服务实际收到 -460 共 '+Number(d.blocked)+' 次','本页拦下 '+held+' 次播放请求',...log.slice(-8),...(!log.length?['当前还没有接口记录。']:[])].join('\n')
+ box.textContent=['Raven FM 4.2.0 · '+(d.blocked?'本机已暂停':'未暂停'),'本次服务实际收到 -460 共 '+Number(d.blocked)+' 次','本页拦下 '+held+' 次播放请求',
+ ...(bridges.length?['串场 · 开口 '+bridges.filter(t=>t.speak===true).length+' · 留白 '+bridges.filter(t=>t.speak===false).length+' · 失败 '+bridges.filter(t=>t.speak===null).length+' · 换歌前文案就绪 '+Math.round(100*bridges.filter(t=>t.inTime).length/bridges.length)+'%']:[]),...log.slice(-8),...(!log.length?['当前还没有接口记录。']:[])].join('\n')
  }catch{box.textContent='本机服务未连接。请通过启动电台.command 打开。'}
  box.textContent+='\n\n本页播放记录（刷新清空）\n'+(playback.join('\n')||'暂无记录，先播放一首歌。')
 }
@@ -5157,8 +5172,41 @@ $('#addMemBtn').onclick=async()=>{
   renderMemoryList()
  }
 }
+function shareDiary(){return memoryOn()&&$('#shareDiary').checked}
+async function privatePost(url,body){
+ const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,useMemory:memoryOn()})})
+ if(!res.ok)throw Error(String(res.status))
+ return res.json()
+}
+function syncKnowledge(){
+ $('#reflectNow').disabled=!shareDiary()
+ if(location.protocol!=='http:')return Promise.resolve()
+ return privatePost('/knows/settings',{enabled:shareDiary(),engine:engine.value}).catch(()=>{$('#knowsText').textContent='设置同步失败'})
+}
+async function showKnowledge(){
+ try{
+  const r=await fetch('/knows')
+  if(!r.ok)throw Error()
+  $('#knowsText').textContent=(await r.json()).text||'还没有观察。'
+ }catch{$('#knowsText').textContent='读取失败'}
+}
+$('#knowsPanel').ontoggle=()=>{if($('#knowsPanel').open)showKnowledge()}
+$('#reflectNow').onclick=async()=>{
+ if(!shareDiary())return
+ $('#reflectNow').disabled=true
+ $('#knowsText').textContent='正在整理最近的事…'
+ try{
+  if((await privatePost('/knows/reflect',{})).ok)await showKnowledge()
+  else $('#knowsText').textContent='还没有足够的资料。'
+ }catch(e){$('#knowsText').textContent=e.message==='409'?'DJ 正忙，五分钟后再试。':'这次没能更新，原内容已保留。'}
+ finally{$('#reflectNow').disabled=!shareDiary()}
+}
+$('#shareDiary').checked=get('shareDiary',true)
+$('#shareDiary').onchange=()=>{save('shareDiary',$('#shareDiary').checked);syncKnowledge();resetBrain()}
 $('#useMemory').checked=get('useMemory',true)
+syncKnowledge().then(()=>diaryPost('open'))
 $('#useMemory').onchange=e=>{
+ syncKnowledge()
  if(chatAbort){chatEpoch++;chatAbort.abort();chatAbort=null;chatThinking=composing=false;aiMode()}
  dismissQuestion()
  for(const t of turns)t.ephemeral=false
@@ -5193,7 +5241,7 @@ $('#clearShortMem').onclick=async()=>{
 }
 $('#clearAllMem').onclick=async()=>{
  dismissQuestion();renderChat()
- if(!confirm('清空近期对话、话题、长期记忆、短期情绪与行为记录？歌曲收藏与歌单会保留。'))return
+ if(!confirm('清空近期对话、话题、长期记忆、短期情绪与行为记录？跨账号日记、Kuro 的自动观察和备份也会清空。手写内容、歌曲收藏与歌单会保留。'))return
  if(location.protocol==='http:'){
   const res=await memoryPost('clear',{scope:'all'})
   if(res?.memory){clearDialogView();recentPublicTracks.length=0;save('broadcast31',[]);await refreshSignals()}
@@ -5203,7 +5251,15 @@ $('#clearAllMem').onclick=async()=>{
   rebuildRecMap();renderMemoryList()
  }
 }
+function diaryPost(type,i,extra={}){
+ if(!memoryOn()||location.protocol!=='http:')return
+ const song=tracks[i]
+ const info=song?{title:song.title||song.name,artist:song.artist||'未知歌手',scene:voiceScene(),hour:new Date().getHours()}:{}
+ privatePost('/diary',{type,...info,...extra}).catch(()=>{})
+}
 function recordBehavior(type,i,extra={}){
+ if(['full','skip','fav','unfav','repeat','request'].includes(type)&&tracks[i])
+  diaryPost(type,i,type==='skip'?{manual:extra.manual,auto:extra.auto,failed:extra.failed,sec:session.seconds}:{})
  if(!$('#useMemory').checked||i<0||!tracks[i])return
  const playId=extra.playId||session.playId||makePlayId()
  memoryPost('behavior',{type,key:keyFor(i),playId,slot:timeSlot(),scene:voiceScene(),channel:currentStation,tags:tagSong(i),...extra})

@@ -35,19 +35,27 @@ export function localContext(personal,state,now=Date.now()){
  return {song:songTitle(personal.音乐记忆),styles:learnedStyles(state.behaviors?.events,now),
   quiet:/少说|少聊|只听歌|保持安静|尽量安静|要安静|偏安静|喜欢安静|^安静$/.test(style)&&!/允许安静|可以安静|接受安静|不想安静|不要安静/.test(style)}
 }
-export function buildContext(route,data,{memory,cloud,personal,conditions},now=Date.now()){
+export function buildContext(route,data,{memory,cloud,personal,conditions,knowledge},now=Date.now()){
  const chat=route==='/chat',enabled=data.useMemory!==false
  const listener=listenerSummary(personal)
  const bridge=route==='/host'&&data.mode==='bridge'
  if(!chat){
   delete listener.city
   for(const key of ['taste','routine']){
-   if(bridge||!listener[key])delete listener[key]
+   if((bridge&&!enabled)||!listener[key])delete listener[key]
    else listener[key]=listener[key].slice(0,90)
   }
  }
  const {trackKey,...request}=data
  const out={...request,listener,profile:undefined,memory:undefined,realWeather:undefined}
+ for(const k of ['knows','diary','kuroSaid'])delete out[k]
+ if(enabled&&knowledge){
+  out.knows=knowledge.visible()
+  if(!chat){
+   out.diary=knowledge.format(knowledge.recent({hours:48}).filter(r=>r.type!=='kuro').slice(-20))
+   out.kuroSaid=knowledge.kuroSaid()
+  }
+ }
  const musicQuery=!chat||/歌|听|音乐|放|曲|推荐|换|来点|爵士|摇滚|play|music|song/i.test(data.q||'')
  if(!bridge&&musicQuery&&data.usePortrait!==false)out.profile=cloud.cachedPortrait()?.gptSummary
  if(data.allowWeather===true&&personal.城市&&(!chat||/天气|气温|下雨|下雪|几度|weather/i.test(data.q||''))){

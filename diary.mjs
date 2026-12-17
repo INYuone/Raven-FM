@@ -1,0 +1,57 @@
+import {readFileSync,writeFileSync,renameSync} from 'node:fs'
+import {join,dirname} from 'node:path'
+import {fileURLToPath} from 'node:url'
+export const root=process.env.RADIO_DATA_DIR||dirname(process.env.RADIO_MEMORY_PATH||fileURLToPath(import.meta.url))
+export function load(path){
+ try{return readFileSync(path,'utf8')}catch(e){if(e.code!=='ENOENT')throw e;return ''}
+}
+export function save(path,text){
+ const tmp=path+'.'+process.pid+'.tmp'
+ writeFileSync(tmp,text,{mode:0o600,flag:'wx'})
+ renameSync(tmp,path)
+}
+const file=join(root,'.radio-diary.jsonl')
+const labels={open:'打开电台',full:'听完',skip:'切走',fav:'收藏',unfav:'取消收藏',repeat:'重听',request:'点歌',chat:'Raven 说：',kuro:'Kuro 说：'}
+export const safe=s=>typeof s==='string'&&!/绝密|机密|密码|密钥|验证码|bearer |sk-[a-z0-9_-]{12,}|口令|token|secret|api.?key|身份证|银行卡|手机号|cookie|password|二维码|登录态|账号|账户|\d{11}|https?:|(?:^|\s)\/[^\s]+\/|\/Users\/|[a-z]:\\/i.test(s)
+const clean=(s,n)=>safe(s)?s.replace(/\s+/g,' ').trim().slice(0,n):''
+export function recent({hours=720,limit=3000,types}={}){
+ const cutoff=Date.now()-Math.min(hours,720)*3600000
+ return load(file).split('\n').flatMap(line=>{
+  if(!line)return []
+  try{
+   const r=JSON.parse(line)
+   return r.at>=cutoff&&Object.hasOwn(labels,r.type)&&safe([r.text,r.title,r.artist,r.scene].join(" "))&&(!types||types.includes(r.type))?[r]:[]
+  }catch{return []}
+ }).slice(-limit)
+}
+export function append(e){
+ const {type}=e
+ if(e.useMemory===false||!Object.hasOwn(labels,type))return false
+ const row={type,at:Date.now()}
+ if(type==='chat'||type==='kuro'){
+  row.text=clean(e.text,type==='chat'?120:500)
+  if(!row.text)return false
+ }else if(type!=='open'){
+  if(type==='skip'){
+   if(e.manual!==true||e.failed||e.auto)return false
+   row.sec=Math.max(0,Math.floor(Number(e.sec)||0))
+  }
+  row.title=clean(e.title,100)
+  row.artist=clean(e.artist,80)
+  if(!row.title||!row.artist)return false
+  row.hour=new Date().getHours()
+  row.scene=clean(e.scene,20)
+  if(e.scene&&!row.scene)return false
+ }
+ save(file,[...recent({limit:2999}),row].map(r=>JSON.stringify(r)).join('\n')+'\n')
+ return true
+}
+export const since=ts=>recent().filter(r=>r.at>ts)
+export const kuroSaid=({hours=36,limit=6}={})=>recent({hours,limit,types:['kuro']}).map(r=>r.text)
+export function format(rows){
+ return rows.map(r=>{
+  const d=new Date(r.at)
+  const [m,day,h,min]=[d.getMonth()+1,d.getDate(),d.getHours(),d.getMinutes()].map(n=>String(n).padStart(2,'0'))
+  return m+'-'+day+' '+h+':'+min+' '+labels[r.type]+(r.text|| (r.title?'《'+r.title+'》'+r.artist:''))+(r.type==='skip'?' '+r.sec+'秒':'')
+ }).join('\n')
+}

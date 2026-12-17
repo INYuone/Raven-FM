@@ -2,6 +2,9 @@ import {renderVoiceWithMeta,qwenReady,warmupVoice,shutdownVoice} from './voice.m
 import {vault} from './vault.mjs'
 import {createPortraitStore} from './portrait.mjs'
 import {createMemoryStore,safeDialog} from './memory.mjs'
+import * as diary from './diary.mjs'
+import * as knows from './knows.mjs'
+import {join} from 'node:path'
 import http from 'node:http'
 import {readFileSync,appendFileSync,statSync,writeFileSync} from 'node:fs'
 const clips=new Map(['meow','purr'].map(kind=>{
@@ -57,6 +60,35 @@ async function readJson(req,limit=16384){
 
 import {buildContext,localContext} from './context.mjs'
 
+const knowledge={...diary,visible:knows.visible}
+const settings=join(diary.root,'.radio-reflection.json')
+let policy={},task,retry
+try{policy=JSON.parse(diary.load(settings))}catch{}
+const timings=[]
+const pending=new Map()
+function logTiming(event){
+ clearTimeout(pending.get(event))
+ pending.delete(event)
+ try{record(event)}catch{}
+}
+async function reflectNow(force=false){
+ if(!policy.enabled||(!force&&!knows.shouldReflect()))return false
+ if(task)return task
+ const {preferences,topics}=memory.get()
+ const seed={taste:personal.音乐品味,style:personal.交流习惯,life:personal.生活背景,
+  preferences:preferences.map(p=>p.text),topics:topics.map(t=>t.text)}
+ const controller=new AbortController()
+ task=knows.reflect(controller.signal,{engine:policy.engine,seed}).catch(e=>{
+  if(e.status===409){
+   clearTimeout(retry)
+   retry=setTimeout(()=>reflectNow(force).catch(()=>{}),300000)
+  }
+  throw e
+ }).finally(()=>{task=null})
+ task.cancel=()=>controller.abort()
+ return task
+}
+setTimeout(()=>reflectNow().catch(()=>{}),30000).unref()
 http.createServer(async(req,res)=>{
 function send(status,data){res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data))}
 if(req.headers.host!==host)return send(403,{})
@@ -66,13 +98,42 @@ if(req.method==='GET'&&clips.has(req.url)){
  return res.end(clip)
 }
 if(req.url==='/'){res.writeHead(200,{'Content-Type':'text/html;charset=utf-8','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer','Cache-Control':'no-store'});return res.end(page)}
-if(req.url==='/events')return send(200,{events:cloud.events(),blocked:cloud.blocked()})
+if(req.url==='/events')return send(200,{events:cloud.events(),timings,blocked:cloud.blocked()})
 if(req.url==='/status')return send(200,{ready,engines,blocked:cloud.blocked(),qwenVoice:qwenReady})
 if(req.method==='GET'&&req.url==='/portrait')return send(200,{portrait:cloud.cachedPortrait()})
 if(req.method==='GET'&&req.url==='/memory')return send(200,memory.get())
 
 const isSameOriginJson=req.method==='POST'&&req.headers.origin==='http://'+host&&req.headers['content-type']==='application/json'
 
+if(req.url==='/knows'&&req.method==='GET'){
+ try{return send(200,{text:knows.display()})}catch{return send(500,{})}
+}
+if(isSameOriginJson&&['/diary','/knows/reflect','/knows/settings','/host/timing'].includes(req.url)){
+ try{
+  const data=await readJson(req,8192)
+  if(req.url==='/host/timing'){
+   const event=timings.find(t=>t.at===data.at&&t.mode==='bridge')
+   if(pending.has(event)&&typeof data.inTime==='boolean'){event.inTime=data.inTime;logTiming(event)}
+   return send(200,{ok:!!event})
+  }
+  if(req.url==='/knows/settings'){
+   if(!['workbuddy','codex','auto'].includes(data.engine))return send(400,{})
+   const changed=policy.engine!==data.engine
+   policy={enabled:data.enabled===true&&data.useMemory===true,engine:data.engine}
+   if(!policy.enabled||changed)task?.cancel()
+   if(!policy.enabled)clearTimeout(retry)
+   diary.save(settings,JSON.stringify(policy))
+   return send(200,{ok:true})
+  }
+  if(req.url==='/knows/reflect'){
+   if(!policy.enabled||!data.useMemory)return send(403,{})
+   return send(200,{ok:await reflectNow(true)})
+  }
+  const ok=diary.append(data)
+  if(ok&&data.type==='open')reflectNow().catch(()=>{})
+  return send(200,{ok})
+ }catch(e){return send(e.status===409?409:500,{})}
+}
 if(req.url==='/weather'&&isSameOriginJson){
  req.resume()
  return send(200,{realWeather:await conditions.opening(personal.城市)})
@@ -112,7 +173,15 @@ if(req.url.startsWith('/memory/')&&isSameOriginJson){
   if(req.url==='/memory/behavior'){const r=memory.recordBehavior(data);return send(200,{ok:true,...r})}
   if(req.url==='/memory/recommended'){memory.recordRecommendations(data.keys,data.source);return send(200,{ok:true})}
   if(req.url==='/memory/companion')return send(200,{companion:memory.updateCompanion(data)})
-  if(req.url==='/memory/clear')return send(200,{memory:memory.clear(data.scope||'all')})
+  if(req.url==='/memory/clear'){
+   if(!data.scope||data.scope==='all'){
+    task?.cancel()
+    clearTimeout(retry)
+    knows.clearAutomatic()
+    diary.save(join(diary.root,'.radio-diary.jsonl'),'')
+   }
+   return send(200,{memory:memory.clear(data.scope||'all')})
+  }
   return send(404,{message:'未知记忆操作。'})
  }catch(e){
   return send([400,404,413].includes(e.status)?e.status:500,{message:e.message||'记忆保存失败。'})
@@ -165,13 +234,14 @@ if(req.url==='/voice'){
  res.writeHead(200,{'Content-Type':'audio/wav','Cache-Control':'no-store','X-Voice-Engine':engine})
  return res.end(wav)
 }
-const enriched=buildContext(req.url,data,{memory,cloud,personal,conditions})
+const enriched=buildContext(req.url,data,{memory,cloud,personal,conditions,knowledge:policy.enabled&&data.shareDiary===true?knowledge:null})
 if(req.url==='/chat'){
  const account=memory.activeAccount(),epoch=memory.dialogEpoch()
  const reply=await chat(enriched,controller.signal)
  if(controller.signal.aborted||res.destroyed)return
  if(account!==memory.activeAccount()||epoch!==memory.dialogEpoch())return send(409,{})
  const canSave=data.useMemory!==false&&safeDialog(data.q)&&safeDialog(reply.reply)
+ if(canSave)try{diary.append({type:'chat',text:data.q})}catch{reply.memoryFailed=true}
  if(canSave&&!memory.addDialog(data.q,reply.reply))reply.memoryFailed=true
  const {topic,topicIndex,remember}=reply
  delete reply.remember
@@ -193,7 +263,20 @@ if(req.url==='/chat'){
 }
 if(req.url==='/host'){
  const owner=memory.activeAccount(),epoch=memory.dialogEpoch()
- const resData=await djHost(enriched,controller.signal)
+ const at=Date.now(),mode=['show','bridge'].includes(data.mode)?data.mode:'lead'
+ const event={at,mode,engine:['auto','workbuddy'].includes(data.engine)?data.engine:'codex',ms:0,speak:null,inTime:false}
+ let resData
+ try{
+  resData=await djHost(enriched,controller.signal)
+  event.speak=resData.speak!==false
+  resData.timingAt=at
+ }finally{
+  event.ms=Date.now()-at
+  timings.push(event)
+  if(timings.length>1000)timings.shift()
+  if(mode==='bridge'&&resData)pending.set(event,setTimeout(()=>logTiming(event),5000).unref())
+  else logTiming(event)
+ }
  if(owner!==memory.activeAccount()||epoch!==memory.dialogEpoch())return send(409,{})
  if(controller.signal.aborted||res.destroyed)return
  return send(200,resData)
