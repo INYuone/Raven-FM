@@ -107,6 +107,28 @@ await assert.rejects(missingQwen.renderVoiceWithMeta({voice:'qwen:kuro',line:'�
 await assert.rejects(missingQwen.renderVoiceWithMeta({voice:'qwen:aiden',line:'Good evening.'}),{status:503})
 assert.equal(qwenCalled,0)
 
+// Edge English fallback runs only when Qwen is missing and text is English.
+const fakeMp3=Buffer.concat([Buffer.from([0xff,0xf3,0x64,0xc4]),Buffer.alloc(160,2)])
+let edgeCalls=0
+const edgeFallback=createVoiceRenderer({
+ qwenAvailable:()=>false,
+ edgeAvailable:()=>true,
+ runEdge:async text=>{edgeCalls++;assert.equal(text,'Good evening.');return fakeMp3}
+})
+const e1=await edgeFallback.renderVoiceWithMeta({voice:'qwen:aiden',line:'Good evening.'})
+assert.equal(e1.engine,'edge')
+assert.equal(e1.mime,'audio/mpeg')
+assert.equal(edgeCalls,1)
+await assert.rejects(edgeFallback.renderVoiceWithMeta({voice:'qwen:serena',line:'晚上好'}),{status:503})
+assert.equal(edgeCalls,1)
+const qwenWins=createVoiceRenderer({
+ qwenAvailable:()=>true,
+ runQwen:async()=>fakeWav,
+ edgeAvailable:()=>true,
+ runEdge:async()=>{throw new Error('should not call edge when qwen is ready')}
+})
+assert.equal((await qwenWins.renderVoiceWithMeta({voice:'qwen:aiden',line:'Good evening.'})).engine,'qwen')
+
 // Cancellation stays distinguishable from a model failure.
 const abortVoice=createVoiceRenderer({
  qwenAvailable:()=>true,

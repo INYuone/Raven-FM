@@ -1,4 +1,4 @@
-import {renderVoiceWithMeta,qwenReady,warmupVoice,shutdownVoice} from './voice.mjs'
+import {renderVoiceWithMeta,qwenReady,edgeEnglishReady,warmupVoice,shutdownVoice} from './voice.mjs'
 import {vault} from './vault.mjs'
 import {createMemoryStore,safeDialog} from './memory.mjs'
 import * as diary from './diary.mjs'
@@ -79,7 +79,7 @@ if(req.method==='GET'&&clips.has(req.url)){
 }
 if(req.url==='/'){res.writeHead(200,{'Content-Type':'text/html;charset=utf-8','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer','Cache-Control':'no-store'});return res.end(page)}
 if(req.url==='/events')return send(200,{events:cloud.events(),blocked:cloud.blocked()})
-if(req.url==='/status')return send(200,{ready,engines,blocked:cloud.blocked(),qwenVoice:qwenReady})
+if(req.url==='/status')return send(200,{ready,engines,blocked:cloud.blocked(),qwenVoice:qwenReady,edgeEnglish:edgeEnglishReady})
 
 const isSameOriginJson=req.method==='POST'&&req.headers.origin==='http://'+host&&req.headers['content-type']==='application/json'
 
@@ -176,8 +176,8 @@ if(req.url!=='/voice'&&!ready)return send(503,{})
 const controller=new AbortController()
 res.on('close',()=>{if(!res.writableEnded)controller.abort()})
 if(req.url==='/voice'){
- const {wav,engine}=await renderVoiceWithMeta(data,controller.signal)
- res.writeHead(200,{'Content-Type':'audio/wav','Cache-Control':'no-store','X-Voice-Engine':engine})
+ const {wav,engine,mime}=await renderVoiceWithMeta(data,controller.signal)
+ res.writeHead(200,{'Content-Type':mime||'audio/wav','Cache-Control':'no-store','X-Voice-Engine':engine})
  return res.end(wav)
 }
 data.useMemory=data.useMemory===true&&policy.useMemory!==false

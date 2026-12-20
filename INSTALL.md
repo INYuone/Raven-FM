@@ -31,7 +31,7 @@ cp -n profile.example.md profile.md
 基础版开箱即能听歌、用「暮湾联票」撕待办；装上 AI 与本机语音后才能体验完整的 Kuro 串场、聊天和有声播报。**AI 助手应先探测环境，再主动询问使用者是否一起安装：**
 
 ### A. 本机 Qwen 语音（仅 Apple Silicon Mac，需 Python 3.11 与约 2 GB 磁盘空间）
-中文 Serena 与英文 Aiden 共用 `.qwen-model` 中的 MLX 模型。没有安装时，Kuro 台词会自动以文字气泡显示，不影响听歌。
+中文 Serena 与英文 Aiden 共用 `.qwen-model` 中的 MLX 模型。没有安装本机 Qwen 时（包括 **Windows / ThinkPad**），英文模式会自动使用免费的 **Edge 神经语音（`en-US-BrianNeural` 沉稳美音）** 并配中文气泡，无需额外安装或显卡；中文模式自动以文字气泡显示，不影响听歌。
 
 ```sh
 python3.11 -m venv .qwen-env

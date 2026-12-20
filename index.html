@@ -2459,6 +2459,7 @@ async function checkKuro(automatic=false){
   if(!res.ok)throw Error()
   const s=await res.json()
   if(kuroCheck!==task)return false
+  if(s.qwenVoice===false&&s.edgeEnglish&&get('speaker',null)===null)$('#speaker').value='qwen:aiden'
   if(s.blocked){restricted=true;$('#playCloud').hidden=true;$('#sync').disabled=true;$('#netAlert').textContent='网易云 -460 · 本次服务已暂停在线请求，可手动选择本地音乐'}
   if(s.engines)for(const option of engine.options||[])option.disabled=s.engines[option.value]===false
   ai.disabled=!s.ready
@@ -3715,7 +3716,7 @@ if(location.protocol==='http:'){
   const guideDlg=$('#guideDlg'),guideShare=$('#guideShareDiary'),guideWeather=$('#guideWeather')
   function refreshGuideStatus(){
    const aiTxt=ai.disabled?'未检测到 AI 引擎（按 INSTALL.md 配置后自动开启）':ai.checked?'AI 主持与聊天已开启':'AI 引擎已就绪（可在设置开启）'
-   const vTxt=$('#voice').checked?'语音播报已开启（未装 Qwen 时自动显示文字）':'语音播报已关闭'
+   const vTxt=$('#voice').checked?'语音播报已开启（无本机 Qwen 时英文自动走 Edge 沉稳美音）':'语音播报已关闭'
    $('#guideReady').textContent=aiTxt+' · '+vTxt
   }
   function openGuide(){

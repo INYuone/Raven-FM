@@ -1,4 +1,9 @@
 # 交接记录 2026-12-16
+## 2026-12-20 · 无本机 Qwen 时自动兜底 Edge 英文神经语音（沉稳美音）
+- 改动：新增零依赖纯 Node.js 模块 `edge-voice.mjs`（支持微软 v2 `Sec-MS-GEC` 校验与 `en-US-BrianNeural`，跨 Mac / Windows 免装 Python 和额外 npm 包）；`voice.mjs` 保持本机 Qwen 绝对优先，仅在无本机 Qwen 且文本为英文时自动回退 Edge 英文语音（中文仍返回 503 仅显示气泡文字，不冲突）；`server.mjs` 透传 `edgeEnglish` 状态与 `audio/mpeg` 响应头；`index.html` 在无本机 Qwen 的新浏览器默认选 English 并更新迎新卡提示；`test-dj.mjs` 补全路由隔离测试，`INSTALL.md` 同步说明。
+- 模拟验收：`npm test` 79 项全部 PASS（exit 0，含 Qwen 优先、无 Qwen 英文走 Edge、无 Qwen 中文保持 503 单测）。
+- 联网验收：独立联网实测 `edge-voice.mjs` 实时合成 `en-US-BrianNeural`（3.03 秒返回 18 KB 有效 MP3）；未在真实 Windows（ThinkPad）浏览器端到端实听。
+
 ## 2026-12-20 · Mac / Windows 独立 App 窗口启动与小黑猫图标
 - 改动：`启动电台.command` 改为检测 Chrome 后优先以 `--app=http://127.0.0.1:8786/#desktop --window-size=940,820` 独立无地址栏窗口启动（未装 Chrome 回退默认浏览器）；新增 Windows 用 `启动电台.bat`（优先 Chrome / Edge 独立 App 窗口）；`index.html` 新增内嵌 SVG 小黑猫电台图标 `<link rel=icon>`；`INSTALL.md` 补齐 macOS / Windows 双平台独立窗口启动与降级说明。
 - 模拟验收：`zsh -n 启动电台.command` 语法通过；`npm test` 79 项全部 PASS（exit 0）。

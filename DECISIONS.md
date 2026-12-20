@@ -1,4 +1,8 @@
 # 当前决策
+## 2026-12-20 · 无本机 Qwen 时仅对英文启用零依赖 Edge 神经语音兜底
+- 通过纯 Node.js 模块 `edge-voice.mjs`（`en-US-BrianNeural` 沉稳美音）为未安装本机 Qwen 的设备（如 ThinkPad / Windows）提供开箱即用的英文语音兜底，零新增 npm 依赖、无需 Python。
+- 装有本机 Qwen 的 Mac 始终 100% 优先使用 Qwen；无 Qwen 时仅英文走 Edge，中文保持纯文字气泡不打架，新浏览器默认选中 English（配中文翻译气泡）。
+
 ## 2026-12-20 · 暮湾联票接入 Kuro 日记（隐私与撤销边界）
 - `diary.mjs` 新增 `todo` 类型（`完成待办：…`，120 字上限），仅在联票过 4 秒撤销期正式提交（`onTear`）时通过 `/diary` 写入 `.radio-diary.jsonl`，撤销「粘回」不写入；严格复用现有 `safe()`/`safeText()` 敏感词过滤、记忆总开关和日记共享开关，开启共享时自动供 Kuro 聊天、串场与观察反思参考。
 

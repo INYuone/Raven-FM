@@ -5,6 +5,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {createInterface} from 'node:readline'
 import {fileURLToPath} from 'node:url'
+import {synthesizeEdgeEnglish} from './edge-voice.mjs'
 
 const root=fileURLToPath(new URL('.',import.meta.url))
 const qwenPython=join(root,'.qwen-env','bin','python')
@@ -24,6 +25,7 @@ const enSceneTones=new Map([
 
 const ready=model=>existsSync(qwenPython)&&existsSync(join(model,'model.safetensors'))&&existsSync(qwenWorkerScript)
 export const qwenReady=ready(customModel)
+export const edgeEnglishReady=process.env.RADIO_DISABLE_EDGE_VOICE!=='1'
 
 function cleanLine(line){
  // Only send words to the voice model. Keep the original bubble text intact.
@@ -196,6 +198,8 @@ export function shutdownVoice(){
 export function createVoiceRenderer({
  qwenAvailable=()=>qwenReady,
  runQwen=(req,signal)=>defaultWorker.synthesize(req,signal),
+ edgeAvailable=()=>false,
+ runEdge=(text,signal)=>synthesizeEdgeEnglish(text,signal),
  cacheSize=24
 }={}){
  let busy=0
@@ -227,13 +231,23 @@ export function createVoiceRenderer({
   if(busy>=2)throw Object.assign(new Error('voice busy'),{status:409})
   busy++
   try{
-   if(!qwenAvailable(english))throw Error('CustomVoice unavailable')
-   const instruct=english?englishStyle+(tone?', '+tone:'')+'. Read only the written words, in a clear steady voice.':serenaStyle
-   const wav=await runQwen({line:text,language:english?'english':'chinese',instruct,speaker:english?'aiden':'serena',...(english?{}:{seed:chineseSeed})},signal)
-   if(signal?.aborted)throw abortError()
-   const out={wav:checkWav(wav),engine:'qwen'}
-   cacheSet(cacheKey,out)
-   return out
+   if(qwenAvailable(english)){
+    const instruct=english?englishStyle+(tone?', '+tone:'')+'. Read only the written words, in a clear steady voice.':serenaStyle
+    const wav=await runQwen({line:text,language:english?'english':'chinese',instruct,speaker:english?'aiden':'serena',...(english?{}:{seed:chineseSeed})},signal)
+    if(signal?.aborted)throw abortError()
+    const out={wav:checkWav(wav),engine:'qwen',mime:'audio/wav'}
+    cacheSet(cacheKey,out)
+    return out
+   }
+   if(english&&edgeAvailable()){
+    const mp3=await runEdge(text,signal)
+    if(signal?.aborted)throw abortError()
+    if(!Buffer.isBuffer(mp3)||mp3.length<128)throw new Error('invalid edge audio')
+    const out={wav:mp3,engine:'edge',mime:'audio/mpeg'}
+    cacheSet(cacheKey,out)
+    return out
+   }
+   throw Error('CustomVoice unavailable')
   }catch(err){
    if(isAbort(err,signal))throw err
    throw Object.assign(err,{status:503})
@@ -247,6 +261,6 @@ export function createVoiceRenderer({
  return {renderVoice,renderVoiceWithMeta}
 }
 
-const defaultRenderer=createVoiceRenderer()
+const defaultRenderer=createVoiceRenderer({edgeAvailable:()=>edgeEnglishReady})
 export const renderVoice=defaultRenderer.renderVoice
 export const renderVoiceWithMeta=defaultRenderer.renderVoiceWithMeta
