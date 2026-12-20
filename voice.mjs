@@ -24,7 +24,7 @@ const enSceneTones=new Map([
 ])
 
 const ready=model=>existsSync(qwenPython)&&existsSync(join(model,'model.safetensors'))&&existsSync(qwenWorkerScript)
-export const qwenReady=ready(customModel)
+export const qwenReady=process.env.RADIO_NO_QWEN!=='1'&&ready(customModel)
 export const edgeEnglishReady=process.env.RADIO_DISABLE_EDGE_VOICE!=='1'
 
 function cleanLine(line){
