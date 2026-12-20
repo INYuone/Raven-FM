@@ -1,34 +1,64 @@
-# 给安装 Agent 的 Raven FM 3.0 安装说明
+# Raven FM 4.2.0 安装指引（面向 AI 助手与本机首次安装）
 
-在 macOS 上使用 Git、Node.js 24 和 npm。让使用者本人完成私有仓库授权，并提供仓库地址。以下命令在终端运行，使用全新目录。
+支持 **macOS** 与 **Windows**，需安装 Git、Node.js 22/24 和 npm。如果由 AI 助手代为安装，请按顺序执行，涉及账号登录与隐私授权时必须交由使用者本人确认。
+
+## 1. 克隆并安装基础依赖
+
+让使用者提供私有仓库地址并在全新目录执行：
 
 ```sh
 git clone "$REPO_URL" Raven-FM
 cd Raven-FM
 node -v
 npm ci
-npm start
 ```
 
-浏览器打开 http://127.0.0.1:8786 。默认无需登录，使用本地主持和 macOS say。点开聊天可回答三问或回复“跳过”。可导入本地歌曲，点播放验证进度，浏览器阻止自动播放时手动点击。修改 profile.md 后重启服务。终端按 Ctrl+C 停止。
+## 2. 生成个人档案（推荐立刻完成）
 
-## 可选组件
+项目默认不包含私人档案，请从模板复制一份（`profile.md` 已在 `.gitignore` 中，不会入库）：
 
-- Apple Silicon 本机 Qwen 语音需要 Python 3.11 和模型下载空间。在项目根目录执行以下命令，然后重启并在语音设置中试听。
+```sh
+cp -n profile.example.md profile.md
+```
+
+**AI 助手请顺手向使用者问 3 句**，填入 `profile.md`（填写后重启服务生效）：
+1. 希望 Kuro 怎么称呼你？
+2. 你所在的城市（用于可选的真实天气与画布雨雪）？
+3. 平时爱听什么风格/歌手，以及常在什么时段听歌？
+
+## 3. 检查并询问是否安装可选增强（AI 主持 + 本机语音）
+
+基础版开箱即能听歌、用「暮湾联票」撕待办；装上 AI 与本机语音后才能体验完整的 Kuro 串场、聊天和有声播报。**AI 助手应先探测环境，再主动询问使用者是否一起安装：**
+
+### A. 本机 Qwen 语音（仅 Apple Silicon Mac，需 Python 3.11 与约 2 GB 磁盘空间）
+中文 Serena 与英文 Aiden 共用 `.qwen-model` 中的 MLX 模型。没有安装时，Kuro 台词会自动以文字气泡显示，不影响听歌。
+
 ```sh
 python3.11 -m venv .qwen-env
 .qwen-env/bin/python -m pip install mlx-audio==0.6.10
 .qwen-env/bin/python -c "from huggingface_hub import snapshot_download; snapshot_download('mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-4bit',local_dir='.qwen-model')"
 ```
-- AI 主持使用 WorkBuddy。仅复制版本清单，然后由用户本人在终端运行登录脚本。重启后在设置启用 AI。档案摘要和启用的记忆会提供给所选模型。
+
+### B. AI 主持与聊天引擎（Codex / WorkBuddy / 自动切换）
+- 若本机已安装并登录 **Codex CLI**，启动电台后会自动识别并默认开启 AI、主持与语音开关，无需额外配置。
+- 若需使用 **WorkBuddy**，仅复制版本清单并安装依赖，再由**使用者本人**在终端完成扫码登录：
+
 ```sh
 mkdir -p .buddy-cli
 cp cli-manifest/package*.json .buddy-cli/
 npm ci --prefix .buddy-cli --ignore-scripts
 zsh '登录 WorkBuddy.command'
 ```
-- 网易云由用户本人在设置中扫码并确认。不要代登录、读取或转发凭据。
-- 不提交或分享 profile.md、.radio-*、日志、个人音乐、模型或任何登录目录。不要上传用户工作区。
 
-## 4.1.4 本机语音
-中文 Serena 与英文 Aiden 共用 .qwen-model 中的 MLX Qwen3-TTS-12Hz-1.7B-CustomVoice-4bit。安装后重启电台服务。
+## 4. 启动电台（独立 App 窗口）并完成首次引导
+
+- **macOS**：双击「`启动电台.command`」（优先以 Chrome 独立无地址栏 App 窗口打开，自动支持「迷你 ↘」缩成 `360×300` 桌面小挂件；未装 Chrome 时回退默认浏览器）。
+- **Windows（如 ThinkPad）**：双击「`启动电台.bat`」（优先以 Chrome / Edge 独立 App 窗口打开，同样支持迷你小挂件）。注：Windows 不支持 Apple Silicon 专属的本机 Qwen 语音和 macOS 钥匙串持久化，会自动降级为文字气泡 + 本次登录有效，其余功能全部完整可用。
+- 如在终端手动启动，可运行 `npm start` 后打开 `http://127.0.0.1:8786`（终端按 `Ctrl+C` 停止）；想固定到程序坞/任务栏，可在 Chrome/Edge 菜单选择「将页面作为应用安装」或「创建快捷方式（勾选作为窗口打开）」。
+- **首次打开会弹出 3 步迎新卡**：可直接一键去**网易云扫码登录**、导入歌单或本地音频，并按个人意愿勾选「允许 Kuro 阅读日记与待办」和「真实天气」。
+- 网易云登录必须由使用者本人在设置中扫码确认，切勿代登录、读取或转发凭据。
+- 日常使用提示：点画布上的 Kuro 摸头/聊天；点右上角「联票」或暮湾墙上的 `FM` 出票机写待办、向右撕纸；点「迷你 ↘」缩成桌面小挂件。
+
+## 5. 隐私与后续更新
+- 切勿提交或分享 `profile.md`、`kuro-knows.md`、`.radio-*`、日志、个人音乐、模型或登录目录。
+- 后续版本更新只需运行 `git pull && npm ci` 并重启服务，不会覆盖本地档案与听歌日记。

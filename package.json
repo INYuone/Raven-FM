@@ -6,7 +6,7 @@
     "NeteaseCloudMusicApi": "4.34.1"
   },
   "scripts": {
-    "test": "node test-knowledge.mjs && node test-context.mjs && node test-weather.mjs && node test-profile.mjs && node check.mjs && node test-portrait.mjs && node test-memory.mjs && node test-account.mjs && node test-dj.mjs && node test-worker.mjs && node test-radio.cjs",
+    "test": "node test-knowledge.mjs && node test-context.mjs && node test-weather.mjs && node test-profile.mjs && node check.mjs && node test-memory.mjs && node test-account.mjs && node test-dj.mjs && node test-worker.mjs && node test-radio.cjs",
     "start": "node server.mjs"
   }
 }

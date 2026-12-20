@@ -1,4 +1,4 @@
-import {execFile,spawn} from 'node:child_process'
+import {spawn} from 'node:child_process'
 import {existsSync} from 'node:fs'
 import {mkdtemp,readFile,rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
@@ -11,7 +11,8 @@ const qwenPython=join(root,'.qwen-env','bin','python')
 const qwenWorkerScript=join(root,'qwen-tts-worker.py')
 
 const customModel=join(root,'.qwen-model')
-const serenaStyle='用日常聊天的正常语速，连贯地说完，声音干脆利落。'
+const serenaStyle='用标准普通话，自然、连贯地说，语速平稳适中，声音干脆清晰。'
+const chineseSeed=42
 const englishStyle='Speak naturally and warmly like a friendly private FM radio host'
 const enSceneTones=new Map([
  ['黄昏','with a warm golden-hour sunset mood'],
@@ -20,7 +21,6 @@ const enSceneTones=new Map([
  ['雨天','with a cozy, soft rainy-night intimacy'],
  ['雪天','with a quiet, warm winter fireside feel']
 ])
-const sayVoices=new Map([['samantha','Samantha']])
 
 const ready=model=>existsSync(qwenPython)&&existsSync(join(model,'model.safetensors'))&&existsSync(qwenWorkerScript)
 export const qwenReady=ready(customModel)
@@ -44,22 +44,6 @@ function abortError(){
 function checkWav(wav){
  if(!Buffer.isBuffer(wav)||wav.length<128||wav.toString('ascii',0,4)!=='RIFF')throw new Error('invalid wav')
  return wav
-}
-
-async function runMacSay({line,voice,rate},signal){
- let dir
- try{
-  dir=await mkdtemp(join(tmpdir(),'raven-voice-'))
-  const out=join(dir,'clip.wav')
-  await new Promise((resolve,reject)=>{
-   const child=execFile('/usr/bin/say',['-v',sayVoices.get(voice),'-r',String(rate),'-o',out,'--file-format=WAVE','--data-format=LEI16@22050'],{signal,timeout:5000},err=>err?reject(err):resolve())
-   child.stdin.on('error',reject)
-   child.stdin.end(line)
-  })
-  return checkWav(await readFile(out))
- }finally{
-  if(dir)await rm(dir,{recursive:true,force:true})
- }
 }
 
 class QwenWorker{
@@ -145,7 +129,7 @@ class QwenWorker{
   })
   return this.readyPromise
  }
- async synthesize({line,language,instruct,speaker},signal){
+ async synthesize({line,language,instruct,speaker,seed},signal){
   if(signal?.aborted)throw abortError()
   let abortReject=null
   const aborted=signal?new Promise((_,reject)=>{
@@ -176,7 +160,9 @@ class QwenWorker{
       reject:e=>{clearTimeout(timer);reject(e)}
      }
      try{
-      this.proc.stdin.write(JSON.stringify({id,text:line,language,instruct,speaker,output:out})+'\n')
+      const request={id,text:line,language,instruct,speaker,output:out}
+      if(seed!==undefined)request.seed=seed
+      this.proc.stdin.write(JSON.stringify(request)+'\n')
      }catch(err){
       clearTimeout(timer)
       this.pending=null
@@ -210,7 +196,6 @@ export function shutdownVoice(){
 export function createVoiceRenderer({
  qwenAvailable=()=>qwenReady,
  runQwen=(req,signal)=>defaultWorker.synthesize(req,signal),
- runSay=runMacSay,
  cacheSize=24
 }={}){
  let busy=0
@@ -230,7 +215,6 @@ export function createVoiceRenderer({
  async function renderVoiceWithMeta({line,voice,scene},signal){
   if(voice==='qwen:grain')voice='qwen:aiden'
   if(voice==='qwen:kuro')voice='qwen:serena'
-  const rate=190
   if(typeof line!=='string'||!line.trim()||line.length>260||!["qwen:serena","qwen:aiden"].includes(voice))
    throw Object.assign(new Error('invalid voice input'),{status:400})
   const text=cleanLine(line)
@@ -243,22 +227,16 @@ export function createVoiceRenderer({
   if(busy>=2)throw Object.assign(new Error('voice busy'),{status:409})
   busy++
   try{
-   if(qwenAvailable(english)){
-    try{
-     const instruct=english?englishStyle+(tone?', '+tone:'')+'. Read only the written words, in a clear steady voice.':serenaStyle
-     const wav=await runQwen({line:text,language:english?'english':'chinese',instruct,speaker:english?'aiden':'serena'},signal)
-     if(signal?.aborted)throw abortError()
-     const out={wav:checkWav(wav),engine:'qwen'}
-     cacheSet(cacheKey,out)
-     return out
-    }catch(err){
-     if(isAbort(err,signal))throw err
-     if(!english)throw Object.assign(err,{status:503})
-    }
-   }
-   if(!english)throw Object.assign(Error('CustomVoice unavailable'),{status:503})
-   const wav=await runSay({line:text,voice:'samantha',rate},signal)
-   return {wav:checkWav(wav),engine:'say-fallback'}
+   if(!qwenAvailable(english))throw Error('CustomVoice unavailable')
+   const instruct=english?englishStyle+(tone?', '+tone:'')+'. Read only the written words, in a clear steady voice.':serenaStyle
+   const wav=await runQwen({line:text,language:english?'english':'chinese',instruct,speaker:english?'aiden':'serena',...(english?{}:{seed:chineseSeed})},signal)
+   if(signal?.aborted)throw abortError()
+   const out={wav:checkWav(wav),engine:'qwen'}
+   cacheSet(cacheKey,out)
+   return out
+  }catch(err){
+   if(isAbort(err,signal))throw err
+   throw Object.assign(err,{status:503})
   }finally{
    busy--
   }

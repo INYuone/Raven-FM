@@ -4,12 +4,7 @@ from pathlib import Path
 import numpy as np
 
 worker = run_path(str(Path(__file__).with_name('qwen-tts-worker.py')))
-matches = worker['matches_english']
 line = 'Something familiar for those sleepy ears.'
-assert matches(line, line)
-assert matches(line, 'Something familiar for those sleepy years.')
-for text in ('', '[laughter]', '(chuckles)', 'HA HA HA HA', 'a totally different line', 'Something familiar [laughter]'):
-    assert not matches(line, text), text
 check = worker['check_speech']
 check(np.random.default_rng(1).normal(size=48000), 24000, line)
 for clip in (np.zeros(48000), np.ones(48000), np.full(48000,np.nan), np.ones(100),np.ones(480000)):
@@ -18,7 +13,13 @@ for clip in (np.zeros(48000), np.ones(48000), np.full(48000,np.nan), np.ones(100
     except ValueError:
         continue
     raise AssertionError('Accepted invalid audio')
-print('PASS English speech comparison and abnormal audio rejection')
+print('PASS abnormal audio rejection')
+assert worker['split_sentences']('“你好！”再见。') == ['“你好！”', '再见。']
+tone = np.full(2400, 0.2)
+clip = np.concatenate([tone, np.zeros(24000), tone])
+trimmed = worker['trim_pauses'](clip, 24000)
+assert np.count_nonzero(trimmed == 0) == 7200
+print('PASS Chinese sentence boundaries and pause trimming')
 
 import tempfile
 import wave

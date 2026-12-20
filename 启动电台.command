@@ -13,4 +13,14 @@ node server.mjs &
 pid=$!
 trap 'kill "$pid" 2>/dev/null' EXIT
 sleep 1
-if kill -0 "$pid" 2>/dev/null; then open http://127.0.0.1:8786; wait "$pid"; else echo '启动失败，请检查旧版电台是否已关闭'; exit 1; fi
+if kill -0 "$pid" 2>/dev/null; then
+ if [[ -d "/Applications/Google Chrome.app" ]]; then
+  open -na "Google Chrome" --args --app="http://127.0.0.1:8786/#desktop" --window-size=940,820
+ else
+  open http://127.0.0.1:8786
+ fi
+ wait "$pid"
+else
+ echo '启动失败，请检查旧版电台是否已关闭'
+ exit 1
+fi

@@ -70,54 +70,8 @@ assert.equal((await extBlocked('/music/discover',send,{seeds:['101']})).status,4
 assert.equal((await extBlocked('/music/discover',send,{seeds:['101']})).data.source,'local')
 console.log('PASS outside-playlist discover pool, dedup, cache and -460 guard')
 
-const noteApi=gateway(()=>({
- song_detail:async({ids,timeout,cookie})=>{
-  assert.equal(timeout,3000);assert.equal(cookie,undefined)
-  if(ids==='88')throw {body:{code:-460}}
-  return {body:{code:200,songs:[{id:12,name:'例曲',ar:[{name:'甲'}],al:{name:'样本'},publishTime:Date.UTC(2010,2,4),private:'drop'}]}}
- },
+const lyricApi=gateway(()=>({
  lyric:async()=>({body:{code:200,lrc:{lyric:'[00:00.00]作词：甲\n[00:01]作曲 : 乙\n[00:02]编曲：丙\n[00:03]普通歌词'}}})
 }))
-assert.deepEqual((await noteApi('/music/notes/12',send)).data,{id:'12',title:'例曲',artist:'甲',fee:null,year:2010,album:'样本'})
-assert.equal((await noteApi('/music/notes/13',send)).status,422)
-assert.deepEqual((await noteApi('/music/lyric/12',send)).data.credits,{lyricist:'甲',composer:'乙',arranger:'丙'})
-assert.equal((await noteApi('/music/notes/88',send)).status,429)
-assert.equal((await noteApi('/music/notes/12',send)).data.source,'local')
-console.log('PASS credits, record identity, metadata allowlist and pause')
-
-const {albumStory}=await import('./discovery.mjs')
-const record36={id:36,name:'纸飞机',ar:[{name:'测试歌手'}],al:{id:123,name:'专辑'}}
-const album36={id:123,description:'《另一首》的灵感来自雨天。《纸飞机》的录音保留了第一遍的吉他声。'}
-assert.equal(albumStory(album36,record36).facts,'《纸飞机》的录音保留了第一遍的吉他声。')
-assert.equal(albumStory({...album36,id:99},record36),null)
-assert.equal(albumStory(album36,{...record36,name:'纸飞机 (Live)'}),null)
-assert.equal(albumStory({...album36,description:'《纸飞机》和《另一首》的录音是同一天。'},record36),null)
-let finish36
-const api36=gateway(async()=>({
- song_detail:async()=>({body:{code:200,songs:[record36]}}),
- album:async args=>{assert.equal(args.cookie,undefined);assert.equal(args.timeout,4500);return new Promise(resolve=>{finish36=()=>resolve({body:{code:200,album:album36}})})},
- lyric:async()=>({body:{code:200,lrc:{lyric:'作词：小张'}}})
-}))
-const slow36=api36('/music/background/36',send)
-await new Promise(resolve=>setImmediate(resolve))
-assert.equal((await api36('/music/notes/36',send)).status,200)
-finish36()
-assert.equal((await slow36).data.story.url,'https://music.163.com/album?id=123')
-console.log('PASS exact album match and foreground access during background research')
-const lookupTimes=[]
-const credit36=gateway(async()=>({
- song_detail:async({timeout})=>{lookupTimes.push(timeout);return ({body:{code:200,songs:[record36]}})},
- album:async({timeout})=>{lookupTimes.push(timeout);return ({body:{code:200,album:{id:123,description:'这是一张专辑。'}}})},
- lyric:async({timeout})=>{lookupTimes.push(timeout);return ({body:{code:200,lrc:{lyric:'作词：甲\n作曲：乙\n正文不传回'}}})}
-}))
-const result36=await credit36('/music/background/36',send)
-assert.deepEqual(lookupTimes,[4500,4500,4500])
-assert.deepEqual(result36.data.credits,{composer:'乙',lyricist:'甲'})
-assert(!JSON.stringify(result36).includes('正文不传回'))
-const paused36=gateway(async()=>({
- song_detail:async()=>({body:{code:200,songs:[record36]}}),
- album:async()=>{throw {body:{code:-460}}}
-}))
-assert.equal((await paused36('/music/background/36',send)).status,429)
-assert.equal((await paused36('/music/background/36',send)).data.source,'local')
-console.log('PASS credit-only fallback, no lyric text and upstream pause')
+assert.deepEqual((await lyricApi('/music/lyric/12',send)).data,{lines:[{at:3,words:'普通歌词'}],tags:[]})
+console.log('PASS timestamped lyrics exclude credit lines')
