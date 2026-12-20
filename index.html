@@ -1794,6 +1794,7 @@ for(let [key,d] of [['vol',65],['voice',true],['chatVoice',true],['autoOnAir',fa
  el.oninput=()=>{
   if(key==='level'||key==='bed')$(key==='level'?'#djPercent':'#bedPercent').textContent=el.value+'%'
   if(key==='vol')return syncVol(el.value)
+  if(key==='level')mix()
   save(key==='level'?'djLevelV2':key,el[prop])
   if(['gptOpening','voice','speaker'].includes(key)){cancelHost();interruptKuro();hideHostBubble();paintHost();prefetchNext()}
   if(!$('#catEnabled').checked)silenceCat()
@@ -1823,9 +1824,13 @@ function connectDj(job){
   })
   const shape=djContext.createWaveShaper()
   shape.curve=djCurve
+  const gain=djContext.createGain()
+  gain.gain.value=0
+  gain.connect(shape)
   shape.connect(djContext.destination)
   job.sourceNode=djContext.createMediaElementSource(job.clip)
-  job.sourceNode.connect(shape)
+  job.sourceNode.connect(gain)
+  job.djGain=gain
   job.shape=shape
  }catch{}
 }
@@ -1845,8 +1850,22 @@ function mix(now=performance.now()){
  const eased=progress*progress*(3-2*progress)
  duck=progress===1?target:gainRamp.from+(target-gainRamp.from)*eased
  a.volume=Math.min(1,vol*fade*duck)
- const djVolume=vol*Number($('#level').value)/40
- if(intro?.clip)intro.clip.volume=intro.shape?djVolume/2.5:Math.min(1,djVolume)
+ // Keep unity at 40%. Below it give quiet speech a wider control range.
+ const level=Math.max(0,Math.min(100,Number($('#level').value)||0))
+ const djVolume=level<40?vol*Math.pow(level/40,1.44):vol*level/40
+ if(intro?.clip){
+  if(intro.djGain){
+   const value=djVolume/2.5
+   if(intro.lastDjGain!==value){
+    const g=intro.djGain.gain
+    if(value===0||intro.lastDjGain==null){
+     g.cancelScheduledValues(djContext.currentTime)
+     g.setValueAtTime(value,djContext.currentTime)
+    }else g.setTargetAtTime(value,djContext.currentTime,.009)
+    intro.lastDjGain=value
+   }
+  }else intro.clip.volume=Math.min(1,djVolume)
+ }
 }
 setInterval(()=>{if(!a.paused||intro||duck<1)mix()},60)
 function stopIntro(msg='',outcome='cancelled'){
@@ -1858,7 +1877,7 @@ function stopIntro(msg='',outcome='cancelled'){
  if(message?.text===(job.display||job.line)&&!job.chat){message=null;bubble.hidden=true}
  clearTimeout(job.timer)
  job.controller.abort()
- job.sourceNode?.disconnect();job.shape?.disconnect()
+ job.sourceNode?.disconnect();job.djGain?.disconnect();job.shape?.disconnect()
  if(job.clip){job.clip.onended=null;job.clip.onerror=null;job.clip.pause();job.clip.removeAttribute?.('src')}
  if(job.url)URL.revokeObjectURL(job.url)
  $('#skipDJ').hidden=true
