@@ -4,22 +4,23 @@
 
 ## 1. 克隆并安装基础依赖
 
-让使用者提供私有仓库地址并在全新目录执行：
+在全新目录执行以下命令。macOS 和 Windows 步骤相同。
 
 ```sh
-git clone "$REPO_URL" Raven-FM
+git clone https://github.com/INYuone/Raven-FM.git Raven-FM
 cd Raven-FM
 node -v
 npm ci
+npm run setup
 ```
 
-## 2. 生成个人档案（推荐立刻完成）
+## 2. 初始化档案与小黑猫图标
 
-项目默认不包含私人档案，请从模板复制一份（`profile.md` 已在 `.gitignore` 中，不会入库）：
+上面的 `npm run setup` 检查 Node.js 版本，从 `profile.example.md` 生成 `profile.md`，保留已有档案，并创建 Raven FM 入口。
 
-```sh
-cp -n profile.example.md profile.md
-```
+- macOS 优先安装到「应用程序」，无权限时依次尝试个人「应用程序」和桌面。
+- Windows 在桌面生成快捷方式。若 PowerShell 或 Windows Script Host 受限，可用 `启动电台.bat`。
+- 移动项目或更换 Node.js 路径后，在项目目录重新运行 `npm run setup`。
 
 **安装时由 AI 助手一次问完，允许跳过。Kuro 和 Mochi 共用这份档案。**
 
@@ -56,9 +57,11 @@ zsh '登录 WorkBuddy.command'
 
 ## 4. 启动电台（独立 App 窗口）并完成首次引导
 
-- **macOS**：双击「`启动电台.command`」（优先以 Chrome 独立无地址栏 App 窗口打开，自动支持「迷你 ↘」缩成 `360×300` 桌面小挂件；未装 Chrome 时回退默认浏览器）。
-- **Windows（如 ThinkPad）**：双击「`启动电台.bat`」（优先以 Chrome / Edge 独立 App 窗口打开，同样支持迷你小挂件）。注：Windows 不支持 Apple Silicon 专属的本机 Qwen 语音和 macOS 钥匙串持久化，会自动降级为文字气泡 + 本次登录有效，其余功能全部完整可用。
-- 如在终端手动启动，可运行 `npm start` 后打开 `http://127.0.0.1:8786`（终端按 `Ctrl+C` 停止）；想固定到程序坞/任务栏，可在 Chrome/Edge 菜单选择「将页面作为应用安装」或「创建快捷方式（勾选作为窗口打开）」。
+- 双击小黑猫 **Raven FM** 图标。启动器先探测本机服务，已运行时直接打开窗口。首次启动或停服后重新启动会尝试快进更新，必要时安装依赖。服务在后台运行，不弹终端，日志在项目目录的 `.radio-server.log`。
+- 优先以 Chrome 或 Edge 独立窗口打开，支持迷你挂件。没有这两款浏览器时使用默认浏览器。
+- 关闭窗口后服务继续运行。要彻底停止，请进入「设置 → 私人定制 → 停止后台电台服务」并确认。再次双击图标即可重启。不会设置开机自启。
+- 也可双击 macOS 的 `启动电台.command` 或 Windows 的 `启动电台.bat`，脚本可能短暂显示终端。Windows 不支持本机 Qwen 和 macOS 钥匙串。
+- 手动前台运行可用 `npm start`，打开 `http://127.0.0.1:8786`，按 `Ctrl+C` 停止。
 - **首次打开会弹出 3 步迎新卡**：可直接一键去**网易云扫码登录**、导入歌单或本地音频，并按个人意愿勾选「允许 DJ 阅读日记与待办」和「真实天气」。
 - 网易云登录必须由使用者本人在设置中扫码确认，切勿代登录、读取或转发凭据。
 - 扫码或恢复登录后，在「网易云歌单」选择自建或收藏的歌单。点「刷新歌单列表」获取新增歌单，点「更新此歌单」获取最新曲目。升级后旧版无账号标记的缓存会保留但不再加载，手动导入的公开歌单需重新添加。

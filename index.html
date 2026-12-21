@@ -519,7 +519,7 @@ body.mini{padding:0;min-height:100svh}
    <div class=group>
     <b>手动编辑档案</b>
     <p>自述可直接在上方编辑保存，无需重启。称呼和城市请在 profile.md 中修改，保存后重启电台。</p>
-    <div class=row><button id=reopenGuide type=button class=ghost>重新查看新手引导</button></div>
+    <div class=row><button id=reopenGuide type=button class=ghost>重新查看新手引导</button><button id=stopServer type=button class=ghost>停止后台电台服务</button></div>
    </div>
    <div class=group>
    </div>
@@ -4079,6 +4079,13 @@ if(location.protocol==='http:'){
   }
   function closeGuide(){save('guideSeen',true);if(guideDlg.open)guideDlg.close()}
   $('#guideClose').onclick=$('#guideDone').onclick=closeGuide
+  $('#stopServer').onclick=async()=>{
+   if(!confirm('停止后台电台服务？停止后再次点击 Raven FM 图标即可重新启动（有新版时会自动拉取更新）。'))return
+   try{
+    if(!(await privatePost('/server/stop',{})).ok)throw Error()
+    alert('后台服务已停止，可关闭窗口；下次点击 Raven FM 图标即可重新启动。')
+   }catch{alert('未能确认服务已停止，请检查后台服务状态。')}
+  }
   $('#reopenGuide').onclick=()=>{settingsHub.close();openGuide()}
   $('#guideQR').onclick=()=>{closeGuide();openSettings('account');if(!$('#makeQR').hidden)$('#makeQR').click()}
   $('#guideCloud').onclick=()=>{closeGuide();openMusic('cloud')}

@@ -98,8 +98,10 @@ async function reflectNow(force=false,library=librarySeed){
  task.cancel=()=>controller.abort()
  return task
 }
-setTimeout(()=>reflectNow().catch(()=>{}),30000).unref()
-http.createServer(async(req,res)=>{
+const firstReflection=setTimeout(()=>reflectNow().catch(()=>{}),30000).unref()
+const ticks=new Set()
+let stopping=false
+const server=http.createServer(async(req,res)=>{
 function send(status,data){res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data))}
 if(req.headers.host!==host)return send(403,{})
 if(req.method==='GET'&&clips.has(req.url)){
@@ -113,6 +115,13 @@ if(req.url==='/status')return send(200,{update:updateInfo,updatePending,ready,en
 
 const isSameOriginJson=req.method==='POST'&&req.headers.origin==='http://'+host&&req.headers['content-type']==='application/json'
 
+if(req.url==='/server/stop'){
+ if(!isSameOriginJson)return send(403,{})
+ send(200,{ok:true})
+ if(!stopping)setTimeout(stopServer,150)
+ stopping=true
+ return
+}
 if(req.url==='/knows'&&req.method==='GET'){
  try{return send(200,knowledgeView())}catch{return send(500,{})}
 }
@@ -159,7 +168,8 @@ if(req.url==='/radio/live'&&isSameOriginJson){
  res.writeHead(200,{'Content-Type':'text/plain','Cache-Control':'no-store'})
  res.write('open\n')
  const tick=setInterval(()=>res.write('\n'),30000)
- res.once('close',()=>{clearInterval(tick);release()})
+ ticks.add(tick)
+ res.once('close',()=>{ticks.delete(tick);clearInterval(tick);release()})
  return
 }
 if(req.url==='/memory/clear'&&isSameOriginJson){
@@ -247,4 +257,14 @@ if(req.url==='/host'){
  if(process.env.RADIO_NO_UPDATE_CHECK!=='1')void checkUpdate()
  if(process.env.RADIO_NO_WARMUP!=='1')warmupVoice()
 })
-for(const sig of ['SIGINT','SIGTERM'])process.on(sig,()=>{shutdownRadio();shutdownVoice();process.exit(0)})
+function stopServer(){
+ clearTimeout(firstReflection)
+ clearTimeout(retry)
+ for(const tick of ticks)clearInterval(tick)
+ shutdownRadio()
+ shutdownVoice()
+ server.close(()=>process.exit(0))
+ server.closeAllConnections()
+ setTimeout(()=>process.exit(0),1000).unref()
+}
+for(const sig of ['SIGINT','SIGTERM'])process.on(sig,stopServer)
