@@ -1,4 +1,15 @@
 # Raven FM 变更记录
+- 2026-12-21 私人定制支持直接保存自述。两位 DJ 共用观察，日记共享开启时可参考脱敏歌单统计。
+- 2026-12-21 每日首次播放暮湾 FM 时按时段、星期和可用天气问候，当前 DJ 报台名。
+- 2026-12-21 移除聊天卡片旁的换班按钮，保留聊天窗口顶部的换班按钮。
+- 2026-12-21 Mochi 打招呼音效替换为自选可爱短促奶狗声（`mochi-bark.wav`），移除 `mochi-happy.wav` 恢复最初轻快 Web Audio 合成摸头哼唧（`index.html`、`test-radio.cjs`）。
+- 2026-12-21 为 Mochi 补齐真实小狗打招呼与摸头录音（`mochi-bark.wav`、`mochi-happy.wav`，取自 Wikimedia Commons CC BY-SA 4.0 `Perro feliz.ogg`，并在设置页补齐开源署名，`server.mjs`、`index.html`、`test-radio.cjs`）。
+- 2026-12-21 为 Mochi 新增 5 条本机 Qwen 预录英文切歌语音（`skip-mochi-en/1..5.wav`、`server.mjs`、`index.html`、`test-radio.cjs`），替换 5 句阳光小狗切歌台词并在英文切歌时零延迟直播。
+- 2026-12-21 补齐多 DJ 方向 B 接班记忆、昨日/今日待办完整联动与折中版更新系统（`memory.mjs`、`context.mjs`、`dj.mjs`、`diary.mjs`、`knows.mjs`、`voice.mjs`、`edge-voice.mjs`、`server.mjs`、`index.html`、`启动电台.command`、`启动电台.bat`、`UPDATE.md` 及对应单测）：全电台共用对话并标明说话角色自然接班、近 48 小时已完成待办防挤出 + 实时透传未完成 `openTodos`、日记区分 Kuro/Mochi 并为 Mochi 分配 Edge 英文音色 `en-US-AndrewNeural`、后台静默检测新版并由值班 DJ 提醒 + 启动脚本安全自动更新。
+- 2026-12-21 接入 4 步定稿的 Mochi 柯基全套像素动画（`index.html`、`test-radio.cjs`）：收至与 Kuro 协调的 `26×26` 比例（闭嘴 `ω` 微笑/张嘴/开心/眨眼/DJ 耳机 + 明黄领结）、`30×25` 侧面 4 帧交替迈步走路动画、`28×17` 侧面吐司趴睡与 `30×30` 狗耳透明头盔白色宇航服。
+- 2026-12-21 重绘 Mochi 为拼豆风 `40×42` 暖橘大立耳柯基（平时柴犬 `ω` 闭嘴微笑、开心/说话张嘴吐舌、胸前向日葵明黄小领结，含 `#mochiPixels` 头像与五场景/耳机/太空头盔适配），并同步 `dj-mochi.md` 与测试断言。
+- 2026-12-21 Mochi 改为可卡布，更新五景像素形象、头像和双语自述。加入八帧步态、转向和收步动作。
+- 2026-12-21 新增西高地白梗小狗 DJ「Mochi」与一键换班（`dj-mochi.md`、`context.mjs`、`dj.mjs`、`voice.mjs`、`server.mjs`、`index.html`、`test-context.mjs`、`test-dj.mjs`、`test-radio.cjs`）：单人值班持久化切换（换班不断歌、取消旧 DJ 语音与预取）、暖洋洋直球小太阳双语人设、复用 Qwen 通道的独立温暖语气指令与缓存隔离、向日葵暖黄围巾五场景像素形象与头像、Web Audio 合成小狗互动音效（预留 MP3 替换位）、5 条 Mochi 专属切歌短句、共享聊天按消息区分头像，以及暮湾联票 Mochi 气泡与小骨头红章。
 - 2026-12-21 修复网易云登录后仍同步固定歌单的问题。登录后加载本人歌单列表，按需同步曲目，按账号隔离歌单和播放相关缓存。旧版手动添加的公开歌单需要重新导入。
 - 2026-12-20 新增零依赖纯 Node.js Edge 英文神经语音兜底（`edge-voice.mjs`、`voice.mjs`、`server.mjs`、`index.html`、`test-dj.mjs`、`INSTALL.md`）：有本机 Qwen 时仍 100% 优先 Qwen，无本机 Qwen（如 ThinkPad / Windows）时英文自动使用 `en-US-BrianNeural`（沉稳美音）并配中文气泡，中文保持纯文字不打架。
 - 2026-12-20 升级 `启动电台.command` 为优先 Chrome 独立 App 窗口启动，新增 Windows（ThinkPad）一键启动脚本 `启动电台.bat`（Chrome / Edge 独立窗口），为 `index.html` 增加小黑猫收音机 SVG 图标，并在 `INSTALL.md` 补齐双平台独立窗口与降级说明。

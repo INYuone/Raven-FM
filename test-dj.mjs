@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {context,buildChatPrompt,validateChat,buildHostPrompt,validateHost,buddyPrompt,chatSchema,smallSchema} from './dj.mjs'
+import {dailyGreeting,context,buildChatPrompt,validateChat,buildHostPrompt,validateHost,buddyPrompt,chatSchema,smallSchema} from './dj.mjs'
 const requestData={q:'放松',scene:'雨天',hour:19,songs:[['舒缓','敏感曲名']],likes:['不发送'],recent:['不发送']}
 const input=context(requestData)
 assert.deepEqual(input,{lang:'zh',q:'放松',scene:'雨天',hour:19,songs:[{i:0,tags:['舒缓']}]})
@@ -13,6 +13,11 @@ const dialogue={...requestData,q:'第二首再轻快点',reference:['钢琴','�
  {role:'user',text:'挑些配乐',songId:'不发送'},
  {role:'assistant',text:'要舒缓一点吗？',plan:['不发送']}
 ]}
+for(const small of [true,false]){
+ const prompt=buildChatPrompt({...dialogue,history:[{...dialogue.history[1],dj:'mochi'}]},small)
+ assert.match(prompt,/自然接班/)
+ assert.equal(JSON.parse(prompt.split('\n').at(-1)).history[0].dj,'mochi')
+}
 const chatPrompt=buildChatPrompt(dialogue)
 assert.match(chatPrompt,/Kuro/)
 assert.doesNotMatch(chatPrompt,/敏感曲名|不发送/)
@@ -108,12 +113,15 @@ await assert.rejects(missingQwen.renderVoiceWithMeta({voice:'qwen:aiden',line:'G
 assert.equal(qwenCalled,0)
 
 // Edge English fallback runs only when Qwen is missing and text is English.
+const {edgeEnglishVoice}=await import('./voice.mjs')
+assert.equal(edgeEnglishVoice('mochi'),'en-US-AndrewNeural')
+assert.equal(edgeEnglishVoice('kuro'),'en-US-BrianNeural')
 const fakeMp3=Buffer.concat([Buffer.from([0xff,0xf3,0x64,0xc4]),Buffer.alloc(160,2)])
 let edgeCalls=0
 const edgeFallback=createVoiceRenderer({
  qwenAvailable:()=>false,
  edgeAvailable:()=>true,
- runEdge:async text=>{edgeCalls++;assert.equal(text,'Good evening.');return fakeMp3}
+ runEdge:async (text,signal,{dj})=>{assert.equal(dj,edgeCalls?'mochi':'kuro');edgeCalls++;assert.equal(text,'Good evening.');return fakeMp3}
 })
 const e1=await edgeFallback.renderVoiceWithMeta({voice:'qwen:aiden',line:'Good evening.'})
 assert.equal(e1.engine,'edge')
@@ -121,6 +129,8 @@ assert.equal(e1.mime,'audio/mpeg')
 assert.equal(edgeCalls,1)
 await assert.rejects(edgeFallback.renderVoiceWithMeta({voice:'qwen:serena',line:'晚上好'}),{status:503})
 assert.equal(edgeCalls,1)
+await edgeFallback.renderVoiceWithMeta({voice:'qwen:aiden',line:'Good evening.',dj:'mochi'})
+assert.equal(edgeCalls,2)
 const qwenWins=createVoiceRenderer({
  qwenAvailable:()=>true,
  runQwen:async()=>fakeWav,
@@ -274,3 +284,40 @@ for(const small of [true,false]){
  assert.match(prompt,/最多两个简短标签/)
 }
 console.log('PASS chat schemas and prompts omit legacy memory fields')
+
+for(const [build,data] of [[buildChatPrompt,dialogue],[buildHostPrompt,{event:'change',track}]]){
+ assert.equal(build(data),build({...data,dj:'kuro'}))
+ for(const dj of [null,'cat',42])assert.throws(()=>build({...data,dj}),{status:400})
+ for(const lang of ['zh','en']){
+  const prompt=build({...data,dj:'mochi',lang,knows:'喜欢钢琴'})
+  assert.match(prompt,lang==='zh'?/Mochi.*柯基/:/Mochi.*Corgi/)
+  assert.match(prompt,/喜欢钢琴/)
+  assert.doesNotMatch(prompt,/Kuro/)
+ }
+}
+console.log('PASS Mochi bilingual prompts, shared memory and default Kuro')
+{
+ const calls=[]
+ const renderer=createVoiceRenderer({qwenAvailable:()=>true,runQwen:async req=>{calls.push(req);return fakeWav}})
+ for(const [voice,line] of [['qwen:serena','来听听。'],['qwen:aiden','Listen.']]){
+  const input={voice,line,scene:'雨天'}
+  for(const dj of [undefined,'mochi','kuro','mochi'])await renderer.renderVoiceWithMeta({...input,dj})
+  await assert.rejects(renderer.renderVoiceWithMeta({...input,dj:null}),{status:400})
+ }
+ assert.equal(calls.length,4)
+ assert.equal(calls[0].instruct,KURO_STYLE)
+ assert.match(calls[1].instruct,/明亮温暖/)
+ assert.equal(calls[1].seed,42)
+ assert.match(calls[3].instruct,/sunny.*rainy-night/)
+}
+console.log('PASS Mochi Qwen styles and separate voice caches')
+
+{
+ const morning=new Date(2026,11,21,8)
+ const info={dj:'mochi',listener:{name:'Raven'},realWeather:{zh:'你那边晴天，约18度。'}}
+ const first=dailyGreeting(info,{lines:[{text:'慢慢来呀。'}]},morning)
+ assert.equal(first.lines[0].text,'早上好，Raven。今天是周一。你那边晴天，约18度。慢慢来呀。 这里是暮湾电台，我是 Mochi。')
+ assert.equal(dailyGreeting({},null,new Date(2026,11,23,20)).lines[0].text,'晚上好。今天是周三。先陪你听首歌吧。 这里是暮湾电台，我是 Kuro。')
+ assert.match(dailyGreeting({lang:'en'},null,morning).lines[0].text,/Good morning.*Monday.*Dusk Bay Radio.*Kuro/)
+ console.log('PASS daily greeting, weather omission and English station ID')
+}

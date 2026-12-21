@@ -1,4 +1,40 @@
 # 交接记录 2026-12-16
+- 2026-12-21 自述编辑、中性化档案与网易云歌单脱敏摘要已接入（通过 `agent-cast` 委派 Codex `gpt-6.3-astra` `low` 在不含私人数据与音频的独立副本开发，主助手逐文件核对 diff 并合回主工作区）。主工作区 `npm test` 全部 PASS（exit 0，含旧版 `kuro-knows.md` 兼容、手写自述读写校验、歌单脱敏摘要反思与全部音频文件头检查）。未做真实浏览器操作与联网实测，重启本机 `8786` 服务即可使用。
+- 2026-12-21 每日开台已接入。npm test 通过，覆盖启动检查、同日去重、隔日恢复、中英文和缺天气。未实机试听或联网验收。
+- 2026-12-21 主界面已移除重复的换班按钮。npm test 通过，覆盖聊天窗口双向换班。未做浏览器及联网验收。
+## 2026-12-21 · Mochi 打招呼换为用户自选可爱奶狗声，摸头恢复原合成哼唧
+- 改动：将 `mochi-bark.wav` 替换为 Raven 自选的可爱短促小奶狗叫声（28 KB），移除 `mochi-happy.wav` 使摸头自动恢复为最初那版轻快温暖的 Web Audio 三音阶合成哼唧（`puppyChime`）；还原 `index.html` 的真猫录音来源署名，更新 `test-radio.cjs` 仅校验 `mochi-bark.wav`。
+- 模拟验收：`npm test` 87 项全部 PASS（exit 0）；仅留本机，未提交未推送 GitHub。
+- 浏览器与联网验收：未在真实浏览器外放实听，重启本机 `8786` 服务即可试听。
+## 2026-12-21 · Mochi 真实小狗打招呼与摸头录音（`mochi-bark.wav` / `mochi-happy.wav`）
+- 改动：从 Wikimedia Commons 选用 CC BY-SA 4.0 开源真实小狗录音 `File:Perro feliz.ogg`（Armartinell），经 90Hz 高通去底噪、平滑淡入淡出和音量标准化，剪出 `mochi-bark.wav`（1.40s 轻快小汪打招呼，67 KB）和 `mochi-happy.wav`（1.95s 摸头开心哼唧，93 KB）；`server.mjs` 与 `index.html` 优先加载播放真实小狗 WAV（无文件时自动回退 Web Audio 合成音），并在「设置 → 声音与偏好 → 宠物真实录音来源」补齐 CC BY-SA 4.0 署名；`test-radio.cjs` 增加两个 WAV 文件头校验。
+- 模拟与音频验收：两段 WAV 已亲自试听复核音质与情绪自然；`npm test` 87 项全部 PASS（exit 0）；仅留本机，未提交未推送 GitHub。
+- 浏览器验收：未在真实浏览器外放实听，重启本机 `8786` 服务后点击 Mochi 摸头或打招呼即可直接听到真小狗声。
+## 2026-12-21 · Mochi 5 条英文切歌预录语音 WAV（`skip-mochi-en/1..5.wav`）
+- 改动：按 Raven 选定的 5 句阳光小狗切歌短句，使用本机 Qwen TTS（`qwen:aiden` + Mochi 温暖轻快指令）实合成 `skip-mochi-en/1..5.wav`；`server.mjs` 新增 `/skip-mochi-en/1..5.wav` 静态音频加载；`index.html` 更新 `MOCHI_SKIP_QUIPS` 与 `skipAsset()` 路由，英文切歌直接零延迟播放 Mochi 专属 WAV（绝不串播 Kuro 旧 WAV）；`test-radio.cjs` 补齐 5 个 WAV 文件头及播报路由断言。
+- 模拟与本机语音验收：本机 Qwen 实合成 5 条有效 RIFF WAV（122–299 KB）；`npm test` 87 项全部 PASS（exit 0）；仅留本机，未提交未推送 GitHub。
+- 浏览器与联网验收：未在真实浏览器外放实听，也未联网；重启本机 `8786` 服务后切到英文播报与 Mochi 值班即可实听。
+## 2026-12-21 · 多 DJ 方向 B 接班记忆、昨日/今日待办联动与轻量版本更新
+- 协作分工：通过 `agent-cast` 委派 Codex（`gpt-6.3-astra`，`low`）在不含私人数据与音频的独立副本完成 17 个文件修改；主助手逐文件核对 diff 后合回主工作区（暂未提交或推送 GitHub），并清理临时备份 `index.before-volume-882e9d04092f.html`。
+- 核心改动：方向 B 共用对话记录保存 `dj` 身份并透传接班规则（`memory.mjs`、`server.mjs`、`context.mjs`、`dj.mjs`）；近 48 小时已完成 `todo` 单独保底最多 8 条 + 实时透传联票未完成 `openTodos`（`context.mjs`、`index.html`、`dj.mjs`）；日记区分 `Kuro 说：` / `Mochi 说：` 且跨角色去重、反思提示词中性化、Mochi 英文 Edge 兜底分配 `en-US-AndrewNeural`（`diary.mjs`、`knows.mjs`、`voice.mjs`、`edge-voice.mjs`）；后台 3 秒静默检测 GitHub `main` 新提交并由值班 DJ 单次气泡提醒 + 启动脚本安全 `git pull --ff-only` + 新增 `UPDATE.md`。
+- 模拟验收：主工作区 `zsh -n 启动电台.command` 通过，`npm test` 87 项全部 PASS（exit 0）；Codex 另执行版本检测 5 项与 macOS 自动更新 3 项离线模拟全部通过。
+- 浏览器与联网验收：未进行真实浏览器多角色接班对话、实机撕纸写日记、真实 GitHub 更新拉取、Edge 在线 Mochi 试听与 Windows `.bat` 实机测试；仅保存本机工作区，未推送 GitHub。
+## 2026-12-21 · Mochi 柯基全套定稿接入（26×26 比例 + 4 帧侧面走路 + 吐司趴睡 + 宇航员太空服）
+- 改动：按 4 步预览逐一确认后，在 `index.html` 中替换为 `mochiSprites` 全套定稿点阵：`26×26` 坐姿（闭嘴 `ω` 微笑 / 张嘴吐舌 / 开心 `^ ^` 弯眼 / 眨眼 / 金色 DJ 耳机，带向日葵明黄领结，与 Kuro 河堤比例协调）、`30×25` 侧面 4 帧交替迈步走路动画（支持左右镜像与远侧腿阴影）、`28×17` 侧面柯基吐司趴睡、`30×30` 未知频率宇航员太空服（双狗耳透明玻璃头盔 + 白色宇航服 + 胸口控制板 + 喷气背包 + 太空靴 + 柯基尾巴），以及森林工作室 `1.5×` 书桌近景与椅背绘制；同步更新 `test-radio.cjs` 点阵断言。
+- 模拟验收：`npm test` 85 项全部 PASS（exit 0）；仅保存本机工作区，未提交、未推送 GitHub。
+- 浏览器与联网验收：未启动真实浏览器实机查看五场景与走路动画，也未联网调用 AI/语音；刷新或重启本机 `8786` 服务即可查看。
+## 2026-12-21 · Mochi 像素形象重绘为拼豆风大立耳柯基 + 柴犬 ω 闭嘴 + 明黄领结
+- 改动：依据 Raven 提供的拼豆网格参考图，在 `index.html` 中将 Mochi 替换为 1:1 清晰点阵的 `40×42` 大立耳暖橘柯基（平时闭嘴采用柴犬经典 `ω` 微笑、说话与摸头开心时切换张嘴吐舌与弯眼 `^ ^`、眨眼/打盹切换闭合眼、胸前佩戴向日葵明黄小领结），同步更新 `#mochiPixels` 24×24 像素头像、森林工作室椅背/桌面与未知频率太空头盔及 DJ 耳机绘制，并将 `dj-mochi.md`、`#djSelect` 与 `test-dj.mjs` / `test-radio.cjs` 品种与点阵断言同步更新为柯基。
+- 模拟验收：`npm test` 85 项全部 PASS（exit 0）；仅保留在本机工作区，未提交、未推送 GitHub。
+- 浏览器与联网验收：本轮未启动真实浏览器实机查看五场景效果，也未联网调用 AI/语音；刷新或重启本机 `8786` 服务即可查看。
+## 2026-12-21 · Mochi 可卡布定稿
+- npm test 通过（85 条 PASS），包含双向半像素落脚测试。独立 Chromium 拦截网络离线检查五景、工作室两位置和 88 帧地面往返，实测双向到达目标。未联网试听或重启桌面端。
+## 2026-12-21 · 新增西高地小狗 DJ「Mochi」与一键换班
+- 协作分工：通过 `agent-cast` 委派 Codex（`gpt-6.3-astra`，`low`）在不含私人数据与真实音频的独立副本开发，主助手逐行核对 9 个文件的 `git diff` 并合回主工作区后独立复跑测试。
+- 改动：新增 `dj-mochi.md`（暖洋洋直球小太阳+一点梗犬倔强的中英双语人设，保留 `dj-persona.md` 不变）；`context.mjs` 透传 `dj` 字段；`dj.mjs` 与 `server.mjs` 支持 `'kuro' | 'mochi'` 路由与 400 校验，并支持可选 `/mochi-bark.mp3`、`/mochi-happy.mp3` 静默加载；`voice.mjs` 复用 `serena` / `aiden` 通道为 Mochi 配置温暖轻快指令并按角色隔离缓存；`index.html` 新增 `#switchDJ` / `#chatSwitchDJ` / `#djSelect` 一键换班与持久化、奶油白+向日葵暖黄围巾 Mochi 像素形象（适配全部 5 场景与 `#mochiPixels` 头像）、Web Audio 轻量合成小狗音效、5 条 Mochi 专属切歌短句（不播 Kuro 旧 WAV）、共享聊天按消息 `dj` 保留头像，以及暮湾联票 Mochi 暖心气泡与小骨头红章；`test-context.mjs`、`test-dj.mjs`、`test-radio.cjs` 补齐测试。
+- 模拟验收：主工作区 `npm test` 85 项全部 PASS（exit 0，含 Mochi 双语人设/语音缓存隔离、换班不断歌与旧请求取消、五场景绘制、共享聊天头像及待办联票印章测试）。
+- 浏览器验收：本轮未在真实浏览器实测五场景像素外观、换班按钮排版与合成音效听感；需重启本机 8786 服务后实机查看。
+- 联网验收：本轮未联网调用真实 AI 模型或实听 Qwen / Edge 语音合成效果。
 ## 2026-12-21 · 网易云歌单
 - 模拟接口覆盖分页、账号切换、过期和退出期间的请求。Chromium 使用模拟网易云响应验证扫码、换单、刷新恢复、退出以及 A → B → A。未使用真实账号联网验收。
 ## 2026-12-20 · 无本机 Qwen 时自动兜底 Edge 英文神经语音（沉稳美音）

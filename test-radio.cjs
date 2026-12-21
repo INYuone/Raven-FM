@@ -6,7 +6,43 @@ for(const [,id] of html.matchAll(/\$\(['"]#([\w-]+)['"]\)/g))assert(ids.has(id),
 for(const [,id] of html.split('</style>')[0].matchAll(/#([a-zA-Z][\w-]*)/g)){
  if(!/^[a-f0-9]+$/i.test(id))assert(ids.has(id),'Unmatched style #'+id)
 }
-for(let i=1;i<=5;i++)assert.equal(fs.readFileSync('skip-en/'+i+'.wav').toString('ascii',0,4),'RIFF')
+for(const id of ['knowsManual','saveKnowsManual','knowsManualMsg'])assert(ids.has(id),id)
+{
+ const tracks=[{},{},{}]
+ const fixture={tracks,tagSong:()=>['爵士','未分类'],shareDiary:()=>false}
+ vm.runInNewContext(html.slice(html.indexOf('function libraryTasteSeed()'),html.indexOf('function syncKnowledge()')),fixture)
+ assert.deepEqual(fixture.libraryTasteSeed(),[])
+ const song={id:123456,artist:'小河',title:'纸船',lists:['https://example.com','789123']}
+ tracks.push(song,{...song,id:2,title:'/Users/private'}, {...song,archived:true},{...song,artist:'Cookie:private'})
+ assert.deepEqual(fixture.libraryTasteSeed(),['常听歌手：小河(2首)','风格标签：爵士(3首)','跨单曲目：纸船 · 小河'])
+ assert.deepEqual(fixture.libraryPayload(),{})
+ fixture.shareDiary=()=>true
+ assert.deepEqual(fixture.libraryPayload().library,fixture.libraryTasteSeed())
+}
+assert(!ids.has('switchDJ'))
+for(const id of ['chatSwitchDJ','djSelect','kuroPixels','mochiPixels','kuro','words','toggleChat','chatOverlay','helloKuro','catEnabled','catLevel','speaker'])assert(ids.has(id),id)
+{
+ const nodes={},node=id=>nodes[id]??={style:{},classList:{remove(){}},querySelector:node,setAttribute(){}}
+ const fixture={shadow:node('root'),bubble:node('bubble'),window:{},host:{style:{setProperty(){}}},
+  dj:'mochi',djName:()=>fixture.dj,ticket:{getState:()=>({items:[{}]})},say:text=>fixture.line=text}
+ const callbacks=html.slice(html.indexOf('  onTear(item){'),html.indexOf('  onUndo(){say'))
+ const paint=html.slice(html.indexOf('window.paintTicketDJ=()=>'),html.indexOf('function syncTicket(){'))
+ vm.runInNewContext('const actions={'+callbacks+'};actions.onTear({});'+paint,fixture)
+ assert.match(fixture.line,/利落/)
+ assert.equal(nodes.text.textContent,'MOCHI CHECKED')
+ assert.equal(nodes['.bone'].style.display,'inline')
+ vm.runInNewContext('({'+callbacks+'}).onAllDone()',fixture)
+ assert.match(fixture.line,/超棒/)
+ fixture.dj='kuro';fixture.window.paintTicketDJ()
+ assert.equal(nodes.text.textContent,'KURO CHECKED')
+ assert.equal(nodes['.paw'].style.display,'inline')
+ console.log('PASS ticket handoff, tear and completion')
+}
+for(let i=1;i<=5;i++){
+ assert.equal(fs.readFileSync('skip-en/'+i+'.wav').toString('ascii',0,4),'RIFF')
+ assert.equal(fs.readFileSync('skip-mochi-en/'+i+'.wav').toString('ascii',0,4),'RIFF')
+}
+assert.equal(fs.readFileSync('mochi-bark.wav').toString('ascii',0,4),'RIFF')
 console.log('PASS player DOM references, removed controls and five WAV files')
 const el={},noop=()=>{},ctx={fillRect:noop,fillText:noop,createLinearGradient:()=>({addColorStop:noop})}
 const songs=[{id:'101',title:'同名',artist:'A'},{id:'102',title:'同名',artist:'A'}]
@@ -69,7 +105,7 @@ env.setImmediate=setImmediate
 env.testAutoplay=async()=>{
  const nodes={},calls=[],files={result:[Object.assign(new Blob(['audio']),{name:'local.mp3'})]}
  const open={result:{transaction:()=>({objectStore:()=>({getAll:()=>files})})}}
- const state={'bay.autoOnAir':true,'bay.offline':true,'bay.djQueue34':{keys:['file:local.mp3'],key:'file:local.mp3'}}
+ const state={'bay.dj':'mochi','bay.autoOnAir':true,'bay.offline':true,'bay.djQueue34':{keys:['file:local.mp3'],key:'file:local.mp3'}}
  const context=vm.createContext({
   URL,Blob,console,performance,AbortController,AbortSignal,setTimeout,clearTimeout,setInterval:noop,
   localStorage:{getItem:k=>JSON.stringify(state[k])??null,setItem:noop},
@@ -85,6 +121,7 @@ env.testAutoplay=async()=>{
  assert(!calls.includes('play')&&!calls.includes('/host'))
  open.onsuccess();files.onsuccess()
  await new Promise(resolve=>setImmediate(resolve))
+ assert.equal(nodes['#djSelect'].value,'mochi')
  assert.equal(nodes.h2.textContent,'local.mp3')
  assert.deepEqual(calls.filter(p=>['play','/host','/voice'].includes(p)),['play','/host'])
  assert.equal(nodes['#airState'].textContent,'● ON AIR')
@@ -775,7 +812,7 @@ console.log('PASS mini player opens chat and handles memory commands')
    return answer.status?{ok:false,status:answer.status}:{ok:true,json:async()=>answer}
   }
   if(path==='/voice'){voices.push(data);return voiceResponse(options.signal)}
-  if(path.startsWith('/skip-en/')){assets.push(path);return {ok:true,blob:async()=>new Blob(['wav'])}}
+  if(path.startsWith('/skip-en/')||path.startsWith('/skip-mochi-en/')){assets.push(path);return {ok:true,blob:async()=>new Blob(['wav'])}}
   if(path==='/diary')events.push(data)
   return {ok:true,json:async()=>({})}
  }
@@ -852,6 +889,8 @@ console.log('PASS mini player opens chat and handles memory commands')
  voiceResponse=()=>({ok:true,blob:async()=>new Blob(['audio'])})
  respond=body=>body.event==='opening'?{speak:true,lines:[{text:'Hello.',zh:'你好。',pauseMs:30},{text:'Stay awhile.',zh:'坐一会儿。',pauseMs:0}]}:silence
  begin();await delay(150)
+ assert.equal(hosts.at(-2).dailyOpening,true)
+ assert.equal(get('dailyOpening',''),radioDay())
  assert.equal(clips.at(-1),'Hello.');intro.clip.onended()
  await delay(180)
  assert.equal(clips.at(-1),'Stay awhile.')
@@ -859,12 +898,66 @@ console.log('PASS mini player opens chat and handles memory commands')
  const count=hosts.length
  $('#play').onclick();$('#play').onclick();await tickMail()
  assert(!intro&&hosts.length===count)
+ {
+  const before=[ix,...queue],oldKey=voiceKey('Hello.','en'),oldSave=localStorage.setItem
+  let savedDJ,stopped=false
+  localStorage.setItem=(k,v)=>{if(k==='bay.dj')savedDJ=JSON.parse(v)}
+  const pending=session.host=new AbortController()
+  const voice=new AbortController()
+  intro={controller:voice,clip:{pause(){stopped=true}}}
+  saveTurn('assistant','猫的留言')
+  $('#chatSwitchDJ').onclick()
+  assert.equal(savedDJ,'mochi');assert.equal($('#djSelect').value,'mochi')
+  assert.equal(mochiSprites.sit.length,26);assert.equal(mochiSprites.sit[0].length,26)
+  assert.equal(mochiSprites.walk.length,4);assert.equal(mochiSprites.space.length,30)
+  assert(mochiSprites.sleep.length===17&&mochiSprites.dj.length===26&&mochiSprites.happy.length===26)
+  assert(!a.paused&&pending.signal.aborted&&voice.signal.aborted&&stopped&&!session.next&&!session.ready)
+  assert.deepEqual([ix,...queue],before)
+  assert.notEqual(oldKey,voiceKey('Hello.','en'))
+  assert.equal(skipAsset(SKIP_QUIPS[0].en),null)
+  assert.equal(skipAsset(MOCHI_SKIP_QUIPS[0].en),'/skip-mochi-en/1.wav')
+  const wavCount=assets.length,voiceCount=voices.length
+  const playingQuip=playLines({lang:'en',lines:[nextSkipQuip('en',false)]})
+  await delay(150)
+  assert(MOCHI_SKIP_QUIPS.some(q=>q.zh===speech.textContent))
+  assert.equal(assets.length,wavCount+1)
+  assert(assets.at(-1).startsWith('/skip-mochi-en/')&&assets.at(-1).endsWith('.wav'))
+  assert.equal(voices.length,voiceCount)
+  intro?.clip?.onended?.();await playingQuip
+  assert.deepEqual(turns.slice(-2).map(x=>x.dj),['kuro','mochi'])
+  for(const turn of turns.slice(-2))assert(messageAvatar(turn.role,turn.dj).innerHTML.includes(turn.dj+'Pixels'))
+  for(let k=0;k<5;k++){
+   switchScene(k)
+   for(const pose of ['walk','sit','dj','happy','sleep','watch','wash']){
+    cat.pose=pose;cat.until=t+20;draw()
+    if(k===2){cat.spot='desk';draw();cat.spot='chair'}
+   }
+  }
+  a.ontimeupdate();await tickMail()
+  assert.equal(hosts.at(-1).dj,'mochi')
+  $('#chatSwitchDJ').onclick();assert.equal(dj,'kuro')
+  localStorage.setItem=oldSave
+  console.log('PASS DJ handoff, live queue, cancellation, avatars, five scenes and Mochi silent quips')
+ }
+ assert.equal(JSON.parse(storeMap.get('bay.dailyOpening')),radioDay())
  console.log('PASS two-line opening, interrupt and resume without a second greeting')
  $('#voice').checked=false;$('#voice').oninput()
  const noVoice=voices.length
  respond=()=>spoken('Text only.','只显示文字。')
  begin();await tickMail()
  assert.equal(speech.textContent,'只显示文字。');assert.equal(voices.length,noVoice);assert(!intro)
+ assert.equal(hosts.at(-2).dailyOpening,undefined)
+ save('dailyOpening','yesterday')
+ ai.disabled=true;kuroCheck={}
+ let releaseProbe
+ initialProbe=new Promise(resolve=>{releaseProbe=resolve})
+ const beforeProbe=hosts.length
+ begin();await tickMail()
+ assert.equal(hosts.length,beforeProbe)
+ ai.disabled=false;kuroCheck=null;releaseProbe();await tickMail()
+ assert.equal(hosts.at(-2).dailyOpening,true)
+ assert.equal(get('dailyOpening',''),radioDay())
+ console.log('PASS daily opening waits for startup probe, repeats next day only')
  $('#gptOpening').checked=false;$('#gptOpening').oninput()
  const noHost=hosts.length
  begin();await tickMail()
@@ -906,3 +999,18 @@ console.log('PASS mini player opens chat and handles memory commands')
 }
 })()
 `,env).catch(e=>{console.error(e);process.exitCode=1})
+{
+ const fixture={window:{},ticket:{getState:()=>({items:Array(10).fill({text:'读'.repeat(90)})})},memoryOn:()=>true,$:()=>({checked:true})}
+ vm.runInNewContext(html.match(/window\.ravenOpenTodos=.*$/m)[0]+'\n'+html.slice(html.indexOf('function diaryFields()'),html.indexOf('function shareDiary()'))+html.match(/function shareDiary\(\).*$/m)[0],fixture)
+ assert.deepEqual(fixture.diaryFields().openTodos,Array(8).fill('读'.repeat(80)))
+ fixture.memoryOn=()=>false
+ assert(!('openTodos' in fixture.diaryFields()))
+ const notices=[],status={}
+ const ui={message:null,intro:null,voicing:false,chatThinking:false,catSound:null,dj:'mochi',$:()=>status,speakBubble:s=>notices.push(s)}
+ vm.runInNewContext(html.slice(html.indexOf('let updateNotified'),html.indexOf('async function checkKuro')),ui)
+ for(let i=0;i<2;i++)ui.showUpdate({available:true,message:'新歌'})
+ assert.equal(notices.length,1)
+ assert.match(notices[0],/汪.*新歌/)
+ assert.match(status.textContent,/新歌/)
+ console.log('PASS ticket bridge and one silent update notice')
+}

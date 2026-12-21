@@ -175,6 +175,7 @@ form.chat-input #req::placeholder{color:#d1c8e4}
 #requestSong{background:#ffca86;color:#281c37}
 #requestSong:hover:not(:disabled){background:#ffe2ab;color:#281c37}
 #toggleChat{height:auto;width:min(var(--chat-width),194px);flex-direction:row;gap:12px;padding:8px 11px;text-align:left;border-radius:18px;background:linear-gradient(120deg,#292440d6,#27223c9e);transition:background .16s,border-color .16s}
+#chatSwitchDJ{width:auto;padding:0 5px;font-size:12px;color:#ffdf96}
 #toggleChat[hidden]{display:none}
 #toggleChat:hover,#toggleChat:focus-visible{border-color:#ffce8c;background:#2c2444dc}
 .chat-invite{display:flex;align-items:center;gap:5px;color:#ffdaaa;font-size:12px}
@@ -307,7 +308,7 @@ body.mini{padding:0;min-height:100svh}
 <path class="snowcap" fill="#f6fbff" d="M3 0h17v1h2v2H2V1h1zM0 34h4v1H0zM18 34h5v1h-5z"/>
 </svg></button>
   <button id=skipDJ class=ghost hidden>跳过语音</button>
-  <article id=kuro hidden><b>✦ KURO</b><span role=status id=words></span></article>
+  <article id=kuro hidden><b>✦ <span id=djBadge>KURO</span></b><span role=status id=words></span></article>
   <article id=verseBox hidden>
    <small id=themes hidden></small>
    <article id=verseLines></article>
@@ -316,7 +317,7 @@ body.mini{padding:0;min-height:100svh}
   <button id=toggleChat type=button aria-controls=chatOverlay aria-expanded=false aria-label="和 Kuro 聊聊" title="和 Kuro 聊聊（/）">
    <span class=chat-title>
     <span class=kuro-face><svg viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true"><use href="#kuroPixels"/></svg></span>
-    <span><strong>Kuro</strong><span id=compactMode class=chat-status>本地陪伴</span></span>
+    <span><strong><span data-dj-name>Kuro</span></strong><span id=compactMode class=chat-status>本地陪伴</span></span>
    </span>
    <span class=chat-invite><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-13 8l-5 1 1-5a9 9 0 1 1 17-4Z"/><path d="M8 12h.2m3.8 0h.2m3.8 0h.2"/></svg> 聊天</span>
   </button>
@@ -324,11 +325,22 @@ body.mini{padding:0;min-height:100svh}
    <div class=chat-head>
     <div class=chat-title>
      <button id=helloKuro type=button title="和 Kuro 打招呼" aria-label="和 Kuro 打招呼">
-      <svg viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true"><g id="kuroPixels"><path fill="#1a1933" d="M3 4h2v2h2v2h10V6h2V4h2v7h1v7h-2v2H4v-2H2v-7h1Z"/><path fill="#ffe397" d="M6 12h3v3H6zm9 0h3v3h-3z"/><path fill="#ff9989" d="M11 16h2v1h-2Z"/><path fill="#db5466" d="M7 20h10v2H7z"/><path fill="#fff5a2" d="M12 20h2v2h-2z"/></g></svg>
+      <svg viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true"><defs><g id="kuroPixels"><path fill="#1a1933" d="M3 4h2v2h2v2h10V6h2V4h2v7h1v7h-2v2H4v-2H2v-7h1Z"/><path fill="#ffe397" d="M6 12h3v3H6zm9 0h3v3h-3z"/><path fill="#ff9989" d="M11 16h2v1h-2Z"/><path fill="#db5466" d="M7 20h10v2H7z"/><path fill="#fff5a2" d="M12 20h2v2h-2z"/></g>
+       <g id="mochiPixels">
+        <path fill="#1a1420" d="M3 1h4v2h1v2h1v1h6V5h1V3h1V1h4v2h1v9h-1v3h-1v2h-2v2h-2v2H8v-2H6v-2H4v-2H3v-3H2V3h1Z"/>
+        <path fill="#f7b364" d="M4 2h2v2h1v2h2v1h6V6h2V4h1V2h2v10h-1v2H5v-2H4Z"/>
+        <path fill="#fffcf6" d="M5 4h1v3H5zm13 0h1v3h-1zM10 6h4v4h-4zm-5 7h14v3h-2v2H7v-2H5Z"/>
+        <path fill="#1a1420" d="M6 10h3v3H6zm9 0h3v3h-3zm-4 2h2v2h-2zm-2 2h1v1H9zm5 0h1v1h-1zm-4 1h4v1h-4Z"/>
+        <path fill="#ffa0ac" d="M4 13h2v1H4zm14 0h2v1h-2Z"/>
+        <path fill="#1a1420" d="M7 18h3v1h4v-1h3v4h-3v-1h-4v1H7Z"/>
+        <path fill="#ffce38" d="M8 19h2v2H8zm6 0h2v2h-2Z"/>
+        <path fill="#e8921c" d="M11 19h2v2h-2Z"/>
+       </g></defs><use href="#kuroPixels"/></svg>
      </button>
-     <div><strong>Kuro</strong><span id=chatModePill class=chat-status>本地陪伴</span></div>
+     <div><strong><span data-dj-name>Kuro</span></strong><span id=chatModePill class=chat-status>本地陪伴</span></div>
     </div>
     <div class=chat-head-actions>
+     <button id=chatSwitchDJ type=button class=ghost>换班</button>
      <button id=pinChat type=button class=ghost title="钉住聊天" aria-label="钉住聊天"><svg viewBox="0 0 24 24"><path d="m15 3 6 6-3 1-5 5v4l-8-8h4l5-5zM9 15l-6 6"/></svg></button>
      <button id=clearChat type=button class=ghost title="清空对话" aria-label="清空对话"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6m4-6v6"/></svg></button>
      <button id=closeChat type=button class=ghost title="收起聊天" aria-label="收起聊天"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
@@ -464,25 +476,26 @@ body.mini{padding:0;min-height:100svh}
      <label>DJ音量 <span id=djPercent></span><input type=range aria-label="DJ音量" id=level max=100></label>
      <label>说话时的音乐音量 <span id=bedPercent></span><input type=range aria-label="说话时的音乐音量" id=bed max=100></label>
     </div>
-    <p>开播直接放歌。Kuro 会根据歌曲和当下情境决定是否开口。</p>
+    <p>开播直接放歌。<span data-dj-name>Kuro</span> 会根据歌曲和当下情境决定是否开口。</p>
     <div class=row><small id=voiceState role=status></small></div>
-    <label><input type=checkbox id=catEnabled> Kuro 的猫咪音效</label>
-    <label>猫咪音量 <input type=range id=catLevel max=100></label>
+    <label>值班 DJ <select id=djSelect><option value=kuro>Kuro（小黑猫）</option><option value=mochi>Mochi（柯基小狗）</option></select></label>
+    <label><input type=checkbox id=catEnabled> 宠物音效</label>
+    <label>宠物音量 <input type=range id=catLevel max=100></label>
     <p id=catNote>打招呼时真猫喵一声，摸头时呼噜。主动找 Kuro 聊天时可开启上方「聊天语音回复」，安静听歌时保持克制。</p>
     <details class=note><summary>真猫录音来源</summary>
     <p>Dan Crosby 录制的 <a href="https://commons.wikimedia.org/wiki/File:Meow.ogg" target="_blank" rel="noreferrer">Silas 的喵声</a> 和 Sgerbic 录制的 <a href="https://commons.wikimedia.org/wiki/File:Cat_Purring.ogg" target="_blank" rel="noreferrer">Ariadne 的呼噜声</a>。经剪辑、均衡、淡入淡出和转码，原录音及改编片段均采用 <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noreferrer">CC BY-SA 3.0</a> 授权。</p></details>
    </div>
    <div class=group>
-    <label><input type=checkbox id=ai> 启用 Kuro 聊天和推荐</label>
-    <label><input type=checkbox id=gptOpening> Kuro 语音主持（关闭后安静放歌）</label>
-    <label>Kuro 引擎 <select id=engine><option value=codex>Codex</option><option value=workbuddy>WorkBuddy</option><option value=auto>自动切换 · Codex 优先</option></select></label>
+    <label><input type=checkbox id=ai> 启用 <span data-dj-name>Kuro</span> 聊天和推荐</label>
+    <label><input type=checkbox id=gptOpening> <span data-dj-name>Kuro</span> 语音主持（关闭后安静放歌）</label>
+    <label><span data-dj-name>Kuro</span> 引擎 <select id=engine><option value=codex>Codex</option><option value=workbuddy>WorkBuddy</option><option value=auto>自动切换 · Codex 优先</option></select></label>
     <small id=engineNote></small>
-    <details class=note><summary>Kuro 运行状态</summary>
+    <details class=note><summary><span data-dj-name>Kuro</span> 运行状态</summary>
      <p id=kuroHealth style="white-space:pre-line;line-height:1.7"></p>
      <button id=probeKuro type=button class=ghost>重新检查连接</button>
     </details>
     <p id=info aria-live=polite style="font-size:13px;color:#cdb8db;margin:4px 0"></p>
-    <details class=note><summary>Kuro 与隐私说明</summary><p>所选服务会收到本次输入、档案、场景、候选及在播歌曲资料。记忆与日记共享可在私人定制中控制。自动切换时，Codex 失败后同一请求会转交 WorkBuddy，可能消耗双方额度。请勿输入敏感信息。</p></details>
+    <details class=note><summary><span data-dj-name>Kuro</span> 与隐私说明</summary><p>所选服务会收到本次输入、档案、场景、候选及在播歌曲资料。记忆与日记共享可在私人定制中控制。自动切换时，Codex 失败后同一请求会转交 WorkBuddy，可能消耗双方额度。请勿输入敏感信息。</p></details>
    </div>
   </div>
   <div class=tab-pane data-spane=personal hidden>
@@ -490,9 +503,13 @@ body.mini{padding:0;min-height:100svh}
     <label><input type=checkbox id=useMemory checked> 启用记忆和本机日记</label>
     <p class=note>跨账号共用。近期对话保留 48 小时，最多 16 条。聊天时模型可读取最近 8 条。日记保留 30 天。关闭后停止记录和共享，已有内容保留。</p>
     <label><input type=checkbox id=shareDiary> 允许所选 AI 阅读近期日记、聊天摘录和「了解」并自动更新观察。首次更新会参考档案。</label>
-    <details id=knowsPanel><summary>Kuro 对你的了解</summary>
+    <details id=knowsPanel><summary><span data-dj-name>Kuro</span> 对你的了解</summary>
+    <label for=knowsManual>你的自述</label>
+    <textarea id=knowsManual maxlength=1500 rows=5 style="width:100%;box-sizing:border-box" placeholder="例如：作息习惯、最近在忙什么、喜欢怎么聊天、不想聊的话题…（DJ 不会自动改动这里）"></textarea>
+    <button type=button id=saveKnowsManual>保存自述</button> <small id=knowsManualMsg role=status></small>
+    <p>自动观察 · 开启日记共享后，DJ 可根据歌单中的高频歌手、跨单歌曲和风格统计归纳口味。</p>
     <pre id=knowsText style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:15em;overflow:auto"></pre>
-    <button type=button id=reflectNow>让 Kuro 现在想一想</button></details>
+    <button type=button id=reflectNow>让 <span data-dj-name>Kuro</span> 现在想一想</button></details>
     <button id=clearAllMem class=ghost type=button>清空对话、日记与自动观察</button>
    </div>
    <div class=group>
@@ -501,7 +518,7 @@ body.mini{padding:0;min-height:100svh}
    </div>
    <div class=group>
     <b>手动编辑档案</b>
-    <p>在 profile.md 中填写称呼、城市和音乐偏好，保存后重启电台。在 kuro-knows.md 的手写部分补充想让 Kuro 记住的事。</p>
+    <p>自述可直接在上方编辑保存，无需重启。称呼和城市请在 profile.md 中修改，保存后重启电台。</p>
     <div class=row><button id=reopenGuide type=button class=ghost>重新查看新手引导</button></div>
    </div>
    <div class=group>
@@ -534,6 +551,7 @@ body.mini{padding:0;min-height:100svh}
    </div>
    <div class=group>
     <div class=row><button id=health>连接诊断</button><small id=connect style="font-weight:normal"></small></div>
+    <small id=updateStatus hidden></small>
     <pre id=report hidden></pre>
    </div>
   </div>
@@ -552,14 +570,14 @@ body.mini{padding:0;min-height:100svh}
    </div>
   </div>
   <div class=group>
-   <b>② 开启 Kuro 活人感与记忆</b>
+   <b>② 开启 <span data-dj-name>Kuro</span> 活人感与记忆</b>
    <p id=guideReady style="font-size:13px;color:#ffbf89;margin:4px 0 8px">正在检测本机 AI 与语音状态…</p>
-   <label style="display:block;margin:6px 0"><input type=checkbox id=guideShareDiary> 允许 Kuro 阅读近期听歌日记、撕掉的待办与「了解」</label>
+   <label style="display:block;margin:6px 0"><input type=checkbox id=guideShareDiary> 允许 <span data-dj-name>Kuro</span> 阅读近期听歌日记、撕掉的待办与「了解」</label>
    <label style="display:block;margin:6px 0"><input type=checkbox id=guideWeather> 开启真实天气（需在 profile.md 填城市，画布雨雪同步）</label>
   </div>
   <div class=group>
    <b>③ 三个顺手小玩法</b>
-   <p style="font-size:13px;color:#e6d5ef">· 点画布上的黑猫 Kuro 摸头或聊天点歌<br>· 点右上角「联票」或暮湾墙上的 FM 出票机，回车出票、向右撕掉待办<br>· 点右上角「迷你 ↘」缩成桌面小挂件</p>
+   <p style="font-size:13px;color:#e6d5ef">· 点画布上值班的 <span data-dj-name>Kuro</span> 摸头或聊天点歌<br>· 点右上角「联票」或暮湾墙上的 FM 出票机，回车出票、向右撕掉待办<br>· 点右上角「迷你 ↘」缩成桌面小挂件</p>
   </div>
   <div class="row spread" style="margin-top:14px">
    <small style="font-weight:normal;color:#b8a8c7">随时可在「⚙ 设置 → 私人定制」调整</small>
@@ -606,6 +624,9 @@ const STUDIO_CHAIR={x:316,y:128},STUDIO_DESK={x:282,y:102}
 const STUDIO_PHOTO_PAL={k:'#14172e',d:'#2b223d',h:'#4a3654',s:'#f4c8a6',p:'#e89282',g:'#ffda88',r:'#ed574d',b:'#5d7fa3',4:'#5a538a',5:'#9e6b8e',6:'#e69c7e',e:'#231e3d'}
 const STUDIO_PHOTO=['44444444444444444444','444dddddd44444444444','44ddhddddd44r4r44444','44dddddddd44rrr44444','4ddssssssdd44r444444','4dssssssssd555555555','4dssesssesd555555555','4dssesssesd5k555k555','5dsppssppsd5kk5kk555','55dssssssd55kkkkk555','555dssssd55kkkkkkk55','555bbbbbb55kggkggk55','66bbbbbbbb6kggkggk66','6bbbbbbbbbbkkkpkkk66','6bbbbbbbbbbkrrrrrk66','6bbbbbbbbbbkkkggkk66','6bbbbbbbbbbkkkkkkk66','6bbbbbbbbbbkkkkkkk66','6bbbbbbbbbbkkkkkkk66','6bbbbbbbbbbkkkkkkk66']
 const cat={x:42+pick(318),y:128,dir:pick(2)?1:-1,pose:poses[pick(4)],until:40+pick(55),goal:null,goalY:null,love:0,steps:0,spot:'floor',targetSpot:null,headBottom:112,hitTop:88,hitBottom:139,topY:100}
+let dj=get('dj','kuro')==='mochi'?'mochi':'kuro'
+const djName=(id=dj)=>id==='mochi'?'Mochi':'Kuro'
+const greeting=()=>dj==='mochi'?'回来啦，今天想听什么？':'喵～'
 const bubble=$('#kuro'),speech=$('#words')
 let catSound=null,message=null,voicing=false,voiceEpoch=0,chatEdge=0
 function speakBubble(text,thinking=false,broadcast=false){
@@ -645,7 +666,7 @@ function positionBubble(){
  const text=thinking?(message.text==='在想…'?'在想'+'.'.repeat(1+Math.floor(t/4)%3):message.text):pages[Math.min(index,pages.length-1)]
  if(speech.textContent!==text)speech.textContent=text
  if(!bubble.style)return
- const width=cv.clientWidth,tip=cat.x*width/400
+ const width=cv.clientWidth,tip=petCenterX()*width/400
  const left=Math.max(chatEdge?chatEdge*width/400-12:12,Math.min(tip-bubble.offsetWidth/2,width-bubble.offsetWidth-12))
  bubble.style.left=Math.round(left)+'px'
  bubble.style.setProperty('--tip',Math.round(tip-left)+'px')
@@ -670,7 +691,9 @@ function walk(x,y){
  if(cat.spot!=='floor'){cat.spot='floor';cat.y=128}
  cat.targetSpot=null
  cat.goal=Math.min(376,Math.max(chatEdge||24,x))
- cat.dir=cat.goal<cat.x?-1:1
+ const dir=cat.goal<cat.x?-1:1
+ if(dj==='mochi'&&(cat.dir!==dir||cat.pose!=='walk'))cat.turnUntil=t+3
+ cat.dir=dir
  cat.pose='walk'
 }
 function goStudioSpot(target){
@@ -682,7 +705,7 @@ function goStudioSpot(target){
  cat.until=t+110+pick(75)
 }
 function pet(){
- $('#helloKuro').title='和 Kuro 打招呼'
+ $('#helloKuro').title='和 '+djName()+' 打招呼'
  if(message?.text==='喵～'){message=null;bubble.hidden=true}
  cat.goal=null;cat.goalY=null;cat.targetSpot=null;cat.pose='happy';cat.love=t+18;cat.until=t+28
  interruptKuro('purr')
@@ -696,15 +719,84 @@ function drawStudioChairBack(){
  r(cx+15,cy-8,3,15,'#2a1b2e');r(cx+16,cy-8,1,14,'#824d46')
  r(cx-8,cy-8,3,15,'#6b3e40');r(cx+5,cy-8,3,15,'#6b3e40')
  r(cx-19,cy+5,38,4,'#2a1b2e');r(cx-18,cy+6,36,2,'#b07259')
+ if(dj==='mochi')return puppyTail((x,y,w,h,color)=>r(cx+x,cy+y,w,h,color),12,7)
  // Big fluffy wagging tail hanging below the chair seat
  for(let j=0;j<18;j++){
   let tx=cx-3+Math.round(Math.sin(t/6+j/4.5)*3.5),ty=cy+9+j
   r(tx,ty,5,2,ink);r(tx+4,ty,1,2,'#463345')
  }
 }
+
+const cream='#fffcf6',sunflower='#ffce38'
+const coat={k:'#1a1420',w:cream,s:'#e4d6c8',o:'#f7b364',p:'#ffa0ac',t:'#f27686',y:sunflower,g:'#e8921c',u:'#3d3357',m:'#77efcb',r:'#e4524a',a:'#eef3ff',b:'#aebcda',c:'#6e749c',v:'#9ed6f8',l:'#e4f6ff',z:'#2a4270'}
+const mochiSprites={"sit":["...kkk........kkk.........","..koook......koook........","..kowok......kowok........",".koowwok....kowwook.......",".koowwwokkkkowwwook.......",".koowwwoowwowwwwook.......",".koowwwwowwowwwwook.......",".kooowwowwwwowwoook.......",".kooooowwwwwwoooook.......",".koookkowwwwwkkoook.......",".koookkowwwwwkkoook.......",".koppwwwwkkwwwwppok.......","kwwppwwkwkkwkwwppwk.......",".kwwwwwwkwwkwwwwwk........","..kwwwwwwwwwwwwwk.........","...kwwkkwwwwkkwwk...kkk...","..kookyykkkkyykook.kwwwk..","..kookyykggkyykookkowwwk..","..koowkkkkkkkkwooookowwwk.","..koooowwwwwwoooooookwwk..","..koooowwwwwwooooooowwk...","..koooowwwwwwooooooowk....","..kwwwkwwwwwwwkwwwkook....",".kwwwwkwwwwwwwkwwwwkk.....",".kwwwwkwwwwwwwkwwwwk......","..kkkkkkkkkkkkkkkkk......."],"open":["...kkk........kkk.........","..koook......koook........","..kowok......kowok........",".koowwok....kowwook.......",".koowwwokkkkowwwook.......",".koowwwoowwowwwwook.......",".koowwwwowwowwwwook.......",".kooowwowwwwowwoook.......",".kooooowwwwwwoooook.......",".koookkowwwwwkkoook.......",".koookkowwwwwkkoook.......",".koppwwwwkkwwwwppok.......","kwwppwwkkkkkkwwppwk.......",".kwwwwwwkttkwwwwwk........","..kwwwwwkppkwwwwk.........","...kwwkkwkkwkkwwk...kkk...","..kookyykkkkyykook.kwwwk..","..kookyykggkyykookkowwwk..","..koowkkkkkkkkwooookowwwk.","..koooowwwwwwoooooookwwk..","..koooowwwwwwooooooowwk...","..koooowwwwwwooooooowk....","..kwwwkwwwwwwwkwwwkook....",".kwwwwkwwwwwwwkwwwwkk.....",".kwwwwkwwwwwwwkwwwwk......","..kkkkkkkkkkkkkkkkk......."],"happy":["...kkk........kkk.........","..koook......koook........","..kowok......kowok........",".koowwok....kowwook.......",".koowwwokkkkowwwook.......",".koowwwoowwowwwwook.......",".koowwwwowwowwwwook.......",".kooowwowwwwowwoook.......",".kooooowwwwwwoooook.......",".koookkowwwwwkkoook.......",".kookookwwwwkookook.......",".koppwwwwkkwwwwppok.......","kwwppwwkkkkkkwwppwk.......",".kwwwwwwkttkwwwwwk........","..kwwwwwkppkwwwwk.........","...kwwkkwkkwkkwwk...kkk...","..kookyykkkkyykook.kwwwk..","..kookyykggkyykookkowwwk..","..koowkkkkkkkkwooookowwwk.","..koooowwwwwwoooooookwwk..","..koooowwwwwwooooooowwk...","..koooowwwwwwooooooowk....","..kwwwkwwwwwwwkwwwkook....",".kwwwwkwwwwwwwkwwwwkk.....",".kwwwwkwwwwwwwkwwwwk......","..kkkkkkkkkkkkkkkkk......."],"dj":["...kkk........kkk.........","..koook......koook........","..kowok......kowok........",".koowwok....kowwook.......",".koowwwyyyyyywwwook.......",".koowwwoowwowwwwook.......",".koowwwwowwowwwwook.......",".kooowwowwwwowwoook.......","uyooooowwwwwwoooooyu......","uyoookkowwwwwkkoooyu......","uyoookkowwwwwkkoooyu......","uyoppwwwwkkwwwwppoyu......","kkwppwwkwkkwkwwppwk.......",".kwwwwwwkwwkwwwwwk........","..kwwwwwwwwwwwwwk.........","...kwwkkwwwwkkwwk...kkk...","..kookyykkkkyykook.kwwwk..","..kookyykggkyykookkowwwk..","..koowkkkkkkkkwooookowwwk.","..koooowwwwwwoooooookwwk..","..koooowwwwwwooooooowwk...","..koooowwwwwwooooooowk....","..kwwwkwwwwwwwkwwwkook....",".kwwwwkwwwwwwwkwwwwkk.....",".kwwwwkwwwwwwwkwwwwk......","..kkkkkkkkkkkkkkkkk......."],"blink":["...kkk........kkk.........","..koook......koook........","..kowok......kowok........",".koowwok....kowwook.......",".koowwwokkkkowwwook.......",".koowwwoowwowwwwook.......",".koowwwwowwowwwwook.......",".kooowwowwwwowwoook.......",".kooooowwwwwwoooook.......",".koooooowwwwwoooook.......",".koookkowwwwwkkoook.......",".koppwwwwkkwwwwppok.......","kwwppwwkwkkwkwwppwk.......",".kwwwwwwkwwkwwwwwk........","..kwwwwwwwwwwwwwk.........","...kwwkkwwwwkkwwk...kkk...","..kookyykkkkyykook.kwwwk..","..kookyykggkyykookkowwwk..","..koowkkkkkkkkwooookowwwk.","..koooowwwwwwoooooookwwk..","..koooowwwwwwooooooowwk...","..koooowwwwwwooooooowk....","..kwwwkwwwwwwwkwwwkook....",".kwwwwkwwwwwwwkwwwwkk.....",".kwwwwkwwwwwwwkwwwwk......","..kkkkkkkkkkkkkkkkk......."],"sleep":["...........kkk.......kkk....","..........koook.....koook...","..........kowok.....kowok...",".........koowwok...kowwook..",".........koowwwokkkowwwook..",".........koowwwoowowwwwook..","....kkkkkkooowwowwwowwoook..","..kkooooookooowwwwwwooook...",".kooooooooookooowwwoooook...","kooooooooooookkoowwwkkoook..","kwwwkooooooookppwwkkwwppok..","kwwwkoooooookwwwwwwwwwwwwk..",".kkkoooooooowwwwwwwwwwwwwk..","..kkoooooowwwwkyykggkyykk...","...kwwwoowwwwwkyykkkkkk.....","...kwwwwkwwwwwwkwwwwwwwk....","....kkkkkkkkkkkkkkkkkkk....."],"space":[".......vvvvv.......vvvvv......","......vzlzzzv.....vzlzzzv.....",".....vzzkkkzzv...vzkkkzzzv....",".....vzkoookzvvvvvkoookzzv....","....vzzkowokzzvzvzkowokzzzv...","......loowwokzzzzkowwook......",".....lkoowwwokkkkowwwookv.....",".....lkoowwwoowwowwwwookzv....","....vvkoowwwwowwowwwwookzvv...","....vzkooowwowwwwowwoookzzv...","....vzkooooowwwwwwoooookzzv...","....vzkoookkowwwwwkkoookzzv...","....vvkoookkowwwwwkkoookzvv...",".....vkoppwwwwkkwwwwppokzv....",".....kwwppwwkwkkwkwwppwkv.....","......kwwwwwwkwwkwwwwwkv......",".......kwwwwwwwwwwwwwkv.......",".........klllllllllllk........",".........kccccccccccck........","....kkkkbkbaaaaaaaaaakk.......","...kwwwkakrrrrrrrrrrrkak......","..kwwwokakbauuuuuuuaakak......","..koowokakbaummmmmuaakak......","...kookkakbauuuuuuuaakk.......","....kk.kbkbbbbbbbbbbbk........",".........kkaak...kaakk........","..........kbbk...kbbk.........","..........kuuk...kuuk.........","..........kkkk...kkkk.........",".............................."],"walk":[["..............................","........kkk........kkk........",".......koook......koook.......",".......kowok......kowok.......","......koowwok....kowwook......","......koowwwokkkkowwwook......","......koowwwoowwowwwwook......","......koowwwwowwowwwwook......","......kooowwowwwwowwoook......","......kooooowwwwwwoooook......","......koookkowwwwwkkoook......","......koookkowwwwwkkoook......","......koppwwwwkkwwwwppok......","..kkk.kwwppwwkwkkwkwwppwk.....",".kwwwk.kwwwwwwkwwkwwwwwk......",".kowwwk.kwwwwwwwwwwwwwk.......","..koowkkkkwkkwwwwkkwwk........","..koooooookyykkkkyykwk........","..koooooookyykggkyykwk........","...koooooookkkkkkkkwwk........","...koooooooowwwwwwwwwk........","...kwwkkoooowwwwwwwkwwk.......","..kwwwk.ksskwwkkkkskwwwk......","..kwwwk..kk....kk..kwwwk......","...kkk..............kkk......."],["........kkk........kkk........",".......koook......koook.......",".......kowok......kowok.......","......koowwok....kowwook......","......koowwwokkkkowwwook......","......koowwwoowwowwwwook......","......koowwwwowwowwwwook......","......kooowwowwwwowwoook......","......kooooowwwwwwoooook......","......koookkowwwwwkkoook......","......koookkowwwwwkkoook......","......koppwwwwkkwwwwppok......",".kkk..kwwppwwkwkkwkwwppwk.....","kwwwk..kwwwwwwkwwkwwwwwk......","kowwwk..kwwwwwwwwwwwwwk.......",".koowkkkkkwkkwwwwkkwwk........","..koooooookyykkkkyykwk........","..koooooookyykggkyykwk........","...koooooookkkkkkkkwwk........","...koooooooowwwwwwwwwk........","....kwwwkoooowwwwwwwwk........","....kwwwksskkkkksswwwk........","....kwwwk..k...k..kwwwk.......","....kwwwk.........kwwwk.......",".....kkk...........kkk........"],["..............................","........kkk........kkk........",".......koook......koook.......",".......kowok......kowok.......","......koowwok....kowwook......","......koowwwokkkkowwwook......","......koowwwoowwowwwwook......","......koowwwwowwowwwwook......","......kooowwowwwwowwoook......","......kooooowwwwwwoooook......","......koookkowwwwwkkoook......","......koookkowwwwwkkoook......","......koppwwwwkkwwwwppok......",".kkk..kwwppwwkwkkwkwwppwk.....","kwwwk..kwwwwwwkwwkwwwwwk......","kowwwk..kwwwwwwwwwwwwwk.......",".koowkkkkkwkkwwwwkkwwk........","..koooooookyykkkkyykwk........","..koooooookyykggkyykwk........","...koooooookkkkkkkkwwk........","...koooooooowwwwwwwwwk........","...ksskkoooowwwwwwwkssk.......","..ksssk.kwwkwwkkkkwksssk......","...kkk..kwwkwwk..kwwkkk.......",".........kk..kk...kk.........."],["........kkk........kkk........",".......koook......koook.......",".......kowok......kowok.......","......koowwok....kowwook......","......koowwwokkkkowwwook......","......koowwwoowwowwwwook......","......koowwwwowwowwwwook......","......kooowwowwwwowwoook......","......kooooowwwwwwoooook......","......koookkowwwwwkkoook......","......koookkowwwwwkkoook......","......koppwwwwkkwwwwppok......","..kkk.kwwppwwkwkkwkwwppwk.....",".kwwwk.kwwwwwwkwwkwwwwwk......",".kowwwk.kwwwwwwwwwwwwwk.......","..koowkkkkwkkwwwwkkwwk........","..koooooookyykkkkyykwk........","..koooooookyykggkyykwk........","...koooooookkkkkkkkwwk........","...koooooooowwwwwwwwwk........","....kssskoooowwwwwwwwk........","....kwwwksskkkkksswwwk........",".....kkkkssk...ksskkkk........","........kssk...kssk...........",".........kk.....kk............"]]}
+function puppyHead(box,hx,hy,scale,back){
+ const n=v=>Math.round(v*scale),px=(x,y,w,h,col)=>box(hx+n(x),hy+n(y),n(x+w)-n(x),n(y+h)-n(y),col)
+ for(const side of [-1,1]){
+  for(let j=0;j<8;j++){
+   const x=side<0?-8:8-j
+   px(x-1,j-13,j+2,1,coat.k)
+   if(j>0)px(x,j-13,j,1,coat.o)
+  }
+ }
+ px(-8,-6,17,12,coat.k);px(-7,-5,15,10,coat.o)
+ px(-2,-6,5,5,cream)
+ px(-5,5,11,2,coat.k);px(-4,5,9,2,sunflower);px(-1,5,3,2,coat.g)
+}
+function puppyTail(box,x,y,sleep=false){
+ const wag=Math.round(2*Math.sin(t/(cat.pose==='happy'?1.3:3)))
+ for(let i=0;i<=7;i++){
+  const tx=x-Math.round(i*(sleep?1:.62)+wag*i/8),ty=y-(sleep?Math.round(Math.sin(i*.45)):i)
+  box(tx-2,ty-1,5,3,coat.k);box(tx-1,ty-2,3,5,coat.k)
+  box(tx-1,ty-1,3,3,i<4?coat.o:cream)
+ }
+}
+function mochiSprite(c,floor){
+ const space=scene===4,desk=scene===2,scale=desk?1.5:1
+ const happy=c.pose==='happy',sleep=c.pose==='sleep'
+ const moving=c.pose==='walk'&&!space&&!desk&&c.goal!==null
+ const talking=voicing&&t%6<3
+ const djPose=c.pose==='dj'||(!a.paused&&!moving&&!sleep&&!happy)
+ const blink=!happy&&!sleep&&!talking&&t%43<2
+ const grid=space?mochiSprites.space
+  :moving?mochiSprites.walk[Math.floor(c.steps/2)%4]
+  :sleep?mochiSprites.sleep
+  :happy?mochiSprites.happy
+  :(talking||c.pose==='greet')?mochiSprites.open
+  :blink?mochiSprites.blink
+  :djPose?mochiSprites.dj
+  :mochiSprites.sit
+ const gh=grid.length,gw=grid[0].length
+ const D=space?1:(moving?c.dir:(c.dir===-1?-1:1))
+ const flip=moving?(D===-1):(D===-1&&!space)
+ const hop=happy?Math.round(4*Math.max(0,Math.sin((c.love-t)*.36))):0
+ const X=Math.round(c.x)+(space?Math.round(Math.cos(t/11)*2):0)
+ const Y=floor+(space?Math.round(Math.sin(t/7)*4):0)-hop
+ const unit=v=>Math.round(v*scale),cx=Math.floor(gw/2)
+ if(space)c.floatX=X
+ else oval(X,floor-1,Math.round((sleep?12:10)*scale),Math.max(1,Math.round(1.5*scale)),'#28203940')
+ for(let row=0;row<gh;row++){
+  const line=grid[row]
+  for(let col=0;col<gw;col++){
+   const ch=line[col]
+   if(ch==='.')continue
+   const lx=flip?(gw-1-col-cx):(col-cx)
+   const ly=row-gh
+   r(X+unit(lx),Y+unit(ly),unit(lx+1)-unit(lx),unit(ly+1)-unit(ly),coat[ch])
+  }
+ }
+ const hPx=unit(gh)
+ c.hitTop=c.topY=Y-hPx-1;c.headBottom=Y-Math.round(hPx*.42);c.hitBottom=Y+4
+ if(sleep){C.fillStyle=snow;C.fillText('z',X+unit(11),Y-hPx-1-t%12/3)}
+ if(t<c.love)['0110110','1111111','1111111','0111110','0011100','0001000'].forEach((row,j)=>{
+  for(let i=0;i<7;i++)if(row[i]==='1')r(X+i-3,Y-hPx-9+j-Math.floor((18-c.love+t)/3),1,1,'#ff526e')
+ })
+ if(space)positionBubble()
+}
 function kitty(wintertime){
+ const puppy=dj==='mochi',fur=puppy?cream:ink
  let c=cat
- positionBubble()
+ if(scene!==4)positionBubble()
  if(scene===4){
   c.spot='space'
   if(message&&c.goal===null)c.until=t+24
@@ -734,13 +826,14 @@ function kitty(wintertime){
   let floatY=Math.round(Math.sin(t/7)*4),floatX=Math.round(Math.cos(t/11)*2)
   let jump=happy?Math.round(4*Math.max(0,Math.sin((c.love-t)*.36))):0
   let X=Math.round(c.x)+floatX,Y=Math.round(c.y)+floatY-jump,D=c.dir
-  function box(x,y,w,h,col=ink){r(X+(D===1?x:-x-w+1),Y+y,w,h,col)}
-  function ball(x,y,w,h,col=ink){oval(X+D*x,Y+y,w,h,col)}
+  function box(x,y,w,h,col=fur){r(X+(D===1?x:-x-w+1),Y+y,w,h,col)}
+  function ball(x,y,w,h,col=fur){oval(X+D*x,Y+y,w,h,col)}
+  if(puppy)return mochiSprite(c,Math.round(c.y))
   // Zero-G undulating tail behind spacesuit (with subtle suit-rim pixel so it reads against deep space)
   for(let j=0;j<13;j++){
    let tx=-7-j*.85,ty=-5+Math.sin(j/3.5+t/6)*3.2
    box(Math.round(tx),Math.round(ty)-1,3,1,'#4c4a73')
-   box(Math.round(tx),Math.round(ty),3,2,ink)
+   box(Math.round(tx),Math.round(ty),3,2,fur)
   }
   // Mini jetpack life-support backpack
   box(-11,-13,6,10,'#3b3559');box(-10,-12,4,8,'#cfd6eb');box(-10,-12,4,2,'#8d92b5')
@@ -765,16 +858,18 @@ function kitty(wintertime){
    box(ex-1,hy-10,5,3,'#8ca6c9');box(ex,hy-12,3,2,'#8ca6c9');box(ex+1,hy-13,1,1,'#d8e8f8')
    box(ex,hy-10,3,3,'#242c54');box(ex+1,hy-11,1,1,'#242c54')
   }
-  // Kuro's black cat head & pointed ears inside the transparent helmet
-  ball(hx,hy+1,7,5,ink)
-  for(let j=0;j<5;j++){box(hx-6,hy-10+j,Math.min(4,j+1),1,ink);box(hx+6-Math.min(4,j),hy-10+j,Math.min(4,j+1),1,ink)}
-  if(!back){
-   for(let ex of [-4,2]){
-    if(sleep||happy||(greeting?t%14<2:t%39<2)){box(hx+ex,hy+1,3,1,gold);if(happy)box(hx+ex+1,hy,1,1,gold)}
-    else box(hx+ex+(moving?1:0),hy,2,3,gold)
+  {
+   // Kuro's black cat head & pointed ears inside the transparent helmet
+   ball(hx,hy+1,7,5,fur)
+   for(let j=0;j<5;j++){box(hx-6,hy-10+j,Math.min(4,j+1),1,fur);box(hx+6-Math.min(4,j),hy-10+j,Math.min(4,j+1),1,fur)}
+   if(!back){
+    for(let ex of [-4,2]){
+     if(sleep||happy||(greeting?t%14<2:t%39<2)){box(hx+ex,hy+1,3,1,gold);if(happy)box(hx+ex+1,hy,1,1,gold)}
+     else box(hx+ex+(moving?1:0),hy,2,3,gold)
+    }
+    box(hx,hy+3,1,1,'#ff9794')
+    if((voicing||catSound?.effect==='meow')&&t%4<2)box(hx-1,hy+4,3,2,'#ffad9e')
    }
-   box(hx,hy+3,1,1,'#ff9794')
-   if((voicing||catSound?.effect==='meow')&&t%4<2)box(hx-1,hy+4,3,2,'#ffad9e')
   }
   // Translucent visor sheen & specular glass glints
   ball(hx,hy,10,8,'#bfd5eb24')
@@ -788,7 +883,8 @@ function kitty(wintertime){
   }
   if(sleep){C.fillStyle=snow;C.fillText('z',X+11,Y-24-t%12/3)}
   if(t<c.love){let yy=hy-19-Math.floor((18-c.love+t)/3);['0110110','1111111','1111111','0111110','0011100','0001000'].forEach((row,j)=>[...row].forEach((v,i)=>{if(+v)box(i-3,yy+j,1,1,'#ff526e')}))}
-  c.headBottom=Y+hy+9;c.hitTop=Y+hy-15;c.hitBottom=Y+6;c.topY=Y+hy-13
+  c.headBottom=Y+hy+9;c.hitTop=Y+hy-15;c.hitBottom=Y+6;c.topY=Y+hy-13;c.floatX=X
+  positionBubble()
   return
  }
  // Non-space scenes: ensure spot is valid
@@ -809,35 +905,43 @@ function kitty(wintertime){
  if(c.goal!==null&&scene!==2){
   c.x+=Math.sign(c.goal-c.x)*Math.min(1.5,Math.abs(c.goal-c.x));c.steps++
   if(wintertime&&c.steps%5===0)prints.push([c.x-c.dir*7,t])
-  if(c.x===c.goal){c.goal=null;c.pose=poses[pick(4)];c.until=t+42+pick(87)}
+  if(c.x===c.goal){
+   c.goal=null;c.pose=poses[pick(4)];c.until=t+42+pick(87)
+   if(puppy){c.restPose=c.pose;c.pose='settle';c.settleUntil=t+3}
+  }
  }
  prints=wintertime?prints.filter(q=>t-q[1]<90):[]
  for(let [x,s] of prints){r(x,126+s%2,2,1,t-s>55?'#d7e3f1':'#91a4c7')}
+ if(c.pose==='settle'&&t>=c.settleUntil)c.pose=c.restPose
+ if(puppy&&c.spot!=='chair')return mochiSprite(c,scene===2?STUDIO_DESK.y:wintertime?125:128)
  // Close-up Studio Kuro (1.6x scale): either writing at the desk chair or lounging on top of the desk
  if(scene===2&&c.spot==='chair'){
   let happy=c.pose==='happy',djPose=c.pose==='dj'||(!a.paused&&!happy)
   let jump=happy?Math.round(5*Math.max(0,Math.sin((c.love-t)*.36))):0
   let X=STUDIO_CHAIR.x,Y=STUDIO_CHAIR.y-jump
-  function box(x,y,w,h,col=ink){r(X+x,Y+y,w,h,col)}
-  function ball(x,y,w,h,col=ink){oval(X+x,Y+y,w,h,col)}
+  function box(x,y,w,h,col=fur){r(X+x,Y+y,w,h,col)}
+  function ball(x,y,w,h,col=fur){oval(X+x,Y+y,w,h,col)}
   let writing=(t%38)<26&&!happy,scribble=writing?Math.round(Math.sin(t*1.6)*3):0
   let headTilt=writing?0:(t%38<32?-2:2)
   let bob=djPose?(t%8<4?1:0):(t%24<10?1:0)
   // Warm desk-lamp rim light on right shoulder & head edge
   ball(2,-11+bob,13,11,'#5c3e4f')
   // Big fluffy round back & shoulders (back view)
-  ball(0,-11+bob,13,11,ink)
+  ball(0,-11+bob,13,11,fur)
   // Writing right paw + golden pen clearly reaching onto open notebook
-  box(9+scribble,-24+bob,7,4,ink)
+  box(9+scribble,-24+bob,7,4,fur)
   box(14+scribble,-29+bob,3,7,gold);box(15+scribble,-30+bob,2,2,'#e87a58')
   // Left paw resting on desk edge
-  box(-15,-22+bob,7,4,ink)
+  box(-15,-22+bob,7,4,fur)
   // Red collar peek around back of neck
-  box(-8,-19+bob,17,3,'#ed574d')
+  box(-8,-19+bob,17,3,puppy?sunflower:'#ed574d')
   // Big close-up back of head + big pointed ears
   let hx=headTilt,hy=-28+bob
-  ball(hx+2,hy,12,9,'#5c3e4f');ball(hx,hy,12,9,ink)
-  for(let j=0;j<9;j++){box(hx-11,hy-15+j,j+2,1);box(hx+11-j-1,hy-15+j,j+2,1)}
+  if(puppy)puppyHead(box,hx,hy,1.5,true,false,happy)
+  else{
+   ball(hx+2,hy,12,9,'#5c3e4f');ball(hx,hy,12,9,fur)
+   for(let j=0;j<9;j++){box(hx-11,hy-15+j,j+2,1);box(hx+11-j-1,hy-15+j,j+2,1)}
+  }
   if(djPose){
    box(hx-11,hy-9,23,3,gold)
    box(hx-14,hy-5,4,8,'#3d3357');box(hx-13,hy-3,2,4,gold)
@@ -851,23 +955,25 @@ function kitty(wintertime){
   let sleep=c.pose==='sleep',happy=c.pose==='happy',wash=c.pose==='wash',back=c.pose==='watch',greeting=c.pose==='greet',djPose=c.pose==='dj'||(!a.paused&&!sleep&&!happy&&!wash)
   let jump=happy?Math.round(5*Math.max(0,Math.sin((c.love-t)*.36))):0
   let X=STUDIO_DESK.x,Y=STUDIO_DESK.y-jump,D=c.dir
-  function box(x,y,w,h,col=ink){r(X+(D===1?x:-x-w+1),Y+y,w,h,col)}
-  function ball(x,y,w,h,col=ink){oval(X+D*x,Y+y,w,h,col)}
+  function box(x,y,w,h,col=fur){r(X+(D===1?x:-x-w+1),Y+y,w,h,col)}
+  function ball(x,y,w,h,col=fur){oval(X+D*x,Y+y,w,h,col)}
   let bob=djPose?(t%8<4?1:0):(t%24<10?1:0)
   // Fluffy tail draped lazily over the front edge of the close-up desk
   for(let j=0;j<21;j++){
    let tx=-7+Math.round(Math.sin(t/7+j/4.5)*3.5),ty=-1+j
-   r(X+D*tx,Y+ty,5,2,ink);r(X+D*tx+(D===1?-1:5),Y+ty,1,2,'#463345')
+   r(X+D*tx,Y+ty,5,2,fur);r(X+D*tx+(D===1?-1:5),Y+ty,1,2,'#463345')
   }
   // Seated paws / loaf base on desk tabletop
-  box(-10,-3,21,3,ink)
+  box(-10,-3,21,3,fur)
   // Warm lamp rim light + big close-up body
   ball(D===-1?-1:1,(sleep?-8:-11)+bob,sleep?16:13,sleep?7:10,'#543949')
-  ball(0,(sleep?-8:-11)+bob,sleep?16:13,sleep?7:10,ink)
+  ball(0,(sleep?-8:-11)+bob,sleep?16:13,sleep?7:10,fur)
   // Big close-up head + pointed ears
   let hx=sleep?8:0,hy=(sleep?-10:greeting?-27:-25)+bob+(wash&&t%8<4?3:0)
-  ball(hx+(D===-1?-1:1),hy,12,9,'#543949');ball(hx,hy,12,9,ink)
-  for(let j=0;j<9;j++){box(hx-11,hy-15+j,j+2,1);box(hx+11-j-1,hy-15+j,j+2,1)}
+  {
+   ball(hx+(D===-1?-1:1),hy,12,9,'#543949');ball(hx,hy,12,9,fur)
+   for(let j=0;j<9;j++){box(hx-11,hy-15+j,j+2,1);box(hx+11-j-1,hy-15+j,j+2,1)}
+  }
   if(djPose){
    box(hx-11,hy-9,23,3,gold)
    box(hx-14,hy-5,4,8,'#3d3357');box(hx-13,hy-3,2,4,gold)
@@ -891,13 +997,13 @@ function kitty(wintertime){
  let moving=c.pose==='walk',sleep=c.pose==='sleep',happy=c.pose==='happy',wash=c.pose==='wash',back=c.pose==='watch',greeting=c.pose==='greet',waiting=c.pose==='wait',djPose=c.pose==='dj'||(!a.paused&&!moving&&!sleep&&!happy&&!wash)
  let floor=wintertime?125:128,jump=happy?Math.round(5*Math.max(0,Math.sin((c.love-t)*.36))):0
  let X=Math.round(c.x),Y=floor-jump,D=c.dir
- function box(x,y,w,h,col=ink){r(X+(D===1?x:-x-w+1),Y+y,w,h,col)}
- function ball(x,y,w,h,col=ink){oval(X+D*x,Y+y,w,h,col)}
+ function box(x,y,w,h,col=fur){r(X+(D===1?x:-x-w+1),Y+y,w,h,col)}
+ function ball(x,y,w,h,col=fur){oval(X+D*x,Y+y,w,h,col)}
  let step=c.steps*Math.PI/6,bob=moving?Math.round(Math.sin(step*2)):djPose?(t%8<4?1:0):(t%24<10?1:0)
  if(moving){
  for(let j=0;j<4;j++){
  let u=step+j*Math.PI/2,base=[-7,6,-6,7][j],dx=Math.round(3*Math.cos(u)),lift=Math.round(Math.max(0,Math.sin(u))*3)
- for(let k=0;k<6-lift;k++)box(base+Math.round(dx*k/(5-lift)),-6+k,3,1,j<2?'#363048':ink)
+ for(let k=0;k<6-lift;k++)box(base+Math.round(dx*k/(5-lift)),-6+k,3,1,j<2?'#363048':fur)
  box(base+dx,-1-lift,4,1)}
  }else box(-6,-2,14,2)
  ball(0,(moving?-9:sleep?-5:-7)+bob,moving||sleep?11:8,sleep?4:moving?5:7)
@@ -909,8 +1015,10 @@ function kitty(wintertime){
  let hx=moving?9:sleep?6:0,hy=(moving?-14:sleep?-6:greeting?-17:-16)+bob+(wash&&t%8<4?2:0)
  c.headBottom=Math.min(Y-7,Y+hy+5)
  c.hitTop=Y+hy-12;c.hitBottom=Y+8;c.topY=Y+hy-10
- ball(hx,hy,8,6)
- for(let j=0;j<6;j++){box(hx-7,hy-10+j,j+1,1);box(hx+7-j,hy-10+j,j+1,1)}
+ {
+  ball(hx,hy,8,6)
+  for(let j=0;j<6;j++){box(hx-7,hy-10+j,j+1,1);box(hx+7-j,hy-10+j,j+1,1)}
+ }
  if(djPose){
   // Pixel headphones when playing music / DJ mode
   box(hx-7,hy-6,15,2,gold)
@@ -927,10 +1035,11 @@ function kitty(wintertime){
  if(sleep){C.fillStyle=snow;C.fillText('z',X+9,Y-17-t%12/3)}
  if(t<c.love){let yy=hy-17-Math.floor((18-c.love+t)/3);['0110110','1111111','1111111','0111110','0011100','0001000'].forEach((row,j)=>[...row].forEach((v,i)=>{if(+v)box(i-3,yy+j,1,1,'#ff526e')}))}
 }
+function petCenterX(){return scene===4?cat.floatX??cat.x:cat.x}
 cv.onclick=e=>{
  let b=cv.getBoundingClientRect(),x=(e.clientX-b.left)*400/b.width,y=(e.clientY-b.top)*156/b.height
  const hitW=scene===2?28:22
- if(Math.abs(x-cat.x)<hitW&&y>=cat.hitTop&&y<=cat.hitBottom){
+ if(Math.abs(x-petCenterX())<hitW&&y>=cat.hitTop&&y<=cat.hitBottom){
   if(y<cat.headBottom)pet()
   else if(e!==closingChatClick)openChatInput()
  }
@@ -938,10 +1047,10 @@ cv.onclick=e=>{
  else if(scene===2){
   if(x>=296&&x<=348&&y>=102&&y<=154)goStudioSpot('chair')
   else if(x>=248&&x<=362&&y>=72&&y<=108)goStudioSpot('desk')
-  else say('喵。点书桌或椅子，我就换个姿势陪你。')
+  else say((dj==='mochi'?'好呀，':'喵。')+'点书桌或椅子，我就换个姿势陪你。')
  }
  else if(y>=104)walk(Math.round(x))
- else say('喵。点点河堤，我就走过去。')
+ else say((dj==='mochi'?'好呀，':'喵。')+'点点河堤，我就走过去。')
 }
 
 function world(k,p,far,near,L){
@@ -1223,7 +1332,7 @@ function switchScene(index){
  $('#bayMachine').hidden=index!==0
  $('#place').textContent=sceneNames[scene]+' ↻'
  if(scene===4&&prev!==4){
-  cat.spot='space';cat.targetSpot=null;cat.goal=null;cat.goalY=null;cat.y=92;cat.until=t+45
+  cat.floatX=cat.x;cat.spot='space';cat.targetSpot=null;cat.goal=null;cat.goalY=null;cat.y=92;cat.until=t+45
  }else if(scene===2&&prev!==2){
   cat.spot='chair';cat.targetSpot=null;cat.goal=null;cat.goalY=null;cat.x=STUDIO_CHAIR.x;cat.y=STUDIO_CHAIR.y;cat.pose='work';cat.until=t+120
  }else if(scene!==4&&prev===4){
@@ -1240,7 +1349,7 @@ let djMode=true
 switchScene(validScene(savedScene)?savedScene:0)
 function draw(){
 seed=28;t++;let d=new Date(),h=d.getHours(),p=phase===4?(h<6||h>=19?1:h>=16?0:2):phase
-$('time').textContent=d.toTimeString().slice(0,5)+' · '+(a.paused?'FM 87.6':djMode?'DJ · KURO':'♫ MUSIC')
+$('time').textContent=d.toTimeString().slice(0,5)+' · '+(a.paused?'FM 87.6':djMode?'DJ · '+djName().toUpperCase():'♫ MUSIC')
 $('#view').textContent=['黄昏','深夜','晴天','雨天','随时间','雪天','阴天'][phase]+' ↻'
 let [sky,low,cloud,far,near,sea,L]=[['#664b94','#ff9271','#ffb475','#b15c76','#68476b','#825079','#ffbf76'],['#121633','#545393','#7362a0','#494678','#303459','#292f5c','#acbaf6'],['#509ccc','#ffdfa3','#fff0c5','#8a99af','#476789','#4382a4','#adf4ea'],['#333953','#9094a6','#89899e','#696c88','#454966','#444f70','#99afc6'],null,['#4f608b','#aabdd7','#d1dced','#8397b9','#52618a','#657ba3','#dae8f7'],['#4b5c78','#7f91ab','#9aa9be','#64748c','#435068','#526680','#b4c2d4']][p]
 if(scene===1&&p!==2&&p!==6){sky='#241d4a';low='#945585';cloud='#624674';L='#c197d0';near='#3a3459';far='#644b7b'}
@@ -1334,7 +1443,13 @@ a.onpause=()=>{
  session.running=false;syncPlayButton();paintHost()
 }
 
-a.ontimeupdate=a.onloadedmetadata=()=>{capture();followVerse();$('#elapsed').textContent=fmt(a.currentTime);$('#total').textContent=fmt(a.duration||0);$('#seek').value=a.currentTime/(a.duration||1)*1000}
+a.ontimeupdate=a.onloadedmetadata=()=>{
+ if(session.refreshHost&&!a.paused&&session.started){
+  session.refreshHost=false
+  void prefetchNext()
+ }
+ capture();followVerse()
+ $('#elapsed').textContent=fmt(a.currentTime);$('#total').textContent=fmt(a.duration||0);$('#seek').value=a.currentTime/(a.duration||1)*1000}
 $('#seek').oninput=e=>{if(a.duration)a.currentTime=e.target.value*a.duration/1000}
 $('#play').onclick=()=>{
  token++;interruptKuro();a.paused?start():a.pause()
@@ -1399,11 +1514,38 @@ function silenceCat(){
 function catVolume(){
  return Number($('#vol').value)*Number($('#catLevel').value)/10000
 }
+const petFiles=/*petFiles*/[]
+function puppyChime(effect){
+ prepareDjAudio()
+ if(!djContext)return
+ const ctx=djContext,out=ctx.createGain(),start=ctx.currentTime
+ out.connect(ctx.destination)
+ const sound=catSound={effect,pause:()=>out.disconnect(),set volume(value){out.gain.value=value*.16}}
+ sound.volume=catVolume()
+ const notes=effect==='meow'?[440,587]:[330,392,494]
+ notes.forEach((pitch,i)=>{
+  const osc=ctx.createOscillator(),env=ctx.createGain(),at=start+i*.115
+  osc.type='triangle'
+  osc.frequency.setValueAtTime(pitch*.74,at)
+  osc.frequency.exponentialRampToValueAtTime(pitch,at+.035)
+  osc.frequency.exponentialRampToValueAtTime(pitch*.8,at+.13)
+  env.gain.setValueAtTime(0,at)
+  env.gain.linearRampToValueAtTime(1,at+.015)
+  env.gain.linearRampToValueAtTime(0,at+.14)
+  osc.connect(env);env.connect(out)
+  if(i===notes.length-1)osc.onended=()=>{if(catSound===sound)silenceCat()}
+  osc.start(at);osc.stop(at+.15)
+ })
+}
 async function catEffect(kind){
- if(!$('#catEnabled').checked||!catVolume()||typeof Audio==='undefined')return
+ if(!$('#catEnabled').checked||!catVolume())return
  if(catSound?.effect===kind&&!catSound.ended)return
  silenceCat()
- const clip=new Audio('kuro-'+kind+'.mp3')
+ const base=kind==='meow'?'/mochi-bark':'/mochi-happy'
+ const path=[base+'.wav',base+'.mp3'].find(p=>petFiles.includes(p))
+ if(dj==='mochi'&&!path)return puppyChime(kind)
+ if(typeof Audio==='undefined')return
+ const clip=new Audio(dj==='mochi'?path:'kuro-'+kind+'.mp3')
  catSound=clip;clip.effect=kind;clip.volume=catVolume()
  clip.onended=()=>{if(catSound===clip)silenceCat()}
  try{
@@ -1411,20 +1553,21 @@ async function catEffect(kind){
  }catch(err){
   if(catSound!==clip)return
   silenceCat()
+  if(dj==='mochi')return puppyChime(kind)
   if(err.name==='NotAllowedError'&&kind==='meow'){
    $('#helloKuro').title='点击听 Kuro 打招呼'
   }else $('#catNote').textContent='猫咪录音未能播放，请检查本机服务。'
  }
 }
 function greet(){
- $('#helloKuro').title='和 Kuro 打招呼'
+ $('#helloKuro').title='和 '+djName()+' 打招呼'
  interruptKuro('meow')
- speakBubble('喵～')
+ speakBubble(greeting())
  return catEffect('meow')
 }
 $('#helloKuro').onclick=greet
 function isGreeting(text){
- return /^(?:kuro[，,！! ]*)?(?:你好呀?|嗨|哈喽|早安|早上好|下午好|晚上好|我回来啦|我回来了|hi|hello)(?:[，,！! ]*kuro)?[~～。！!,. ]*$/i.test(text)
+ return /^(?:(?:kuro|mochi)[，,！! ]*)?(?:你好呀?|嗨|哈喽|早安|早上好|下午好|晚上好|我回来啦|我回来了|hi|hello)(?:[，,！! ]*(?:kuro|mochi))?[~～。！!,. ]*$/i.test(text)
 }
 function isEnglishVoice(){return $('#speaker').value==='qwen:aiden'}
 function voiceScene(){
@@ -1478,7 +1621,7 @@ function musicQueueTitle(){
 function displayOrder(){
  return !djMode&&!queue.length?userPlaylistOrder():listeningOrder()
 }
-let kuroCheck=null
+let kuroCheck=null,initialProbe
 const probeDelays=[5000,10000,20000]
 const brain={state:'local',last:0,error:'',attempt:0,timer:null,epoch:0}
 const presence={
@@ -1493,7 +1636,7 @@ function reportBrain(){
   el.setAttribute?.('data-state',brain.state)
  }
  const mini=$('#miniChat')
- mini.title='Kuro · '+label+' · 点击聊天'
+ mini.title=djName()+' · '+label+' · 点击聊天'
  mini.setAttribute?.('aria-label',mini.title)
  const task=chatThinking?'聊天回复':session.host?'准备串场':kuroCheck?'检查连接':'空闲'
  $('#kuroHealth').textContent=['引擎　'+({codex:'Codex',workbuddy:'WorkBuddy',auto:'自动切换'}[engine.value]||engine.value),
@@ -1672,16 +1815,25 @@ const SKIP_QUIPS=[
  {zh:'我挑的歌你就这么不给面子？换一首。',en:'No respect for my picks, huh? Next one.'},
  {zh:'得，耳朵又挑上了，换这首试试。',en:'Tough crowd today. Let’s try this one.'}
 ]
+const MOCHI_SKIP_QUIPS=[
+ {zh:'走！下一首肯定更对味。',en:"Onward! I bet the next one hits better."},
+ {zh:'行，跳过！咱今天只听让你耳朵一亮的。',en:"Skipped! Only keeping the ones that light you up today."},
+ {zh:'收到，马上切！好歌还在后头呢。',en:"Got it, skipping right ahead—the good stuff's coming."},
+ {zh:'哎呀，这首副歌其实超好听的……行吧听你的！',en:"Aw, the chorus is actually so good... fine, your call!"},
+ {zh:'不合拍就切，咱们有的是时间慢慢挑。',en:"Not the vibe? Skip it—we've got all day to find the right one."}
+]
 function nextSkipQuip(lang,hasFollowup){
- const pool=SKIP_QUIPS.map((_,i)=>i).filter(i=>i!==lastSkipQuipIdx)
+ const quips=dj==='mochi'?MOCHI_SKIP_QUIPS:SKIP_QUIPS
+ const pool=quips.map((_,i)=>i).filter(i=>i!==lastSkipQuipIdx)
  const idx=pool[Math.floor(Math.random()*pool.length)]
  lastSkipQuipIdx=idx
- const q=SKIP_QUIPS[idx]
+ const q=quips[idx]
  return {optional:true,text:lang==='en'?q.en:q.zh,zh:lang==='en'?q.zh:'',pauseMs:hasFollowup?350:0}
 }
 function skipAsset(line){
- const n=SKIP_QUIPS.findIndex(q=>q.en===line)
- return n<0?null:'/skip-en/'+(n+1)+'.wav'
+ const quips=dj==='mochi'?MOCHI_SKIP_QUIPS:SKIP_QUIPS
+ const n=quips.findIndex(q=>q.en===line)
+ return n<0?null:(dj==='mochi'?'/skip-mochi-en/':'/skip-en/')+(n+1)+'.wav'
 }
 function cancelHost(){
  session.host?.abort()
@@ -1692,12 +1844,13 @@ function cancelHost(){
 function hosting(){
  return djMode&&ai.checked&&$('#gptOpening').checked&&location.protocol==='http:'
 }
-async function prepareHost(event,target){
+const radioDay=()=>new Date().toDateString()
+async function prepareHost(event,target,dailyDay){
  const ctrl=session.host=new AbortController()
  const {signal}=ctrl,en=isEnglishVoice(),lang=en?'en':'zh'
- const body={event,lang,hour:new Date().getHours(),scene:voiceScene(),station:sceneNames[currentStation],
+ const body={dj,event,lang,dailyOpening:dailyDay?true:undefined,hour:new Date().getHours(),scene:voiceScene(),station:sceneNames[currentStation],
   track:publicTrackPayload(target,en),prev:event==='opening'?undefined:publicTrackPayload(ix,en),
-  scenes:sceneTags(),useMemory:memoryOn(),shareDiary:shareDiary(),engine:engine.value,allowWeather:allowWeather()}
+  scenes:sceneTags(),useMemory:memoryOn(),...diaryFields(),engine:engine.value,allowWeather:allowWeather()}
  reportBrain()
  try{
   const res=await kuroRequest('/host',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal})
@@ -1706,10 +1859,13 @@ async function prepareHost(event,target){
   if(signal.aborted)return
   markResponse()
   if(!speak||!lines?.length)return
+  if(dailyDay)lines[0].dailyDay=dailyDay
   if($('#voice').checked){
    for(const line of lines){
     if(signal.aborted)return
-    try{if(!skipAsset(line.text))line.blob=await synthesize(line.text,lang,signal)}
+    if(skipAsset(line.text))continue
+    line.voiceKey=voiceKey(line.text,lang)
+    try{line.blob=await synthesize(line.text,lang,signal)}
     catch{line.failed=true}
    }
   }
@@ -1724,11 +1880,13 @@ async function playLines({lang,lines}){
  for(const line of lines){
   if(id!==token||epoch!==voiceEpoch||a.paused||!djMode||intro||chatThinking||catSound||!$('#gptOpening').checked)return
   const display=line.zh||line.text
-  if(!$('#voice').checked||line.failed){
+  if(line.bubbleOnly||!$('#voice').checked||line.failed){
+   if(line.dailyDay&&!line.failed)save('dailyOpening',line.dailyDay)
    captions.push(display)
    showHostBubble(line.text,captions.join(' '))
-   if(!line.optional&&!line.failed)diaryPost('kuro',null,{text:line.text})
+   if(!line.optional&&!line.failed)diaryPost('kuro',null,{dj,text:line.text})
    saveTurn('assistant',display,{broadcast:true,lang,spoken:line.text})
+   if(line.bubbleOnly&&lines.length>1)await new Promise(resolve=>setTimeout(resolve,1600))
    if(line.failed)$('#voiceState').textContent='语音合成失败，仅显示文字。'
    continue
   }
@@ -1744,15 +1902,23 @@ async function startHosting(){
  const row=fm&&active.find(r=>r.i===ix)
  if(row?.listenerRequest){diaryPost('request',ix);delete row.listenerRequest}
  if(!$('#gptOpening').checked)return
+ if(initialProbe&&ai.disabled&&kuroCheck&&!owner.skipped){
+  owner.waitingForDJ=true
+  await initialProbe
+  owner.waitingForDJ=false
+  if(owner!==session||a.paused||epoch!==voiceEpoch)return
+ }
+ const day=radioDay()
+ const daily=hosting()&&!owner.skipped&&!owner.auto&&get('dailyOpening','')!==day
  if(owner.skipped){
   await new Promise(resolve=>setTimeout(resolve,320))
   if(owner!==session||a.paused||epoch!==voiceEpoch)return
   const lang=isEnglishVoice()?'en':'zh'
   const lines=owner.ready?.lines||[]
   void playLines({lang,lines:[nextSkipQuip(lang,!!lines.length),...lines]})
- }else if(owner.ready)void playLines(owner.ready)
- else if(owner.opening&&hosting()){
-  const opening=await prepareHost('opening',ix)
+ }else if(owner.ready&&!daily)void playLines(owner.ready)
+ else if(daily||(owner.opening&&hosting())){
+  const opening=await prepareHost('opening',ix,daily?day:undefined)
   if(owner!==session)return
   if(opening&&epoch===voiceEpoch)void playLines(opening)
  }
@@ -1760,7 +1926,7 @@ async function startHosting(){
  if(owner===session)prefetchNext()
 }
 async function prefetchNext(){
- if(!hosting()||a.paused||!session.started||session.failed||session.host||session.next)return
+ if(!hosting()||a.paused||!session.started||session.waitingForDJ||session.failed||session.host||session.next)return
  const order=listeningOrder(),n=order.indexOf(ix)+1
  if(!n||n>=order.length)return
  const owner=session,target=order[n]
@@ -1769,9 +1935,13 @@ async function prefetchNext(){
  const result=await prepareHost(n===order.length-1?'outro':'change',target)
  if(owner===session&&owner.next===next)next.result=result
 }
+function voiceKey(line,lang){
+ const voice=programVoice(lang,line)
+ return JSON.stringify([dj,voice,voiceTone(voice),line])
+}
 async function synthesize(line,lang,signal){
  const voice=programVoice(lang,line)
- const res=await fetch('/voice',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({line,voice,scene:voiceTone(voice)}),signal})
+ const res=await fetch('/voice',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({dj,line,voice,scene:voiceTone(voice)}),signal})
  if(!res.ok)throw Error('Voice failed')
  return res.blob()
 }
@@ -1811,8 +1981,9 @@ let gainRamp={from:1,to:1,start:0}
 let djContext,djCurve
 function prepareDjAudio(){
  try{
-  if(!window.AudioContext)return
-  djContext??=new window.AudioContext()
+  const AudioGraph=window.AudioContext||window.webkitAudioContext
+  if(!AudioGraph)return
+  djContext??=new AudioGraph()
   if(djContext.state==='suspended')djContext.resume().catch(()=>{})
  }catch{}
 }
@@ -1920,7 +2091,7 @@ async function beginIntro(){
  if(!asset&&!job.blob)$('#voiceState').textContent='正在合成 Qwen 语音…'
  try{
   if(location.protocol!=='http:')throw Error()
-  let blob=job.blob
+  let blob=job.voiceKey===voiceKey(job.line,job.lang)?job.blob:null
   if(asset){
    const file=await fetch(asset,{signal:job.controller.signal})
    if(!file.ok)return done('','failed')
@@ -1939,7 +2110,8 @@ async function beginIntro(){
   arm(job.line.length>120?65000:45000)
   await job.clip.play()
   if(job===intro&&job.trackToken===token){
-   if(!job.optional)diaryPost('kuro',null,{text:job.line})
+   if(job.dailyDay)save('dailyOpening',job.dailyDay)
+   if(!job.optional)diaryPost('kuro',null,{dj,text:job.line})
    saveTurn('assistant',job.display,{broadcast:true,lang:job.lang,spoken:job.line})
   }
   if(job===intro){
@@ -1999,7 +2171,7 @@ function endPage(){
  chatEpoch++;chatAbort?.abort();chatAbort=null
  chatThinking=false
  turns=[];pendingLocal=false
- if(lastProgram?.source==='Kuro'){lastProgram=null;$('#planRows').replaceChildren();$('#showPlan').hidden=true}
+ if(['Kuro','Mochi'].includes(lastProgram?.source)){lastProgram=null;$('#planRows').replaceChildren();$('#showPlan').hidden=true}
  $('#req').value=''
  resetListener()
  message=null;bubble.hidden=true;speech.textContent=''
@@ -2041,7 +2213,7 @@ function playingInfo(){
 }
 function singleRequest(q){
  // Require a complete request clause even when the model suggests an insertion.
- const m=q.trim().match(/^(?:请|麻烦|帮我|给我|我|能不能|可以|Kuro|[，,\s])*(?:(?:下一首|下首)(?:想听|放|听|播放)?|想听|点歌|点播|插播|插一首|插首|点一首|点首|来一首|放一首|播放|放首|播一首|放(?=《))[\s：:]*《?([^《》。，,！？!?]+?)》?(?:的歌)?(?:吧|呀|啊|好吗|可以吗|谢谢)?[\s。！!？?]*$/i)
+ const m=q.trim().match(/^(?:请|麻烦|帮我|给我|我|能不能|可以|Kuro|Mochi|[，,\s])*(?:(?:下一首|下首)(?:想听|放|听|播放)?|想听|点歌|点播|插播|插一首|插首|点一首|点首|来一首|放一首|播放|放首|播一首|放(?=《))[\s：:]*《?([^《》。，,！？!?]+?)》?(?:的歌)?(?:吧|呀|啊|好吗|可以吗|谢谢)?[\s。！!？?]*$/i)
  return m?.[1].trim()||''
 }
 function listenerAction(q,result){
@@ -2109,7 +2281,7 @@ function playTurnPlan(rows,n,channel){
  const list=rows.map((r,k)=>({...r,k,i:tracks.findIndex((s,j)=>!s.archived&&keyFor(j)===r.key)})).filter(r=>r.i>=0&&eligible(r.i))
  const first=list.findIndex(r=>r.k===n)
  if(first<0)return say('曲目暂不可用，请重新编排。')
- lastProgram={source:'Kuro',time:stamp(),station:channel??station,rows}
+ lastProgram={source:djName(),time:stamp(),station:channel??station,rows}
  station=lastProgram.station;pack=list;stationPlay(first,true)
 }
 function queueTrackNext(row,i){
@@ -2120,12 +2292,12 @@ function queueTrackNext(row,i){
  rememberQueue(keyFor(ix));paintHost()
  say('已排在下一首。')
 }
-function messageAvatar(role){
+function messageAvatar(role,id=dj){
  const icon=document.createElement('span')
  icon.className='msg-avatar'
  icon.setAttribute?.('aria-hidden','true')
  const bird='<path fill="#23203c" d="M4 18h2v-4h2V7h2V5h7v2h2v6h-3v5h-2v2H4z"/><path fill="#fff6dd" d="M14 8h3v3h-3z"/><path fill="#ffad60" d="M19 10h3v3h-3z"/><path fill="#716095" d="M8 14h6v2h-2v2H8z"/>'
- icon.innerHTML='<svg viewBox="0 0 24 24" shape-rendering="crispEdges">'+(role==='user'?bird:'<use href="#kuroPixels"/>')+'</svg>'
+ icon.innerHTML='<svg viewBox="0 0 24 24" shape-rendering="crispEdges">'+(role==='user'?bird:'<use href="#'+(id==='mochi'?'mochi':'kuro')+'Pixels"/>')+'</svg>'
  return icon
 }
 function renderChat(followNew=false){
@@ -2137,7 +2309,7 @@ function renderChat(followNew=false){
  if(!turns.length&&!chatThinking){
   const empty=document.createElement('p')
   empty.className='chat-empty'
-  empty.textContent=ai.checked?'今天想聊什么？':'可以在这里点歌。在设置里开启 Kuro 聊天。'
+  empty.textContent=ai.checked?'今天想聊什么？':'可以在这里点歌。在设置里开启 ' + djName() + ' 聊天。'
   log.append(empty)
  }
  let lastTime=0
@@ -2158,11 +2330,11 @@ function renderChat(followNew=false){
   }
   const wrap=document.createElement('div')
   wrap.className='msg '+turn.role
-  wrap.setAttribute?.('aria-label',turn.role==='assistant'?'Kuro':'我')
+  wrap.setAttribute?.('aria-label',turn.role==='assistant'?djName(turn.dj||'kuro'):'我')
   const bubbleEl=document.createElement('div')
   bubbleEl.className='msg-bubble'
   bubbleEl.textContent=turn.text
-  wrap.append(messageAvatar(turn.role),bubbleEl)
+  wrap.append(messageAvatar(turn.role,turn.dj||'kuro'),bubbleEl)
   if(turn.broadcast?$('#voice').checked:turn.role==='assistant'&&turn.spoken&&$('#chatVoice').checked){
    const replay=document.createElement('button')
    replay.type='button';replay.className='ghost msg-replay'
@@ -2217,7 +2389,7 @@ function renderChat(followNew=false){
   const wait=document.createElement('div')
   wait.className='msg assistant thinking'
   const b=document.createElement('div');b.className='msg-bubble'
-  b.setAttribute?.('aria-label','Kuro 正在思考')
+  b.setAttribute?.('aria-label',djName()+' 正在思考')
   for(let i=0;i<3;i++)b.append(document.createElement('i'))
   wait.append(messageAvatar('assistant'),b)
   log.append(wait)
@@ -2232,7 +2404,7 @@ function saveTurn(role,text,extra={}){
   const prev=turns.at(-1)
   if(prev?.role==='system'&&prev.text===text)return
  }
- turns=[...turns,{role,text,time:stamp(),...extra}].slice(-60)
+ turns=[...turns,{role,text,time:stamp(),...extra,...(role==='assistant'?{dj}:{})}].slice(-60)
 
  renderChat(role==='user')
 }
@@ -2279,7 +2451,7 @@ function showChatOverlay(){
 }
 async function memoryCommand(q){
  try{
-  const res=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q,useMemory:memoryOn()}),signal:AbortSignal.timeout(3000)})
+  const res=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({dj,q,useMemory:memoryOn()}),signal:AbortSignal.timeout(3000)})
   if(!res.ok)throw Error()
   const info=await res.json()
   if(chatOpen&&info.reply)saveTurn('assistant',info.reply)
@@ -2323,7 +2495,7 @@ window.addEventListener?.('keydown',e=>{
  }
 })
 $('#clearChat').onclick=async()=>{
- if(!confirm('清空页面和本机近期对话？日记中的聊天摘录和 Kuro 的了解仍会保留。'))return
+ if(!confirm('清空页面和本机近期对话？日记中的聊天摘录和 ' + djName() + ' 的了解仍会保留。'))return
  if(location.protocol==='http:'){
   try{
    const res=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q:'清空聊天记忆'})})
@@ -2337,8 +2509,8 @@ function clearDialogView(){
  if(chatAbort){chatAbort.abort();chatAbort=null;chatThinking=false;aiMode()}
  resetListener()
  turns=[];localStorage.removeItem('bay.kuroTurns')
- if(get(musicKey('lastProgram'),null)?.source==='Kuro')localStorage.removeItem('bay.'+musicKey('lastProgram'))
- if(lastProgram?.source==='Kuro'){
+ if(['Kuro','Mochi'].includes(get(musicKey('lastProgram'),null)?.source))localStorage.removeItem('bay.'+musicKey('lastProgram'))
+ if(['Kuro','Mochi'].includes(lastProgram?.source)){
   lastProgram=null
   $('#showPlan').hidden=true;$('#planRows').replaceChildren();renderChat()
  }
@@ -2377,16 +2549,16 @@ async function talk(q,direct=localChatReply(q,isEnglishVoice())){
  statusGPT('')
  const timer=setTimeout(()=>ctrl.abort(),engine.value==='auto'?78000:68000)
  const waiting=setTimeout(()=>{
-  if(epoch===chatEpoch&&chatThinking)speakBubble('还在等 Kuro 回复，音乐会继续播放。',true)
+  if(epoch===chatEpoch&&chatThinking)speakBubble('还在等 ' + djName() + ' 回复，音乐会继续播放。',true)
  },12000)
  try{
   let result={reply:direct&&lang==='en'?localChatReply(q,false)||direct:direct,spoken:direct,plan:[]}
   if(!direct){
-   const body={q,lang,hour:new Date().getHours(),scene:voiceScene(),songs:pool.map(candidatePayload),useMemory:memoryOn()}
+   const body={dj,q,lang,hour:new Date().getHours(),scene:voiceScene(),songs:pool.map(candidatePayload),useMemory:memoryOn()}
    body.djMode=djMode
    body.nowPlaying=playingInfo()
    if(ref>=0)body.reference=tagSong(ref)
-   const res=await kuroRequest('/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,shareDiary:shareDiary(),allowWeather:allowWeather(),engine:engine.value}),signal:ctrl.signal})
+   const res=await kuroRequest('/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,...diaryFields(),allowWeather:allowWeather(),engine:engine.value}),signal:ctrl.signal})
    if(!res.ok)throw Object.assign(Error(),{status:res.status})
    result=await res.json()
    clearTimeout(waiting)
@@ -2430,7 +2602,7 @@ async function talk(q,direct=localChatReply(q,isEnglishVoice())){
   if(action==='show'&&!picks.length&&targetChannel!=null)picks.push(...buildCandidatePool(targetChannel).slice(0,5))
   if((!action||action==='show')&&picks.length){
    rows=picks.map(({key,why})=>({key,why}))
-   lastProgram={source:'Kuro',time:stamp(),station:targetChannel??station,rows}
+   lastProgram={source:djName(),time:stamp(),station:targetChannel??station,rows}
    recordRecommendedKeys(rows.map(r=>r.key))
    renderProgram()
   }
@@ -2445,7 +2617,7 @@ async function talk(q,direct=localChatReply(q,isEnglishVoice())){
  }catch(err){
   if(epoch!==chatEpoch||radio!==radioEpoch||!ai.checked)return
   chatThinking=false
-  const errorText=ctrl.signal.aborted?'这次回复超时了，音乐继续播放。':({401:'WorkBuddy 需要登录。请打开「登录 WorkBuddy.command」完成授权。',409:'另一条请求还在处理中，请稍后再发一次。',503:'找不到所选 Kuro 引擎，请检查安装或切换引擎。',504:'这次回复超时了，请再试一次。',400:'消息或曲目信息格式有误，请换个说法试试。'})[err.status]||'这次没接通 Kuro，请稍后重试。'
+  const errorText=ctrl.signal.aborted?'这次回复超时了，音乐继续播放。':({401:'WorkBuddy 需要登录。请打开「登录 WorkBuddy.command」完成授权。',409:'另一条请求还在处理中，请稍后再发一次。',503:'找不到所选 '+djName()+' 引擎，请检查安装或切换引擎。',504:'这次回复超时了，请再试一次。',400:'消息或曲目信息格式有误，请换个说法试试。'})[err.status]||'这次没接通 '+djName()+'，请稍后重试。'
   saveTurn('assistant',errorText)
   if(replyVoice===voiceEpoch)say(errorText)
  }finally{
@@ -2462,11 +2634,25 @@ async function talk(q,direct=localChatReply(q,isEnglishVoice())){
 
 function statusGPT(message){$('#gptStatus').textContent=message}
 function aiMode(){
- $('#info').textContent=ai.checked?'已启用。可以在聊天里点歌或说说想听的氛围。':'勾选后可和 Kuro 聊天、点歌和开启主持。'
+ $('#info').textContent=ai.checked?'已启用。可以在聊天里点歌或说说想听的氛围。':'勾选后可和 ' + djName() + ' 聊天、点歌和开启主持。'
  $('#requestSong').title=ai.checked?'发送':'点歌'
  reportBrain()
  if(!turns.length&&chatOpen)renderChat()
- $('#req').placeholder=ai.checked?'和 Kuro 聊聊…':'点歌或输入指令…'
+ $('#req').placeholder=ai.checked?'和 ' + djName() + ' 聊聊…':'点歌或输入指令…'
+}
+let updateNotified=false,updateRetry=false
+function showUpdate(update){
+ if(!update?.available||updateNotified)return
+ updateNotified=true
+ const note='电台有新版本（'+(update.message||update.sha)+'），下次双击启动时会尝试自动更新。'
+ const status=$('#updateStatus')
+ status.textContent=note
+ status.hidden=false
+ function remind(){
+  if(message||intro||voicing||chatThinking||catSound){setTimeout(remind,1500);return}
+  speakBubble((dj==='mochi'?'汪！':'喵，')+note)
+ }
+ remind()
 }
 async function checkKuro(automatic=false){
  if(kuroCheck||location.protocol!=='http:')return false
@@ -2481,6 +2667,16 @@ async function checkKuro(automatic=false){
   if(!res.ok)throw Error()
   const s=await res.json()
   if(kuroCheck!==task)return false
+  showUpdate(s.update)
+  if(s.updatePending&&!updateRetry){
+   updateRetry=true
+   setTimeout(async()=>{
+    try{
+     const res=await fetch('/status',{cache:'no-store',signal:AbortSignal.timeout(3000)})
+     if(res.ok)showUpdate((await res.json()).update)
+    }catch{}
+   },6500)
+  }
   if(s.qwenVoice===false&&s.edgeEnglish&&get('speaker',null)===null)$('#speaker').value='qwen:aiden'
   if(s.blocked){restricted=true;$('#playCloud').hidden=true;$('#sync').disabled=true;$('#netAlert').textContent='网易云 -460 · 本次服务已暂停在线请求，可手动选择本地音乐'}
   if(s.engines)for(const option of engine.options||[])option.disabled=s.engines[option.value]===false
@@ -2527,12 +2723,12 @@ if(!djMode){
  if(ai.checked)return talk(q)
  const list=tracks.flatMap((s,i)=>eligible(i)&&[s.title,s.name,s.artist].some(x=>x&&q.includes(x))?[{key:keyFor(i),why:'本地点歌'}]:[]).slice(0,5)
  saveTurn('user',q)
- saveTurn('assistant',list.length?'给你找到了，点歌卡播放。':'可以输入歌名，或开启 Kuro 聊天。',{plan:list})
+ saveTurn('assistant',list.length?'给你找到了，点歌卡播放。':'可以输入歌名，或开启 ' + djName() + ' 聊天。',{plan:list})
  return
 }
 if(isGreeting(q)){
  if(chatAbort){try{chatAbort.abort()}catch{}chatAbort=null;chatEpoch++;chatThinking=false;aiMode()}
- saveTurn('user',q);saveTurn('assistant','喵～')
+ saveTurn('user',q);saveTurn('assistant',greeting())
  showChatOverlay()
  return greet()
 }
@@ -2568,7 +2764,7 @@ const term=singleRequest(q)||q
 const i=tracks.findIndex((song,j)=>j!==ix&&eligible(j)&&[song.title,song.name,song.artist].some(x=>x&&norm(x)===norm(term)))
 saveTurn('user',q)
 const queued=i>=0&&term!==q&&reviseRadio([{i,key:keyFor(i)}],true)
-const reply=queued?'下一首是《'+trackLabel(tracks[i])+'》。':i>=0?'点歌卡播放。':'可以输入歌名，或开启 Kuro 聊天。'
+const reply=queued?'下一首是《'+trackLabel(tracks[i])+'》。':i>=0?'点歌卡播放。':'可以输入歌名，或开启 ' + djName() + ' 聊天。'
 saveTurn('assistant',reply,i>=0&&!queued?{plan:[{key:keyFor(i)}]}:{})
 say(reply)}
 const shelf=musicHub,draft=$('#draft')
@@ -2738,6 +2934,7 @@ function loadLibrary(){
  if(!accountLists.length&&!library.length)add('',listOwner==='pending'?'等待账号歌单':signedIn?'暂无歌单':'登录或添加公开歌单')
  if(library.length)add('*','已同步歌单 · 去重后 '+songs.length+' 首')
  select.value=scope
+ return syncKnowledge()
 }
 function scopedIds(){
  if(scope==='*')return remoteIds
@@ -3246,23 +3443,76 @@ function recordRecommendedKeys(keys){
  const now=stamp()
  for(const k of keys)if(k)recentRecMap.set(k,now)
 }
+function diaryFields(){
+ const enabled=shareDiary()
+ return enabled?{shareDiary:true,openTodos:window.ravenOpenTodos?.()}:{shareDiary:false}
+}
 function shareDiary(){return memoryOn()&&$('#shareDiary').checked}
 async function privatePost(url,body){
  const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,useMemory:memoryOn()})})
  if(!res.ok)throw Error(String(res.status))
  return res.json()
 }
+function libraryTasteSeed(){
+ const artists=new Map(),styles=new Map(),shared=[]
+ const count=(map,key)=>map.set(key,(map.get(key)||0)+1)
+ const top=(map,n)=>[...map].sort((a,b)=>b[1]-a[1]).slice(0,n)
+ const clean=x=>typeof x==='string'&&x.trim()&&!/[\/\\\r\n=]|https?:|www\.|music\.163|cookie|token|secret|password|music_[ua]|session|账号|帐号|账户|密码|密钥|验证码|\b(?:uid|id)\b|(?:user|account).?id|\d{5,}|^\d+$/i.test(x.trim())
+ tracks.forEach((t,i)=>{
+  if(i<3||!t.id||t.archived||t.external||t.discovered)return
+  for(const tag of tagSong(i))if(tag!=='未分类')count(styles,tag)
+  if(!clean(t.artist))return
+  count(artists,t.artist)
+  const n=new Set(t.lists||[]).size
+  if(n>1&&clean(t.title))shared.push([t.title+' · '+t.artist,n])
+ })
+ const rows=[]
+ function group(label,items){
+  let line=''
+  for(const [name,n] of items){
+   const part=name+'('+n+'首)'
+   if(part.length+label.length>120)continue
+   if(line&&line.length+part.length+1>120){rows.push(line);line=''}
+   line+=(line?'、':label)+part
+  }
+  if(line)rows.push(line)
+ }
+ group('常听歌手：',top(artists,12))
+ group('风格标签：',top(styles,8))
+ for(const [name] of shared.sort((a,b)=>b[1]-a[1]).slice(0,8))if(name.length<=115)rows.push('跨单曲目：'+name)
+ return rows.slice(0,20)
+}
+function libraryPayload(){return shareDiary()?{library:libraryTasteSeed()}:{}}
 function syncKnowledge(){
  $('#shareDiary').disabled=!memoryOn()
  $('#reflectNow').disabled=!shareDiary()
  if(location.protocol!=='http:')return Promise.resolve()
- return privatePost('/knows/settings',{enabled:shareDiary(),engine:engine.value}).catch(()=>{$('#knowsText').textContent='设置同步失败'})
+ return privatePost('/knows/settings',{enabled:shareDiary(),engine:engine.value,...libraryPayload()}).catch(()=>{$('#knowsText').textContent='设置同步失败'})
+}
+let manualDirty=false
+$('#knowsManual').oninput=()=>{manualDirty=true;$('#knowsManualMsg').textContent=''}
+$('#saveKnowsManual').onclick=async e=>{
+ const button=e.currentTarget,field=$('#knowsManual'),msg=$('#knowsManualMsg'),text=field.value
+ button.disabled=true
+ msg.textContent='保存中…'
+ try{
+  const data=await privatePost('/knows/manual',{text})
+  if(field.value===text){
+   field.value=data.manual
+   manualDirty=false
+   msg.textContent='已保存，立即生效'
+   resetListener()
+  }
+ }catch(err){msg.textContent=err.message==='400'?'请检查长度、敏感信息或观察标题。':'保存失败，请重试。'}
+ finally{button.disabled=false}
 }
 async function showKnowledge(){
  try{
   const r=await fetch('/knows')
   if(!r.ok)throw Error()
-  $('#knowsText').textContent=(await r.json()).text||'还没有观察。'
+  const data=await r.json()
+  if(!manualDirty)$('#knowsManual').value=data.manual||''
+  $('#knowsText').textContent=data.auto||'还没有自动观察。开启日记共享，同步网易云歌单或听几首歌后，点下方按钮即可生成。'
  }catch{$('#knowsText').textContent='读取失败'}
 }
 $('#knowsPanel').ontoggle=()=>{if($('#knowsPanel').open)showKnowledge()}
@@ -3271,7 +3521,7 @@ $('#reflectNow').onclick=async()=>{
  $('#reflectNow').disabled=true
  $('#knowsText').textContent='正在整理最近的事…'
  try{
-  if((await privatePost('/knows/reflect',{})).ok)await showKnowledge()
+  if((await privatePost('/knows/reflect',libraryPayload())).ok)await showKnowledge()
   else $('#knowsText').textContent='还没有足够的资料。'
  }catch(e){$('#knowsText').textContent=e.message==='409'?'DJ 正忙，五分钟后再试。':'这次没能更新，原内容已保留。'}
  finally{$('#reflectNow').disabled=!shareDiary()}
@@ -3296,7 +3546,6 @@ function avoidedSkipTags(now=stamp()){
  }
  return new Set([...counts].filter(([,c])=>c>=2).map(([t])=>t))
 }
-syncKnowledge().then(()=>{diaryPost('open');void loadDiarySignals()})
 $('#useMemory').onchange=e=>{
  syncKnowledge()
  if(chatAbort){chatEpoch++;chatAbort.abort();chatAbort=null;chatThinking=false;aiMode()}
@@ -3781,7 +4030,7 @@ $('#onlyLocal').onchange=e=>{offline=e.target.checked;save('offline',offline);if
  active=active.filter(x=>!tracks[x.i].id);queue=active.map(x=>x.i);if(!active.length){fm=false;a.pause();updateBadge()}}display()}
 
 
-loadLibrary()
+loadLibrary().then(()=>{diaryPost('open');void loadDiarySignals()})
 if(externalPool?.songs?.length)mergeExternalPool(externalPool.songs)
 loadQueue()
 renderChat()
@@ -3795,7 +4044,7 @@ function formatClock(d=new Date(),en=false){
 }
 if(location.protocol==='http:'){
  let bootRestore
- void checkKuro()
+ initialProbe=checkKuro()
  void readConditions()
  if(browserKey){
   const restoreSeq=scanSeq
@@ -3864,6 +4113,40 @@ if(document.body?.classList){
  $('#miniQueue').onclick=()=>$('#showTitle').click()
  layout(!!get('mini',false),true)
 }
+const kuroNote=$('#catNote').textContent
+function paintDJ(){
+ const name=djName(),target=djName(dj==='kuro'?'mochi':'kuro')
+ $('#djSelect').value=dj
+ $('#djBadge').textContent=name.toUpperCase()
+ for(const label of document.querySelectorAll?.('[data-dj-name]')||[])label.textContent=name
+ for(const icon of document.querySelectorAll?.('.kuro-face use,#helloKuro use')||[])icon.setAttribute('href','#'+dj+'Pixels')
+ $('#chatSwitchDJ').title='换班给 '+target
+ for(const id of ['toggleChat','miniChat','req'])$('#'+id).setAttribute?.('aria-label','和 '+name+' 聊聊')
+ $('#toggleChat').title='和 '+name+' 聊聊（/）'
+ $('#chatOverlay').setAttribute?.('aria-label','与 '+name+' 的对话')
+ $('#helloKuro').title='和 '+name+' 打招呼'
+ $('#helloKuro').setAttribute?.('aria-label',$('#helloKuro').title)
+ $('#catNote').textContent=dj==='mochi'?'Mochi 打招呼时轻叫两声，摸头时开心哼唧。聊天语音可单独开启。':kuroNote
+ window.paintTicketDJ?.()
+}
+function changeDJ(next,remote=false){
+ if(next===dj||!['kuro','mochi'].includes(next))return
+ cancelHost();interruptKuro();hideHostBubble()
+ chatEpoch++;chatAbort?.abort();chatAbort=null;chatThinking=false
+ dj=next
+ session.refreshHost=true
+ if(!remote)save('dj',dj)
+ paintDJ();aiMode();renderChat();paintHost()
+ if(remote)return
+ speakBubble(dj==='mochi'?'Mochi 来接班啦，咱们接着听！':'喵，我回来接班了。',false,true)
+ void catEffect('meow')
+}
+$('#chatSwitchDJ').onclick=()=>changeDJ(dj==='mochi'?'kuro':'mochi')
+$('#djSelect').onchange=()=>changeDJ($('#djSelect').value)
+paintDJ()
+window.addEventListener?.('storage',e=>{
+ if(e.key==='bay.dj')changeDJ(get('dj','kuro'),true)
+})
 </script>
 <script type="module">
 const host=document.createElement('div')
@@ -4098,7 +4381,7 @@ shadow.innerHTML=`<style>.raven-ticket {
 .mini .raven-ticket header{border-radius:0;border-top:0}
 .raven-ticket header:after{content:"";position:absolute;bottom:2px;left:4px;right:4px;height:9px;background:#090818;box-shadow:0 1px #756a8d;border-radius:0}
 .raven-ticket .brand{color:#ffce84;align-self:center;padding:0}
-.brand:after{content:"KURO · FM";letter-spacing:1.4px}
+.brand:after{content:var(--ticket-brand,"KURO · FM");letter-spacing:1.4px}
 .raven-ticket nav{color:#e1d5f4;order:1;gap:14px}
 .raven-ticket nav button:hover{color:#ffcc80}
 .raven-ticket .add{order:2;width:100%;background:none;mask:none;padding:4px 2px 6px}
@@ -4127,7 +4410,7 @@ shadow.innerHTML=`<style>.raven-ticket {
 #demo:not(.mini) #feed{z-index:42}
 #kuro{z-index:45}
 </style><div id="demo"><button id="stub"><span><svg aria-hidden="true" width="11" height="10" viewBox="0 0 12 10" shape-rendering="crispEdges"><path fill="currentColor" d="M0 3h2v3H0zM3 0h2v3H3zM7 0h2v3H7zM10 3h2v3h-2zM4 5h4v1h1v1h1v3H7V9H5v1H2V7h1V6h1z"/></svg>今日待办 <b id="leftCount"></b></span></button><div id="feed"><div id="mount"></div></div></div>
-<div id="kuro" role="status">✦ KURO<span></span></div>`
+<div id="kuro" role="status">✦ <b>KURO</b><span></span></div>`
 
 // Offline mirror for file: browsers that block external module imports.
 function offline(){
@@ -4484,8 +4767,9 @@ const seal = `<svg class="seal" viewBox="0 0 110 110" aria-label="KURO CHECKED A
 <path d="M15 59H95M22 81H88" stroke-width="2"/></g>
 <g fill="currentColor" text-anchor="middle" font-weight="bold">
 <text x="55" y="28" font-size="10">KURO CHECKED</text>
-<ellipse cx="42" cy="42" rx="3" ry="4"/><ellipse cx="50" cy="36" rx="3" ry="4"/><ellipse cx="60" cy="36" rx="3" ry="4"/><ellipse cx="68" cy="42" rx="3" ry="4"/>
-<path d="M45 51Q55 30 65 51Q67 57 55 54Q43 57 45 51"/>
+<g class="paw"><ellipse cx="42" cy="42" rx="3" ry="4"/><ellipse cx="50" cy="36" rx="3" ry="4"/><ellipse cx="60" cy="36" rx="3" ry="4"/><ellipse cx="68" cy="42" rx="3" ry="4"/>
+<path d="M45 51Q55 30 65 51Q67 57 55 54Q43 57 45 51"/></g>
+<path class="bone" display="none" d="M42 39C34 30 26 42 34 45C26 51 37 60 42 50H68C73 60 84 51 76 45C84 42 76 30 68 39Z"/>
 <text x="55" y="76" font-size="17">ALL DONE</text><text x="55" y="94">✦</text></g></svg>`
 
 function mountRavenTicket(container, options = {}) {
@@ -4866,12 +5150,24 @@ ticket=mount(shadow.querySelector("#mount"),{
   onPopout:()=>window.open("?popout","ravenTicket","width=400,height=640"),
   onTear(item){
    if(item?.text)window.diaryPost?.('todo',-1,{text:item.text})
-   if(ticket?.getState().items.length)say("收好啦。")
+   if(ticket?.getState().items.length)say(dj==='mochi'?'又拿下一件，真利落！':'收好啦。')
   },
-  onAllDone(){say("收工，喵！")},
+  onAllDone(){say(dj==='mochi'?'全搞定啦！今天你超棒。':'收工，喵！')},
   onUndo(){say("粘好啦。")}
 })
 
+window.ravenOpenTodos=()=>ticket.getState().items.map(item=>item.text.trim().slice(0,80)).filter(Boolean).slice(0,8)
+window.paintTicketDJ=()=>{
+ const name=djName().toUpperCase(),seal=shadow.querySelector('.seal')
+ bubble.querySelector('b').textContent=name
+ bubble.classList.remove('show')
+ host.style.setProperty('--ticket-brand','"'+name+' · FM"')
+ seal.setAttribute('aria-label',name+' CHECKED ALL DONE')
+ seal.querySelector('text').textContent=name+' CHECKED'
+ seal.querySelector('.paw').style.display=dj==='mochi'?'none':'inline'
+ seal.querySelector('.bone').style.display=dj==='mochi'?'inline':'none'
+}
+window.paintTicketDJ()
 function syncTicket(){
  const mini=document.body.classList.contains('mini')
  if(mini===demo.classList.contains('mini'))return

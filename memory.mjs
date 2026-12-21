@@ -6,7 +6,7 @@ export const safeDialog=text=>safeText(text)&&!!text.trim()&&!/www\.|系统指�
 function recent(rows,now){
  return (Array.isArray(rows)?rows:[]).filter(t=>['user','assistant'].includes(t?.role)&&safeDialog(t.text)&&
   Number.isFinite(t.at)&&t.at<=now&&now-t.at<48*3600000).slice(-16)
-  .map(({role,text,at})=>({role,text:text.trim().slice(0,200),at}))
+  .map(({role,text,at,dj})=>({role,...(role==='assistant'&&['kuro','mochi'].includes(dj)?{dj}:{}),text:text.trim().slice(0,200),at}))
 }
 
 export function createMemoryStore(path){
@@ -29,9 +29,9 @@ export function createMemoryStore(path){
    if(rows.length!==valid.length)replace(valid)
    return limit>0?valid.slice(-limit):[]
   },
-  addDialog(q,reply,now=Date.now()){
+  addDialog(q,reply,now=Date.now(),dj='kuro'){
    if(!safeDialog(q)||!safeDialog(reply))return false
-   return replace(recent([...rows,{role:'user',text:q,at:now},{role:'assistant',text:reply,at:now}],now))
+   return replace(recent([...rows,{role:'user',text:q,at:now},{role:'assistant',text:reply,at:now,dj:dj==='mochi'?'mochi':'kuro'}],now))
   },
   clearDialog(){
    epoch++

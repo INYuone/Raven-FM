@@ -7,6 +7,7 @@ const TOKEN='6A5AA1D4EAFF4E9FB37E23D68491D6F4'
 const CHROMIUM='143.0.3650.75'
 const MAJOR='143'
 const SEC_VER='2-'+CHROMIUM
+export const EDGE_MOCHI_EN_VOICE='en-US-AndrewNeural'
 export const EDGE_EN_VOICE='en-US-BrianNeural'
 
 const WIN_EPOCH=11644473600

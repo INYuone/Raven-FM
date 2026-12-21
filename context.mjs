@@ -4,7 +4,7 @@ import {safe} from './diary.mjs'
 // Apply the same privacy boundary to free text, including manually edited profile fields.
 export const safeText=s=>safe(s)&&!/file:|data:|blob:|base64,|MUSIC_[UA]|qr.?code|session.?id|user.?id|account.?id|\buid\b|登录凭证|账号编号|(?:^|[\s：:])(?:~|\.{1,2})?\/[\w.-]|\/(?:private|home|tmp|var|etc|Volumes)\/|\\\\/i.test(s)
 
-const fields=['q','hour','scene','lang','engine','songs','strategy','djMode','nowPlaying','reference',
+const fields=['dj','q','hour','scene','lang','engine','songs','strategy','djMode','nowPlaying','reference',
  'mode','side','requested','targetCount','station','weekday','timeText','track','candidates','theme',
  'episode','greetedRecently','position','prev','silentStreak','allowSilence']
 
@@ -16,10 +16,16 @@ export function buildContext(route,data,{memory,personal,conditions,knowledge},n
  }
  out.useMemory=data.useMemory!==false
  if(!out.useMemory)return out
- if(route==='/chat')out.history=memory.getRecentDialog(now,8).map(({role,text})=>({role,text}))
+ if(route==='/chat')out.history=memory.getRecentDialog(now,8).map(({role,text,dj})=>({role,text,...(role==='assistant'&&dj?{dj}:{})}))
+ if(data.shareDiary!==false&&Array.isArray(data.openTodos)){
+  const todos=data.openTodos.filter(safeText).map(s=>s.trim().slice(0,80)).filter(Boolean).slice(0,8)
+  if(todos.length)out.openTodos=todos
+ }
  if(knowledge&&data.shareDiary!==false){
   out.knows=knowledge.visible().split('\n').filter(safeText).join('\n')
-  const rows=knowledge.recent({hours:48}).filter(r=>r.type!=='kuro').slice(-20)
+  const recent=knowledge.recent({hours:48}).filter(r=>r.type!=='kuro')
+  const rows=[...new Set([...recent.filter(r=>r.type==='todo').slice(-8),
+   ...recent.filter(r=>r.type!=='todo').slice(-20)])].sort((a,b)=>a.at-b.at)
   out.diary=knowledge.format(rows).split('\n').filter(safeText).join('\n')
   out.kuroSaid=knowledge.kuroSaid().filter(safeText)
   if(Array.isArray(data.scenes))out.scenes=data.scenes

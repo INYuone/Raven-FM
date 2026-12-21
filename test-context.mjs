@@ -47,3 +47,29 @@ for(const s of ['token:private','Cookie:private','账号 ID 123','userId=123','�
  assert.throws(()=>buildChatPrompt({...input,q:s}),{status:400})
 }
 console.log('PASS private metadata, local paths, audio and credentials excluded')
+
+for(const route of ['/host','/chat']){
+ const base=buildContext(route,{},deps)
+ const selected=buildContext(route,{dj:'mochi',cookie:'private',history:[{text:'private'}],accountId:'private'},deps)
+ assert.deepEqual(selected,{...base,dj:'mochi'})
+ assert.doesNotMatch(JSON.stringify(selected),/private/)
+}
+console.log('PASS shared DJ context and privacy boundary')
+memory.addDialog('晚上好','汪',Date.now(),'mochi')
+assert.equal(buildContext('/chat',{},deps).history.at(-1).dj,'mochi')
+const yesterday=Date.now()-86400000
+const rows=[...Array.from({length:9},(_,i)=>({type:'todo',at:yesterday+i,text:'完成'+i})),
+ ...Array.from({length:22},(_,i)=>({type:'full',at:Date.now()+i,text:'歌曲'+i}))]
+const source={...deps,knowledge:{...deps.knowledge,recent:({hours})=>{assert.equal(hours,48);return rows},format:r=>r.map(x=>x.text).join('\n')}}
+for(const route of ['/host','/chat']){
+ const openTodos=[1,'密码','/tmp/private','  ','  练琴  ',...Array(10).fill('读'.repeat(90))]
+ const build=extra=>buildContext(route,{...body,openTodos,...extra},source)
+ const result=build({})
+ assert.deepEqual(result.diary.split('\n'),rows.filter((_,i)=>i&&i!==9&&i!==10).map(r=>r.text))
+ assert.deepEqual(result.openTodos,['练琴',...Array(7).fill('读'.repeat(80))])
+ const prompt=route==='/chat'?buildChatPrompt(result):buildHostPrompt({...result,event:'opening'})
+ assert.match(prompt,/不要唠叨催促/)
+ assert.deepEqual(JSON.parse(prompt.split('\n').at(-1)).openTodos,result.openTodos)
+ for(const change of [{shareDiary:false},{useMemory:false},{openTodos:'x'},{openTodos:['密码']}])assert(!('openTodos' in build(change)))
+}
+console.log('PASS shared DJ history, retained todos and private open todos')

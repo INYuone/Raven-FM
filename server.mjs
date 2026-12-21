@@ -4,17 +4,44 @@ import {createMemoryStore,safeDialog} from './memory.mjs'
 import * as diary from './diary.mjs'
 import * as knows from './knows.mjs'
 import {join} from 'node:path'
+import {execFile} from 'node:child_process'
+import {promisify} from 'node:util'
 import http from 'node:http'
-import {readFileSync,appendFileSync,statSync,writeFileSync} from 'node:fs'
+import {existsSync,readFileSync,appendFileSync,statSync,writeFileSync} from 'node:fs'
+
+let updateInfo=null,updatePending=false
+async function checkUpdate(){
+ updatePending=true
+ try{
+  const cwd=new URL('.',import.meta.url)
+  if(!existsSync(new URL('.git',cwd)))return
+  const {stdout}=await promisify(execFile)('git',['rev-parse','HEAD'],{cwd,timeout:3000})
+  const res=await fetch('https://api.github.com/repos/INYuone/Raven-FM/commits/main',{
+   headers:{'User-Agent':'Raven-FM'},signal:AbortSignal.timeout(3000)
+  })
+  if(!res.ok)return
+  const {sha,commit}=await res.json()
+  if(/^[a-f0-9]{40}$/.test(sha)&&sha!==stdout.trim()){
+   updateInfo={available:true,sha:sha.slice(0,7),message:commit.message.split(/[\r\n]/)[0].slice(0,60)}
+  }
+ }catch{}finally{updatePending=false}
+}
 const clips=new Map(['meow','purr'].map(kind=>{
  const path='/kuro-'+kind+'.mp3'
  return [path,readFileSync(new URL('.'+path,import.meta.url))]
 }))
-for(let i=1;i<=5;i++){
- const path='/skip-en/'+i+'.wav'
+for(const path of ['/mochi-bark.wav','/mochi-bark.mp3','/mochi-happy.wav','/mochi-happy.mp3']){
  try{clips.set(path,readFileSync(new URL('.'+path,import.meta.url)))}catch(err){if(err.code!=='ENOENT')throw err}
 }
-const page=readFileSync(new URL('index.html',import.meta.url))
+for(const dir of ['/skip-en/','/skip-mochi-en/']){
+ for(let i=1;i<=5;i++){
+  const path=dir+i+'.wav'
+  try{clips.set(path,readFileSync(new URL('.'+path,import.meta.url)))}catch(err){if(err.code!=='ENOENT')throw err}
+ }
+}
+const petFiles=[...clips.keys()].filter(path=>path.startsWith('/mochi-'))
+const page=readFileSync(new URL('index.html',import.meta.url),'utf8')
+ .replace('/*petFiles*/[]',JSON.stringify(petFiles))
 import {acquireRadio,shutdownRadio,ready,engines,chat,host as djHost} from './dj.mjs'
 import {readProfile} from './profile.mjs'
 import {weatherService} from './weather.mjs'
@@ -53,12 +80,15 @@ const knowledge={...diary,visible:knows.visible}
 const settings=join(diary.root,'.radio-reflection.json')
 let policy={},task,retry
 try{policy=JSON.parse(diary.load(settings))}catch{}
-async function reflectNow(force=false){
+let librarySeed=[]
+const cleanLibrary=value=>Array.isArray(value)?knows.cleanLibrary(value):[]
+const knowledgeView=()=>({text:knows.display(),manual:knows.manualBody(),auto:knows.read().auto})
+async function reflectNow(force=false,library=librarySeed){
  if(!policy.enabled||(!force&&!knows.shouldReflect()))return false
  if(task)return task
  const seed={taste:personal.音乐品味,style:personal.交流习惯,life:personal.生活背景}
  const controller=new AbortController()
- task=knows.reflect(controller.signal,{engine:policy.engine,seed}).catch(e=>{
+ task=knows.reflect(controller.signal,{engine:policy.engine,seed,library}).catch(e=>{
   if(e.status===409){
    clearTimeout(retry)
    retry=setTimeout(()=>reflectNow(force).catch(()=>{}),300000)
@@ -79,23 +109,29 @@ if(req.method==='GET'&&clips.has(req.url)){
 }
 if(req.url==='/'){res.writeHead(200,{'Content-Type':'text/html;charset=utf-8','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer','Cache-Control':'no-store'});return res.end(page)}
 if(req.url==='/events')return send(200,{events:cloud.events(),blocked:cloud.blocked()})
-if(req.url==='/status')return send(200,{ready,engines,blocked:cloud.blocked(),qwenVoice:qwenReady,edgeEnglish:edgeEnglishReady})
+if(req.url==='/status')return send(200,{update:updateInfo,updatePending,ready,engines,blocked:cloud.blocked(),qwenVoice:qwenReady,edgeEnglish:edgeEnglishReady})
 
 const isSameOriginJson=req.method==='POST'&&req.headers.origin==='http://'+host&&req.headers['content-type']==='application/json'
 
 if(req.url==='/knows'&&req.method==='GET'){
- try{return send(200,{text:knows.display()})}catch{return send(500,{})}
+ try{return send(200,knowledgeView())}catch{return send(500,{})}
 }
 if(req.url==='/diary/signals'&&req.method==='GET'){
  try{return send(200,policy.useMemory===false?{tracks:{},artists:{}}:diary.signals())}catch{return send(500,{})}
 }
-if(isSameOriginJson&&['/diary','/knows/reflect','/knows/settings'].includes(req.url)){
+if(isSameOriginJson&&['/diary','/knows/manual','/knows/reflect','/knows/settings'].includes(req.url)){
  try{
   const data=await readJson(req,8192)
+  if(req.url==='/knows/manual'){
+   if(!safeText(data?.text))return send(400,{})
+   try{knows.saveManual(data.text)}catch(e){if(e instanceof TypeError)return send(400,{});throw e}
+   return send(200,{ok:true,...knowledgeView()})
+  }
   if(req.url==='/knows/settings'){
    if(!['workbuddy','codex','auto'].includes(data.engine))return send(400,{})
    const changed=policy.engine!==data.engine
    policy={useMemory:data.useMemory===true,enabled:data.enabled===true&&data.useMemory===true,engine:data.engine}
+   librarySeed=policy.enabled?cleanLibrary(data.library):[]
    if(!policy.enabled||changed)task?.cancel()
    if(!policy.enabled)clearTimeout(retry)
    diary.save(settings,JSON.stringify(policy))
@@ -103,13 +139,13 @@ if(isSameOriginJson&&['/diary','/knows/reflect','/knows/settings'].includes(req.
   }
   if(req.url==='/knows/reflect'){
    if(!policy.enabled||!data.useMemory)return send(403,{})
-   return send(200,{ok:await reflectNow(true)})
+   return send(200,{ok:await reflectNow(true,data.library===undefined?librarySeed:cleanLibrary(data.library))})
   }
   if(policy.useMemory===false||data.useMemory!==true)return send(200,{ok:false})
   const ok=[data.text,data.title,data.artist,data.scene].every(s=>s==null||safeText(s))&&diary.append(data)
   if(ok&&data.type==='open')reflectNow().catch(()=>{})
   return send(200,{ok})
- }catch(e){return send(e.status===409?409:500,{})}
+ }catch(e){return send([400,409,413].includes(e.status)?e.status:500,{})}
 }
 if(req.url==='/weather'&&isSameOriginJson){
  req.resume()
@@ -160,6 +196,7 @@ if((!['/chat','/voice','/host'].includes(req.url))||!isSameOriginJson)return sen
 
 try{
 const data=await readJson(req,req.url==='/voice'?2048:64000)
+if(data.dj!==undefined&&!['kuro','mochi'].includes(data.dj))return send(400,{})
 if(req.url==='/chat'&&typeof data.q==='string'){
  const q=data.q.trim()
  if(/^你记得我什么[。！!？?]?$/.test(q)){
@@ -181,7 +218,13 @@ if(req.url==='/voice'){
  return res.end(wav)
 }
 data.useMemory=data.useMemory===true&&policy.useMemory!==false
-const enriched=buildContext(req.url,data,{memory,personal,conditions,knowledge:policy.enabled&&data.shareDiary===true?knowledge:null})
+data.shareDiary=policy.enabled===true&&data.shareDiary===true
+const dailyOpening=req.url==='/host'&&data.event==='opening'&&data.dailyOpening===true
+if(dailyOpening&&data.allowWeather===true){
+ await Promise.race([conditions.opening(personal.城市),new Promise(resolve=>setTimeout(resolve,1200))])
+ if(controller.signal.aborted||res.destroyed)return
+}
+const enriched=buildContext(req.url,data,{memory,personal,conditions,knowledge:data.shareDiary?knowledge:null})
 const epoch=memory.dialogEpoch()
 if(req.url==='/chat'){
  const reply=await chat(enriched,controller.signal)
@@ -189,11 +232,11 @@ if(req.url==='/chat'){
  if(epoch!==memory.dialogEpoch())return send(409,{})
  const canSave=data.useMemory&&policy.useMemory!==false&&safeDialog(data.q)&&safeDialog(reply.reply)
  if(canSave)try{diary.append({type:'chat',text:data.q})}catch{reply.memoryFailed=true}
- if(canSave&&!memory.addDialog(data.q,reply.reply))reply.memoryFailed=true
+ if(canSave&&!memory.addDialog(data.q,reply.reply,Date.now(),data.dj||'kuro'))reply.memoryFailed=true
  return send(200,reply)
 }
 if(req.url==='/host'){
- const resData=await djHost({...enriched,event:data.event},controller.signal)
+ const resData=await djHost({...enriched,event:data.event,dailyOpening},controller.signal)
  if(epoch!==memory.dialogEpoch())return send(409,{})
  if(controller.signal.aborted||res.destroyed)return
  return send(200,resData)
@@ -201,6 +244,7 @@ if(req.url==='/host'){
 }catch(e){send([400,401,409,413,503,504].includes(e.status)?e.status:502,{})}
 }).listen(port,'127.0.0.1',()=>{
  console.log('暮湾电台 http://'+host)
+ if(process.env.RADIO_NO_UPDATE_CHECK!=='1')void checkUpdate()
  if(process.env.RADIO_NO_WARMUP!=='1')warmupVoice()
 })
 for(const sig of ['SIGINT','SIGTERM'])process.on(sig,()=>{shutdownRadio();shutdownVoice();process.exit(0)})
