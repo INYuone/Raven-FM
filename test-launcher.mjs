@@ -1,3 +1,4 @@
+import {inflateSync} from 'node:zlib'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -167,4 +168,112 @@ test('stop handler with simulated HTTP transport',t=>{
   env:{...process.env,PORT:'8786',RADIO_DATA_DIR:dir,RADIO_MEMORY_PATH:join(dir,'memory.json')}})
  assert.equal(r.status,0,r.stderr)
  assert.match(r.stdout,/closed/)
+})
+
+test('favicon pixels at 4x',()=>{
+ const png=makeCatPng(),start=png.indexOf('IDAT')
+ const raw=inflateSync(png.subarray(start+4,start+4+png.readUInt32BE(start-4)))
+ for(const [x,y,color] of [
+  [0,0,'00000000'],[10,10,'231f3aff'],[11,34,'f7ba7dff'],[15,35,'2f2847ff'],
+  [19,31,'171529ff'],[23,37,'ffe699ff'],[30,37,'ffe699ff'],[27,40,'ff9a8bff'],
+  [34,18,'f7b97cff'],[45,12,'ffcf8eff'],[42,33,'f4be89ff'],[32,51,'c87a6aff']
+ ]){
+  const offset=y*4*1025+1+x*16
+  assert.equal(raw.toString('hex',offset,offset+4),color,x+','+y)
+ }
+})
+
+test('launcher enables auto exit in detached server',async t=>{
+ const projectDir=temp(t),marker=join(projectDir,'started')
+ fs.mkdirSync(join(projectDir,'node_modules/NeteaseCloudMusicApi'),{recursive:true})
+ fs.writeFileSync(join(projectDir,'node_modules/NeteaseCloudMusicApi/package.json'),'{}')
+ fs.writeFileSync(join(projectDir,'.radio-keychain'),'stub')
+ fs.writeFileSync(join(projectDir,'server.mjs'),"import fs from 'node:fs';fs.writeFileSync('started',String(process.env.RADIO_AUTO_EXIT))")
+ t.mock.method(globalThis,'fetch',async()=>new Response('',{status:fs.existsSync(marker)?200:503}))
+ await startRadio({projectDir,open:()=>{}})
+ assert.equal(fs.readFileSync(marker,'utf8'),'1')
+})
+
+for(const auto of [true,false])test('live reconnect, auto exit '+auto,{timeout:10000},async t=>{
+ const probe=await listen(t)
+ if(!probe)return
+ const port=probe.address().port,origin='http://127.0.0.1:'+port,dir=fixture(t)
+ await new Promise(resolve=>probe.close(resolve))
+ const child=spawn(process.execPath,['server.mjs'],{cwd:dir,env:{...process.env,PORT:String(port),
+  RADIO_DATA_DIR:dir,RADIO_MEMORY_PATH:join(dir,'memory.json'),RADIO_NO_UPDATE_CHECK:'1',
+  RADIO_NO_WARMUP:'1',RADIO_AUTO_EXIT:auto?'1':undefined,RADIO_IDLE_EXIT_MS:'400'}})
+ const exited=once(child,'exit')
+ async function live(){
+  const res=await fetch(origin+'/app/live',{signal:AbortSignal.timeout(4000)})
+  assert.equal(res.status,200)
+  assert.equal(res.headers.get('content-type'),'text/event-stream; charset=utf-8')
+  const reader=res.body.getReader()
+  assert.equal(new TextDecoder().decode((await reader.read()).value),': open\n\n')
+  return reader
+ }
+ try{
+  for(let i=0;i<60&&!await checkRunning(origin+'/status');i++)await sleep(50)
+  await (await live()).cancel()
+  await sleep(60)
+  const page=await live()
+  await sleep(600)
+  assert(await checkRunning(origin+'/status'))
+  await page.cancel()
+  if(auto)assert.deepEqual(await Promise.race([exited,sleep(2500,null,{ref:false})]),[0,null])
+  else{await sleep(600);assert(await checkRunning(origin+'/status'))}
+ }finally{if(child.exitCode===null){child.kill();await exited}}
+})
+
+for(const auto of [true,false])test('simulated live pages and periodic updates, auto exit '+auto,t=>{
+ const dir=fixture(t)
+ fs.mkdirSync(join(dir,'.git'))
+ const script=String.raw`
+ import http from 'node:http'
+ import cp from 'node:child_process'
+ import {syncBuiltinESMExports} from 'node:module'
+ import {EventEmitter} from 'node:events'
+ import {setTimeout as wait} from 'node:timers/promises'
+ import assert from 'node:assert/strict'
+ cp.execFile=(cmd,args,opts,cb)=>cb(null,{stdout:'0'.repeat(40)})
+ syncBuiltinESMExports()
+ let handle,checks=0,closed=false,sha='a'
+ globalThis.fetch=async()=>{checks++;return {ok:true,json:async()=>({sha:sha.repeat(40),commit:{message:'test'}})}}
+ http.createServer=fn=>{
+  handle=fn
+  return {listen(port,ip,ready){ready();return this},close(){closed=true},closeAllConnections(){}}
+ }
+ await import('./server.mjs')
+ async function live(host='127.0.0.1:8786'){
+  const res=Object.assign(new EventEmitter(),{data:[],writeHead(code){this.code=code},write(s){this.data.push(s)},end(){}})
+  await handle({method:'GET',url:'/app/live',headers:{host}},res)
+  return res
+ }
+ assert.equal((await live('wrong')).code,403)
+ await wait(40)
+ const a=await live(),b=await live()
+ assert.equal(a.data[0],': open\n\n')
+ assert.match(a.data[1],/^event: update\ndata: .*aaaaaaa/)
+ sha='b'
+ await wait(60)
+ assert(checks>=3)
+ assert.equal(a.data.length,3)
+ assert.match(a.data[2],/bbbbbbb/)
+ assert.deepEqual(a.data,b.data)
+ a.emit('close')
+ await wait(100)
+ assert(!closed)
+ b.emit('close')
+ await wait(10)
+ const c=await live()
+ await wait(100)
+ assert(!closed)
+ c.emit('close')
+ await wait(100)
+ assert.equal(closed,process.env.RADIO_AUTO_EXIT==='1')
+ process.exit(0)
+ `
+ const r=spawnSync(process.execPath,['--input-type=module','-e',script],{cwd:dir,timeout:5000,encoding:'utf8',
+  env:{...process.env,PORT:'8786',RADIO_DATA_DIR:dir,RADIO_MEMORY_PATH:join(dir,'memory.json'),RADIO_NO_WARMUP:'1',
+   RADIO_AUTO_EXIT:auto?'1':undefined,RADIO_IDLE_EXIT_MS:'60',RADIO_NO_UPDATE_CHECK:undefined,RADIO_UPDATE_INTERVAL_MS:'15'}})
+ assert.equal(r.status,0,r.stderr)
 })

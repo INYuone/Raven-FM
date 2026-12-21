@@ -2166,7 +2166,20 @@ function syncLink(){
   while(!(await reader.read()).done){}
  }).catch(()=>{})
 }
+let appLive
+function connectApp(){
+ if(location.protocol!=='http:'||typeof EventSource!=='function'||appLive)return
+ appLive=new EventSource('/app/live')
+ appLive.addEventListener('update',e=>showUpdate(JSON.parse(e.data)))
+}
+function closeApp(){
+ appLive?.close()
+ appLive=null
+}
+window.addEventListener?.('beforeunload',closeApp)
+connectApp()
 function endPage(){
+ closeApp()
  resetBrain();releaseLink();interruptKuro()
  chatEpoch++;chatAbort?.abort();chatAbort=null
  chatThinking=false
@@ -2177,7 +2190,7 @@ function endPage(){
  message=null;bubble.hidden=true;speech.textContent=''
 }
 window.addEventListener?.('pagehide',endPage)
-window.addEventListener?.('pageshow',e=>{if(e.persisted){aiMode();syncLink()}})
+window.addEventListener?.('pageshow',e=>{if(e.persisted){connectApp();aiMode();syncLink()}})
 engine.onchange=()=>{
  save('aiEngine',engine.value);syncKnowledge();engineHint();resetBrain();releaseLink()
  resetListener();chatAbort?.abort()

@@ -10,7 +10,13 @@ import http from 'node:http'
 import {existsSync,readFileSync,appendFileSync,statSync,writeFileSync} from 'node:fs'
 
 let updateInfo=null,updatePending=false
+const appClients=new Set(),pushedShas=new Set()
+let idleExitTimer,updateInterval
+function sendUpdate(res){
+ res.write('event: update\ndata: '+JSON.stringify(updateInfo)+'\n\n')
+}
 async function checkUpdate(){
+ if(updatePending||stopping)return
  updatePending=true
  try{
   const cwd=new URL('.',import.meta.url)
@@ -23,6 +29,10 @@ async function checkUpdate(){
   const {sha,commit}=await res.json()
   if(/^[a-f0-9]{40}$/.test(sha)&&sha!==stdout.trim()){
    updateInfo={available:true,sha:sha.slice(0,7),message:commit.message.split(/[\r\n]/)[0].slice(0,60)}
+   if(!pushedShas.has(sha)){
+    pushedShas.add(sha)
+    for(const client of appClients)sendUpdate(client)
+   }
   }
  }catch{}finally{updatePending=false}
 }
@@ -104,6 +114,27 @@ let stopping=false
 const server=http.createServer(async(req,res)=>{
 function send(status,data){res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data))}
 if(req.headers.host!==host)return send(403,{})
+if(req.method==='GET'&&req.url==='/app/live'){
+ if(stopping)return send(503,{})
+ clearTimeout(idleExitTimer)
+ appClients.add(res)
+ res.writeHead(200,{'Content-Type':'text/event-stream; charset=utf-8','Cache-Control':'no-store','Connection':'keep-alive'})
+ res.write(': open\n\n')
+ if(updateInfo?.available)sendUpdate(res)
+ const tick=setInterval(()=>res.write(': ping\n\n'),30000)
+ ticks.add(tick)
+ res.once('close',()=>{
+  clearInterval(tick)
+  ticks.delete(tick)
+  appClients.delete(res)
+  if(!stopping&&!appClients.size&&process.env.RADIO_AUTO_EXIT==='1'){
+   idleExitTimer=setTimeout(()=>{
+    if(!stopping&&!appClients.size)stopServer()
+   },Number(process.env.RADIO_IDLE_EXIT_MS)||15000)
+  }
+ })
+ return
+}
 if(req.method==='GET'&&clips.has(req.url)){
  const clip=clips.get(req.url)
  res.writeHead(200,{'Content-Type':req.url.endsWith('.wav')?'audio/wav':'audio/mpeg','Content-Length':clip.length})
@@ -254,10 +285,17 @@ if(req.url==='/host'){
 }catch(e){send([400,401,409,413,503,504].includes(e.status)?e.status:502,{})}
 }).listen(port,'127.0.0.1',()=>{
  console.log('暮湾电台 http://'+host)
- if(process.env.RADIO_NO_UPDATE_CHECK!=='1')void checkUpdate()
+ if(process.env.RADIO_NO_UPDATE_CHECK!=='1'){
+  void checkUpdate()
+  updateInterval=setInterval(checkUpdate,Number(process.env.RADIO_UPDATE_INTERVAL_MS)||86400000)
+  updateInterval.unref()
+ }
  if(process.env.RADIO_NO_WARMUP!=='1')warmupVoice()
 })
 function stopServer(){
+ stopping=true
+ clearTimeout(idleExitTimer)
+ clearInterval(updateInterval)
  clearTimeout(firstReflection)
  clearTimeout(retry)
  for(const tick of ticks)clearInterval(tick)

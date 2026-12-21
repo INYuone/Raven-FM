@@ -28,19 +28,32 @@ function chunk(name,data){
 }
 export function makeCatPng(){
  const raw=Buffer.alloc(256*1025)
+ // Sample pixel centres in the favicon's 64 × 64 coordinate system.
+ function pixel(x,y){
+  function rect(l,t,w,h,r=0){
+   const dx=Math.max(l+r-x,0,x-l-w+r),dy=Math.max(t+r-y,0,y-t-h+r)
+   return dx*dx+dy*dy<=r*r
+  }
+  if(!rect(0,0,64,64,15))return 0
+  if(rect(14,26,36,19,3)){
+   if(rect(22,36,3,3)||rect(29,36,3,3))return 0xffe699
+   if(rect(26,39,2,1.5))return 0xff9a8b
+   if(rect(18,30,3,2)||rect(32,30,3,2)||
+      rect(18,32,5,2)||rect(30,32,5,2)||
+      rect(18,34,17,7)||rect(20,41,13,2))return 0x171529
+   for(const row of [29,33,37,41])if(rect(37,row-1,10,2,1))return 0xf4be89
+   return 0x2f2847
+  }
+  if(rect(9,21,46,29,7))return 0xf7ba7d
+  if(rect(9,23,46,30,7))return 0xc87a6a
+  if(Math.hypot(x-45,y-12.5)<=3)return 0xffcf8e
+  const t=Math.max(0,Math.min(1,((x-25)*19-(y-22)*9)/(19**2+9**2)))
+  if(Math.hypot(x-25-19*t,y-22+9*t)<=1.5)return 0xf7b97c
+  return 0x231f3a
+ }
  for(let y=0;y<256;y++)for(let x=0;x<256;x++){
-  const d=Math.abs(x-128)
-  if(Math.hypot(Math.max(0,d-78),Math.max(0,Math.abs(y-128)-78))>49)continue
-  let color=[255,194-Math.floor(y/5),99]
-  if((d/99)**2+((y-143)/78)**2<=1 ||
-     (y>=32 && y<=126 && d>=79-(y-32)*1.2 && d<=79+(y-32)*.16))color=[26,23,37]
-  if(y>=53&&y<85&&d>73-(y-53)*.84&&d<74+(y-53)*.14)color=[211,110,112]
-  if(Math.hypot(d-42,y-137)<20)color=[255,222,112]
-  if(((d-42)/6)**2+((y-137)/15)**2<1)color=[26,23,37]
-  if(Math.hypot(d-48,y-129)<4)color=[255,255,255]
-  if(y>=157&&d<168-y)color=[255,151,144]
-  if(y>=165&&Math.abs(Math.hypot(d-11,y-165)-11)<1.6)color=[255,239,213]
-  raw.set([...color,255],y*1025+1+x*4)
+  const rgb=pixel((x+.5)/4,(y+.5)/4)
+  if(rgb)raw.writeUInt32BE(rgb*256+255,y*1025+1+x*4)
  }
  return Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),
   chunk('IHDR',Buffer.concat([uint(256),uint(256),Buffer.from([8,6,0,0,0])])),
@@ -187,7 +200,7 @@ export async function startRadio({projectDir=root,open=openAppWindow}={}){
   const fd=fs.openSync(join(projectDir,'.radio-server.log'),'a',0o600)
   try{
    prepareServer(projectDir,fd)
-   await detached(process.execPath,['server.mjs'],{cwd:projectDir,stdio:['ignore',fd,fd]})
+   await detached(process.execPath,['server.mjs'],{cwd:projectDir,env:{...process.env,RADIO_AUTO_EXIT:'1'},stdio:['ignore',fd,fd]})
   }finally{fs.closeSync(fd)}
   const end=Date.now()+6000
   while(Date.now()<end){
