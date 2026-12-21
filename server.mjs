@@ -153,7 +153,7 @@ if(req.url.startsWith('/music/')&&isSameOriginJson){
    return cloud(req.url,send,data,req.headers['x-radio-tab'])
   }catch(e){return send(e.status||400,{message:'无法读取请求参数。'})}
  }
- return cloud(req.url,send,undefined,req.headers['x-radio-tab'])
+ return cloud(req.url,send,undefined,req.headers['x-radio-tab'],req.headers['x-radio-owner'])
 }
 
 if((!['/chat','/voice','/host'].includes(req.url))||!isSameOriginJson)return send(403,{})

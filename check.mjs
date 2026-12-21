@@ -4,7 +4,8 @@ let calls=0
 const ids=Array.from({length:475},(_,i)=>({id:i+1}))
 const api={playlist_detail:async()=>({body:{code:200,playlist:{trackIds:ids,tracks:[{id:1,name:'one',fee:1}]}}}),song_detail:async({ids})=>({body:{code:200,songs:ids.split(',').reverse().map(id=>({id,name:'s'+id}))}}),song_url:async({id,br,timeout})=>{assert.equal(br,128000);assert.equal(timeout,12000);calls++;if(id==='3')throw {body:{code:-460}};return{body:{code:200,data:[{id,url:'http://m.music.126.net/test',freeTrialInfo:id==='2'?{}:null}]}}}}
 const routes=gateway(()=>api),send=(status,data)=>({status,data})
-const list=await routes('/music/sync',send)
+assert.equal((await routes('/music/sync',send)).status,404)
+const list=await routes('/music/sync/42',send)
 assert.equal(list.data.songs[0].fee,1);assert.equal(list.data.songs.length,475);assert.equal(list.data.songs[474].title,'s475');assert.equal(calls,0)
 for(const [id,status] of [[1,200],[2,403],[3,429],[1,429]])assert.equal((await routes('/music/play/'+id,send)).status,status)
 assert.equal(calls,3)
@@ -20,9 +21,9 @@ for(const [stage,api2] of [
  ['song_url',{song_url:async()=>({body:{code:200,data:[{code:-460}]}})}]
 ]){
  const g=gateway(()=>api2)
- const r=await g(stage==='song_url'?'/music/play/1':'/music/sync',send)
+ const r=await g(stage==='song_url'?'/music/play/1':'/music/sync/42',send)
  assert.equal(r.data.source,'upstream');assert.equal(r.data.stage,stage)
- assert.equal((await g('/music/sync',send)).data.source,'local')
+ assert.equal((await g('/music/sync/42',send)).data.source,'local')
 }
 console.log('PASS diagnostics: stages, nested errors, local pause, no URLs')
 let requests=0

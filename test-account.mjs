@@ -46,3 +46,52 @@ await call('qr');await call('cancel');assert.equal((await call('check')).data.st
 await call('qr');state=-460;assert.equal((await call('check')).code,429)
 assert.equal((await call('disconnect')).code,200)
 console.log('PASS scan states, isolation, playback, anonymous search, restart, disconnect, expiry, cancel, -460')
+
+// Account catalogs are authorized by the active login, never a client-supplied UID.
+let user=11,seen=[],inFlight
+const ok=body=>({body:{code:200,...body}})
+Object.assign(api,{
+ login_qr_check:async()=>({body:{code:803},cookie:['MUSIC_U=mock'+user]}),
+ user_account:async({cookie})=>ok({profile:{userId:Number(cookie.MUSIC_U.slice(4))}}),
+ user_playlist:async({cookie,uid,offset})=>{
+  seen.push([cookie.MUSIC_U,uid,offset])
+  return ok({more:!offset,playlist:offset?[{id:uid+'2',subscribed:true},{id:uid+'3'}]:[{id:uid+'1',specialType:5}]})
+ },
+ playlist_detail:async({cookie,id})=>{
+  if(inFlight)await inFlight
+  return ok({playlist:{id,name:'fixture',trackIds:[{id:10}],tracks:[]}})
+ },
+ song_detail:async({cookie})=>ok({songs:[{id:10,name:cookie?'member':'public'}]})
+})
+g=create()
+const login=async()=>{await call('qr');await call('check');return (await call('playlists')).data}
+const detail=(target,owner)=>g('/music/sync/'+target,send,undefined,id,owner)
+assert.equal((await call('playlists')).code,401)
+const first=await login()
+assert.deepEqual(first.lists.map(l=>l.kind),['liked','saved','created'])
+assert.deepEqual(seen,[['mock11','11',0],['mock11','11',1]])
+assert(!JSON.stringify(first).includes('mock11'))
+assert.equal((await call('playlists',other)).code,401)
+assert.equal((await detail('111',first.owner)).data.songs[0].title,'member')
+assert.equal((await detail('999',first.owner)).code,403)
+assert.equal((await g('/music/sync/999',send)).data.songs[0].title,'public')
+let release
+inFlight=new Promise(resolve=>release=resolve)
+const stale=detail('111',first.owner)
+await new Promise(resolve=>setImmediate(resolve))
+await call('disconnect')
+release()
+assert.equal((await stale).code,401)
+user=22
+const second=await login()
+assert.notEqual(first.owner,second.owner)
+assert.equal((await detail('111',first.owner)).code,401)
+assert.equal((await detail('111',second.owner)).code,403)
+assert.equal((await detail('221',second.owner)).code,200)
+g=create()
+await call('restore')
+assert.equal((await call('playlists')).data.owner,second.owner)
+api.user_account=async()=>({body:{code:301}})
+assert.equal((await call('playlists')).code,401)
+assert.equal((await call('restore')).data.state,'off')
+console.log('PASS playlist pagination, account switch, authorization, logout race, restore, expiry')

@@ -1,4 +1,5 @@
 # Raven FM 变更记录
+- 2026-12-21 修复网易云登录后仍同步固定歌单的问题。登录后加载本人歌单列表，按需同步曲目，按账号隔离歌单和播放相关缓存。旧版手动添加的公开歌单需要重新导入。
 - 2026-12-20 新增零依赖纯 Node.js Edge 英文神经语音兜底（`edge-voice.mjs`、`voice.mjs`、`server.mjs`、`index.html`、`test-dj.mjs`、`INSTALL.md`）：有本机 Qwen 时仍 100% 优先 Qwen，无本机 Qwen（如 ThinkPad / Windows）时英文自动使用 `en-US-BrianNeural`（沉稳美音）并配中文气泡，中文保持纯文字不打架。
 - 2026-12-20 升级 `启动电台.command` 为优先 Chrome 独立 App 窗口启动，新增 Windows（ThinkPad）一键启动脚本 `启动电台.bat`（Chrome / Edge 独立窗口），为 `index.html` 增加小黑猫收音机 SVG 图标，并在 `INSTALL.md` 补齐双平台独立窗口与降级说明。
 - 2026-12-20 升级 `INSTALL.md` 为面向 AI 助手的一键安装指引（自动引导创建 `profile.md` 并主动询问安装本机 Qwen 语音与 AI 引擎），并在 `index.html` 新增首次打开 3 步迎新卡（一键网易云扫码、日记与天气开关同步、核心玩法提示，支持在设置中重新查看）。

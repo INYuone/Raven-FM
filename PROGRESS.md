@@ -1,4 +1,6 @@
 # 交接记录 2026-12-16
+## 2026-12-21 · 网易云歌单
+- 模拟接口覆盖分页、账号切换、过期和退出期间的请求。Chromium 使用模拟网易云响应验证扫码、换单、刷新恢复、退出以及 A → B → A。未使用真实账号联网验收。
 ## 2026-12-20 · 无本机 Qwen 时自动兜底 Edge 英文神经语音（沉稳美音）
 - 改动：新增零依赖纯 Node.js 模块 `edge-voice.mjs`（支持微软 v2 `Sec-MS-GEC` 校验与 `en-US-BrianNeural`，跨 Mac / Windows 免装 Python 和额外 npm 包）；`voice.mjs` 保持本机 Qwen 绝对优先，仅在无本机 Qwen 且文本为英文时自动回退 Edge 英文语音（中文仍返回 503 仅显示气泡文字，不冲突）；`server.mjs` 透传 `edgeEnglish` 状态与 `audio/mpeg` 响应头；`index.html` 在无本机 Qwen 的新浏览器默认选 English 并更新迎新卡提示；`test-dj.mjs` 补全路由隔离测试，`INSTALL.md` 同步说明。
 - 模拟验收：`npm test` 79 项全部 PASS（exit 0，含 Qwen 优先、无 Qwen 英文走 Edge、无 Qwen 中文保持 503 单测）。
@@ -430,7 +432,7 @@ DJ音量重新标定，保留主音量和猫咪音量。
 
 ## 历史交接
 项目根目录以本文件所在的 Git 仓库为准。计划位置为 /Users/renduo/Documents/AI-Radio，使用 git rev-parse --show-toplevel 核对实际位置。用户称 Raven，哆米是用户的 GPT Dot。后续直接迭代，不要求反复下载解压。
-- Raven 的 Mac 实测匿名获取歌单 70679657 的 475 个编号，出现两次 -460，曾获取一个音频头。旧检测工具尝试两种接口，成功接口未知。正式版只用 song_url_v1。官方客户端可播，有黑胶 VIP，未确认第三方播放权益。没有取得完整个人品味档案。
+- Raven 的 Mac 实测匿名获取歌单的 475 个编号，出现两次 -460，曾获取一个音频头。旧检测工具尝试两种接口，成功接口未知。正式版只用 song_url_v1。官方客户端可播，有黑胶 VIP，未确认第三方播放权益。没有取得完整个人品味档案。
 - 已离线安装 4.34.1，模拟覆盖阶段诊断、歌单、回退、推荐与场景。本环境绑定端口 EPERM，真实浏览器、在线整曲和 Gemini 未验收。agent-cast 可识别 Antigravity，上次实际调用受本环境端口限制。
 - 下一步看连接诊断或本目录 radio-events.jsonl 最后几条。仅保存时间、阶段与结果，约 128 KiB 重置。playlist_detail 是读歌单，song_detail 是补曲名，song_url_v1 是取地址，local/paused 表示本地拦下。url_ready 仍需验证浏览器实际播放、后段拖动、自然切歌。没有证据时不推断代理或账号问题。
 - 持续受限时评估官方客户端联动。第三方扫码未授权。后续完善歌曲画像、Gemini、声音、真实天气、日程、定时节目与 PWA。

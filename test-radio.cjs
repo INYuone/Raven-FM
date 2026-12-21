@@ -10,7 +10,7 @@ for(let i=1;i<=5;i++)assert.equal(fs.readFileSync('skip-en/'+i+'.wav').toString(
 console.log('PASS player DOM references, removed controls and five WAV files')
 const el={},noop=()=>{},ctx={fillRect:noop,fillText:noop,createLinearGradient:()=>({addColorStop:noop})}
 const songs=[{id:'101',title:'同名',artist:'A'},{id:'102',title:'同名',artist:'A'}]
-const env={URL,Blob,console,performance,localStorage:{getItem:k=>k==='bay.level'?'100':k==='bay.online'?JSON.stringify({songs,total:2}):null,setItem:noop},location:{protocol:'file:'},indexedDB:{open:()=>({})},window:{},setInterval:noop,document:{createElement:()=>({append:noop}),querySelector:s=>el[s]??={getContext:()=>ctx,paused:true,pause:noop,play:()=>Promise.resolve(),close:noop,replaceChildren:noop,append:noop}},assert,songs}
+const env={URL,Blob,console,performance,localStorage:{getItem:k=>k==='bay.level'?'100':k==='bay.playlists12.guest'?JSON.stringify([{id:'9',songs,total:2}]):null,setItem:noop},location:{protocol:'file:'},indexedDB:{open:()=>({})},window:{},setInterval:noop,document:{createElement:()=>({append:noop}),querySelector:s=>el[s]??={getContext:()=>ctx,paused:true,pause:noop,play:()=>Promise.resolve(),close:noop,replaceChildren:noop,append:noop}},assert,songs}
 const script=html.split('<script>')[1].split('</script>')[0]
 vm.runInNewContext(script+`
 assert.equal(remoteIds.length,2)
@@ -876,11 +876,12 @@ console.log('PASS mini player opens chat and handles memory commands')
  assert.equal(hosts.length,noHost+1)
  console.log('PASS host switch, text-only playback and music-mode isolation')
  // Diary signals boost/penalize local ranking & consecutive early skips temporarily avoid same tag
+ // Use fresh IDs so randomized station history for 9901-9906 cannot affect ranking.
  const baseLen=tracks.length
  tracks.push(
-  {id:9901,name:'温柔歌',title:'温柔歌',artist:'小众歌手',tag:'摇滚'},
-  {id:9902,name:'早切歌',title:'早切歌',artist:'噪音团',tag:'摇滚'},
-  {id:9903,name:'民谣歌',title:'民谣歌',artist:'木吉他',tag:'民谣'}
+  {id:89901,name:'温柔歌',title:'温柔歌',artist:'小众歌手',tag:'摇滚'},
+  {id:89902,name:'早切歌',title:'早切歌',artist:'噪音团',tag:'摇滚'},
+  {id:89903,name:'民谣歌',title:'民谣歌',artist:'木吉他',tag:'民谣'}
  )
  diarySignals={
   tracks:{

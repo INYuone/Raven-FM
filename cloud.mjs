@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto'
 import {account} from './account.mjs'
 import {songList,analyze,trackInfo} from './discovery.mjs'
 export function gateway(load,record=()=>{},store,options={}){
@@ -5,6 +6,7 @@ export function gateway(load,record=()=>{},store,options={}){
  const discoverCacheTtlMs=options.discoverCacheTtlMs??21600000
  const discoverCooldownMs=options.discoverCooldownMs??0
  let discoverCache=null
+ const catalogs=new WeakMap()
  let busy=false,blocked=false
  const events=[]
  function note(stage,result){
@@ -13,8 +15,8 @@ export function gateway(load,record=()=>{},store,options={}){
  try{record(event)}catch{}
  }
  function handleStatus(){return blocked}
- async function handle(path,send,query,tab){
- const match=/^\/music\/(discover|qr|cancel|restore|check|disconnect|search|(?:lyric|similar)\/[1-9]\d{0,15}|sync(?:\/[1-9]\d{0,15})?|play\/\d{1,16})$/.exec(path)
+ async function handle(path,send,query,tab,ownerKey){
+ const match=/^\/music\/(discover|qr|cancel|restore|check|disconnect|search|(?:lyric|similar)\/[1-9]\d{0,15}|playlists|sync\/[1-9]\d{0,15}|play\/\d{1,16})$/.exec(path)
  const fail=(code,message)=>send(code,{message})
  if(!match)return fail(404,'未知操作')
  if(match[1]==='search'&&(typeof query!=='string'||!query.trim()||query.length>80))return fail(400,'请输入 1 到 80 字的歌名或歌手。')
@@ -25,6 +27,9 @@ export function gateway(load,record=()=>{},store,options={}){
  if(blocked){note('local','paused');return send(429,{source:'local',message:'本机已暂停，本次没有请求网易云。'})}
  if(busy)return fail(409,'有请求正在进行，请稍后再点。')
  busy=true
+ const login=session.credentials(tab)
+ const current=()=>login&&session.credentials(tab)===login
+ const expired=()=>fail(401,'网易云连接已更换，请重新连接。')
  let stage="module"
  try{
  const api=await load()
@@ -51,7 +56,7 @@ export function gateway(load,record=()=>{},store,options={}){
    try{await session.run('restore',tab,null,()=>{})}catch{}
   }
   const cookie=session.credentials(tab)||null
-  const owner=cookie?tab:null
+  const owner=cookie
   const prev=discoverCache?.owner===owner?discoverCache.result:null
   const now=Date.now()
   if(prev&&!force&&now-prev.time<discoverCacheTtlMs){
@@ -111,20 +116,58 @@ export function gateway(load,record=()=>{},store,options={}){
  const data=await call('lyric',{id:target})
  return send(200,data.nolyric?{lines:[],tags:[]}:analyze(data.lrc?.lyric||''))
  }
- if(match[1].startsWith('sync')){
- const id=match[1].split('/')[1]||'70679657'
- const {playlist:p}=await call('playlist_detail',{id})
+ if(action==='playlists'){
+  if(!current())return expired()
+  const me=await call('user_account',{cookie:{...login}})
+  if(!current())return expired()
+  const uid=String(me.profile?.userId??me.account?.id??'')
+  if(!/^[1-9]\d{0,15}$/.test(uid)){
+   session.expireLogin(tab)
+   return expired()
+  }
+  const owner=createHash('sha256').update('raven-fm:netease:'+uid).digest('hex')
+  const lists=new Map()
+  for(let offset=0;;){
+   const page=await call('user_playlist',{uid,offset,limit:100,cookie:{...login}})
+   if(!current())return expired()
+   if(!Array.isArray(page.playlist))throw Error('Invalid playlist response')
+   const before=lists.size
+   for(const row of page.playlist){
+    const id=String(row?.id)
+    if(!/^[1-9]\d{0,15}$/.test(id))continue
+    const liked=Number(row.specialType)===5&&!row.subscribed
+    lists.set(id,{id,name:liked?'我喜欢的音乐':String(row.name||'歌单').slice(0,100),
+     kind:liked?'liked':row.subscribed?'saved':'created',total:Number(row.trackCount)||0})
+   }
+   if(!page.more)break
+   offset+=page.playlist.length
+   if(before===lists.size||offset>=10000)throw Error('Incomplete catalog')
+  }
+  catalogs.set(login,{owner,lists})
+  return send(200,{owner,lists:[...lists.values()]})
+ }
+ if(action==='sync'){
+ const id=target
+ const catalog=catalogs.get(login)
+ if(tab||ownerKey){
+  if(!current()||!ownerKey||ownerKey!==catalog?.owner)return expired()
+  if(!catalog.lists.has(id))return fail(403,'歌单已移除，请刷新列表。')
+ }
+ const auth=tab?{cookie:{...login}}:{}
+ const {playlist:p}=await call('playlist_detail',{id,...auth})
+ if(tab&&!current())return expired()
  if(!p||p.id!=null&&String(p.id)!==id)return fail(422,'歌单不可读或编号不匹配，原缓存已保留。')
  const map=new Map(),ids=[...new Set((p.trackIds?.length?p.trackIds:p.tracks||[]).map(s=>String(s.id)).filter(id=>/^\d{1,16}$/.test(id)))]
  function add(s){if(s.name)map.set(String(s.id),trackInfo(s))}
  for(const song of p.tracks||[])add(song)
  const missing=ids.filter(id=>!map.has(id))
  for(let n=0;n<missing.length;n+=100){
- const {songs}=await call('song_detail',{ids:missing.slice(n,n+100).join(',')})
+ const {songs}=await call('song_detail',{...auth,ids:missing.slice(n,n+100).join(',')})
+ if(tab&&!current())return expired()
  for(const s of songs||[])add(s)
  }
  const songs=ids.map(id=>map.get(id)).filter(Boolean)
- if(!songs.length)return fail(422,'未读到曲名，原歌单仍保留。')
+ if(!songs.length&&!(p.trackCount===0&&!ids.length))return fail(422,'未读到曲名，原歌单仍保留。')
  return send(200,{id,name:String(p.name||'歌单 '+id).slice(0,100),songs,total:p.trackCount??ids.length})
  }
  const id=match[1].slice(5)
@@ -147,7 +190,7 @@ export function gateway(load,record=()=>{},store,options={}){
  const code=e?.body?.code??e?.response?.data?.code??e?.code
  if(Number(code)===-460){blocked=true;session.clear();note(stage,'-460');return send(429,{source:'upstream',stage,message:'网易云在 '+stage+' 返回 -460。本次服务已暂停在线访问。'})}
  if(stage==='login_qr'){session.clear();return fail(502,'扫码服务暂不可用，请稍后重试。')}
- if(stage==='song_url'&&tab&&[301,302,401].includes(Number(code))){session.expireLogin(tab);return fail(401,'登录已过期，请重新扫码。')}
+ if((stage==='song_url'||['user_account','user_playlist','playlist_detail','song_detail'].includes(stage))&&tab&&[301,302,401].includes(Number(code))){if(current()||(!login&&stage==='song_url'))session.expireLogin(tab);return fail(401,'登录已过期，请重新扫码。')}
  note(stage,['ENOTFOUND','ECONNREFUSED','ETIMEDOUT','EPERM'].includes(code)?code:'failed');return fail(502,'网易云请求失败，已保留原歌单。请检查网络和安装状态。')
  }finally{busy=false}
  }
