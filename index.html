@@ -1897,6 +1897,7 @@ function welcomeWhenIdle(){
   if(!line)return
   save('specialBubbleDay',today)
   speakBubble(line.zh)
+  if(ask)setTimeout(welcomeWhenIdle,1000)
  }else{
   save('birthdayAsked',true)
   speakBubble(dj==='mochi'?'对了！你的生日是哪天呀？只记月和日就好，到那天我想祝你生日快乐～':'对了，一直没问你生日是哪天（只记月和日就行）？想说就填一下，不想说我以后不问了。',true)
