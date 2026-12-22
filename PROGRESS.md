@@ -1,4 +1,5 @@
 # 交接记录 2026-12-16
+- 2026-12-22 离线节日与二十四节气、生日彩蛋（含网页月日设置与老用户一次性询问气泡）及久别重逢问候（18 句定稿锁死原文直出）已接入（通过 `agent-cast` 委派 Codex `gpt-6.3-astra` `low` 在独立副本开发，主助手核对 diff、修正 `index.html` 中 `.mini #kuro b` 选择器笔误并合回主工作区）。模拟与本机回环验收：主工作区 `npm test` 全部 PASS（exit 0，含日历/24 节气/生日/18 句定稿逐字校验、重逢跳过 AI 直出、生日隐私隔离与全部 WAV 文件头校验）；真实回环环境下 `node test-launcher.mjs` 14/14 PASS（0 跳过）。未做真实浏览器、联网 AI 与实听语音验收。
 - 2026-12-21 Mac 和 Windows 启动图标统一为网页同款深紫小黑猫收音机。启动器拉起的后台服务在最后一个电台窗口关闭约 15 秒后退出，刷新或在此期间重连不会中断服务。前台 `npm start` 默认不自动退出。启动时及之后每 24 小时静默复查 GitHub 更新，发现新版本时由值班 DJ 提醒。
   - 主工作区验收（Codex `gpt-6.3-astra` `low` 独立副本开发，主助手核对 diff 合入）：`npm test` 全部 PASS（exit 0，含全部 WAV 文件头校验）；真实回环环境下 `node test-launcher.mjs` 14/14 PASS（0 跳过，覆盖深紫小黑猫收音机 4× 像素校验、`RADIO_AUTO_EXIT=1`、关窗 15s 自动退出、刷新重连保活、24 小时复查推送去重）。未做真实浏览器关窗、双平台桌面图标与 GitHub 联网实测。
 - 2026-12-21 跨平台轻量启动器与统一安装体验已接入（通过 `agent-cast` 委派 Codex `gpt-6.3-astra` `low` 在独立副本开发，主助手核对 diff、补全回环连接 EPERM 兼容并合回主工作区）。模拟与本机回环验收：主工作区 `npm test` 全部 PASS（exit 0，含全部 WAV 音频头校验）；真实回环环境下 `node test-launcher.mjs` 8/8 PASS（0 跳过，覆盖 PNG/ICNS/ICO、防重复启动、Mac `.app` 与 Windows 快捷方式生成、`POST /server/stop` 同源校验与优雅退出）。浏览器、双平台双击图标与联网自动更新未做真机实测。

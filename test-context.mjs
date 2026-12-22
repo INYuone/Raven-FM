@@ -73,3 +73,14 @@ for(const route of ['/host','/chat']){
  for(const change of [{shareDiary:false},{useMemory:false},{openTodos:'x'},{openTodos:['密码']}])assert(!('openTodos' in build(change)))
 }
 console.log('PASS shared DJ history, retained todos and private open todos')
+{
+ const data={daysAway:8,returnLine:{zh:'fake',en:'fake'}}
+ for(const useMemory of [true,false]){
+  const out=buildContext('/host',{...data,useMemory},{...deps,birthday:'12-25'},new Date(2026,11,25))
+  assert.equal(out.occasion.type,'birthday')
+  assert.equal(out.daysAway,useMemory?8:undefined)
+  assert.ok(!out.returnLine&&!JSON.stringify(out).includes('12-25'))
+ }
+ assert.equal(buildContext('/host',{daysAway:3651},deps).daysAway,undefined)
+ console.log('PASS calendar privacy')
+}

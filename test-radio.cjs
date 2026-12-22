@@ -38,12 +38,83 @@ for(const id of ['chatSwitchDJ','djSelect','kuroPixels','mochiPixels','kuro','wo
  assert.equal(nodes['.paw'].style.display,'inline')
  console.log('PASS ticket handoff, tear and completion')
 }
+for(const id of ['birthMonth','birthDay','saveBirthday','birthdayMsg','birthdayAsk','birthdayAskGo','birthdayAskSkip'])assert(ids.has(id),id)
+{
+ const path=require('node:path')
+ const dir=fs.mkdtempSync(path.join(__dirname,'birthday-test-'))
+ try{
+  for(const file of fs.readdirSync(__dirname)){
+   if(file.endsWith('.mjs')||['index.html','dj-persona.md','dj-mochi.md'].includes(file))fs.copyFileSync(path.join(__dirname,file),path.join(dir,file))
+  }
+  for(const name of ['meow','purr'])fs.writeFileSync(path.join(dir,'kuro-'+name+'.mp3'),'')
+  fs.writeFileSync(path.join(dir,'profile.md'),'生日：03-08')
+  require('node:child_process').execFileSync(process.execPath,['--input-type=module','-e',`
+   import http from 'node:http'
+   import assert from 'node:assert/strict'
+   import fs from 'node:fs'
+   import {Readable} from 'node:stream'
+   let handle
+   http.createServer=fn=>{handle=fn;return {listen(){return this}}}
+   await import('./server.mjs')
+   const host='127.0.0.1:8786'
+   async function request(url,birthday,origin='http://'+host){
+    const req=Object.assign(Readable.from([JSON.stringify({birthday})]),{
+     url,method:birthday===undefined?'GET':'POST',headers:{host,origin,'content-type':'application/json'}})
+    const res={writeHead(code){this.code=code},end(body){this.body=JSON.parse(body)}}
+    await handle(req,res)
+    return res
+   }
+   const route='/knows/birthday'
+   assert.equal((await request('/knows')).body.birthday,'03-08')
+   assert.equal((await request(route,'02-29','https://example.org')).code,403)
+   for(const v of [null,'02-30','2000-02-29'])assert.equal((await request(route,v)).code,400)
+   const saved=await request(route,'02-29')
+   assert.equal(saved.code,200)
+   assert.equal(saved.body.hasBirthday,true)
+   assert.equal((await request('/knows')).body.birthday,'02-29')
+   assert.equal((await request('/status')).body.birthday,undefined)
+   if(process.platform!=='win32')assert.equal(fs.statSync('.radio-birthday.json').mode&511,384)
+   assert.equal((await request(route,'')).body.hasBirthday,false)
+   assert.equal((await request('/knows')).body.birthday,'')
+   assert.deepEqual(JSON.parse(fs.readFileSync('.radio-birthday.json')),{birthday:''})
+  `],{cwd:dir,env:{...process.env,PORT:'8786',RADIO_DATA_DIR:dir,RADIO_MEMORY_PATH:path.join(dir,'memory.json'),RADIO_NO_UPDATE_CHECK:'1',RADIO_NO_WARMUP:'1'}})
+ }finally{fs.rmSync(dir,{recursive:true,force:true})}
+ console.log('PASS birthday API and DOM')
+}
+{
+ const state={},nodes={},messages=[]
+ const ui={dj:'kuro',memoryOn:()=>true,get:(k,d)=>state[k]??d,save:(k,v)=>state[k]=v,
+  $:k=>nodes[k]??={},tracks:[],message:null,intro:null,voicing:false,catSound:null,session:{},
+  chatOpen:false,chatThinking:false,document:{querySelector:()=>null},bubble:{},
+  speakBubble:text=>messages.push(text),openSettings:tab=>assert.equal(tab,'personal'),
+  monthField:{focus(){state.focused=true}}}
+ const pool=fs.readFileSync('calendar.mjs','utf8').split('export const RETURN_LINES=')[1].split('export function pickReturnLine')[0]
+ vm.runInNewContext(html.slice(html.indexOf('const returnPool='),html.indexOf('const radioDay=')).replace('/*RETURN_LINES*/null',pool.trim())+`
+  calendarState={hasBirthday:false}
+  welcomeWhenIdle()
+ `,ui)
+ assert.equal(messages.length,0)
+ state.guideSeen=true
+ ui.welcomeWhenIdle()
+ nodes['#birthdayAskGo'].onclick()
+ ui.welcomeWhenIdle()
+ assert.ok(state.focused&&state.birthdayAsked&&nodes['#birthdayAsk'].hidden)
+ assert.equal(messages.length,1)
+ vm.runInNewContext('sessionDaysAway=17;calendarState.occasion={};welcomeWhenIdle()',ui)
+ assert.equal(messages[1],ui.returnFields().returnLine.zh)
+ assert.match(messages[1],/17/)
+ ui.memoryOn=()=>false
+ assert.deepEqual(ui.returnFields(),{})
+ console.log('PASS birthday prompt and return bubble reuse')
+}
+if(!process.argv.includes('--skip-wav')){
 for(let i=1;i<=5;i++){
  assert.equal(fs.readFileSync('skip-en/'+i+'.wav').toString('ascii',0,4),'RIFF')
  assert.equal(fs.readFileSync('skip-mochi-en/'+i+'.wav').toString('ascii',0,4),'RIFF')
 }
 assert.equal(fs.readFileSync('mochi-bark.wav').toString('ascii',0,4),'RIFF')
 console.log('PASS player DOM references, removed controls and five WAV files')
+}else console.log('SKIP WAV headers')
 const el={},noop=()=>{},ctx={fillRect:noop,fillText:noop,createLinearGradient:()=>({addColorStop:noop})}
 const songs=[{id:'101',title:'同名',artist:'A'},{id:'102',title:'同名',artist:'A'}]
 const env={URL,Blob,console,performance,localStorage:{getItem:k=>k==='bay.level'?'100':k==='bay.playlists12.guest'?JSON.stringify([{id:'9',songs,total:2}]):null,setItem:noop},location:{protocol:'file:'},indexedDB:{open:()=>({})},window:{},setInterval:noop,document:{createElement:()=>({append:noop}),querySelector:s=>el[s]??={getContext:()=>ctx,paused:true,pause:noop,play:()=>Promise.resolve(),close:noop,replaceChildren:noop,append:noop}},assert,songs}

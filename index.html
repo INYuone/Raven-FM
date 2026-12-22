@@ -113,6 +113,7 @@ summary{cursor:pointer;color:#ffcb86;font-size:14px}
  .field-grid{grid-template-columns:1fr}
 }
 #kuro{position:absolute;z-index:2;bottom:42%;width:max-content;max-width:min(375px,70%);padding:9px 15px 11px;color:#30233b;background:#fff0ce;box-shadow:0 0 0 3px #261d38,0 6px #261d3855;pointer-events:none;font-size:15px;line-height:1.5;overflow-wrap:anywhere}
+#birthdayAsk{pointer-events:auto;margin-top:6px}
 #kuro b{display:block;color:#97402e;font:bold 12px monospace;letter-spacing:1px;margin-bottom:2px}
 #kuro:before,#kuro:after{content:"";position:absolute;left:var(--tip);top:100%;transform:translateX(-50%);border:13px solid transparent;border-top-color:#261d38}
 #kuro:after{border-width:10px;border-top-color:#fff0ce}
@@ -246,6 +247,7 @@ body.mini{padding:0;min-height:100svh}
 .mini .chat-input{margin:0}
 .mini .stage.chat-open #verseBox{left:0}
 .mini #kuro{font-size:12px;line-height:1.4;padding:6px 9px;max-width:84%}
+.mini #birthdayAsk{pointer-events:auto;margin-top:6px}
 .mini #kuro b{display:none}
 .mini #skipDJ{right:6px;top:5px;font-size:11px;padding:2px 6px}
 .mini main>section{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px;padding:12px 12px 7px}
@@ -308,7 +310,7 @@ body.mini{padding:0;min-height:100svh}
 <path class="snowcap" fill="#f6fbff" d="M3 0h17v1h2v2H2V1h1zM0 34h4v1H0zM18 34h5v1h-5z"/>
 </svg></button>
   <button id=skipDJ class=ghost hidden>跳过语音</button>
-  <article id=kuro hidden><b>✦ <span id=djBadge>KURO</span></b><span role=status id=words></span></article>
+  <article id=kuro hidden><b>✦ <span id=djBadge>KURO</span></b><span role=status id=words></span><div hidden id=birthdayAsk><button id=birthdayAskGo>去填一下</button> <button id=birthdayAskSkip>不用啦</button></div></article>
   <article id=verseBox hidden>
    <small id=themes hidden></small>
    <article id=verseLines></article>
@@ -503,6 +505,11 @@ body.mini{padding:0;min-height:100svh}
     <label><input type=checkbox id=useMemory checked> 启用记忆和本机日记</label>
     <p class=note>跨账号共用。近期对话保留 48 小时，最多 16 条。聊天时模型可读取最近 8 条。日记保留 30 天。关闭后停止记录和共享，已有内容保留。</p>
     <label><input type=checkbox id=shareDiary> 允许所选 AI 阅读近期日记、聊天摘录和「了解」并自动更新观察。首次更新会参考档案。</label>
+    <div>生日（只记月日）
+     <select aria-label="生日月份" id=birthMonth><option value="">不设置</option><option>01</option><option>02</option><option>03</option><option>04</option><option>05</option><option>06</option><option>07</option><option>08</option><option>09</option><option>10</option><option>11</option><option>12</option></select> 月
+     <select aria-label="生日日期" id=birthDay><option>01</option><option>02</option><option>03</option><option>04</option><option>05</option><option>06</option><option>07</option><option>08</option><option>09</option><option>10</option><option>11</option><option>12</option><option>13</option><option>14</option><option>15</option><option>16</option><option>17</option><option>18</option><option>19</option><option>20</option><option>21</option><option>22</option><option>23</option><option>24</option><option>25</option><option>26</option><option>27</option><option>28</option><option>29</option><option>30</option><option>31</option></select> 日
+     <button id=saveBirthday>保存</button> <span role=status id=birthdayMsg></span>
+    </div>
     <details id=knowsPanel><summary><span data-dj-name>Kuro</span> 对你的了解</summary>
     <label for=knowsManual>你的自述</label>
     <textarea id=knowsManual maxlength=1500 rows=5 style="width:100%;box-sizing:border-box" placeholder="例如：作息习惯、最近在忙什么、喜欢怎么聊天、不想聊的话题…（DJ 不会自动改动这里）"></textarea>
@@ -630,6 +637,7 @@ const greeting=()=>dj==='mochi'?'回来啦，今天想听什么？':'喵～'
 const bubble=$('#kuro'),speech=$('#words')
 let catSound=null,message=null,voicing=false,voiceEpoch=0,chatEdge=0
 function speakBubble(text,thinking=false,broadcast=false){
+ $('#birthdayAsk').hidden=true
  const duplicate=!broadcast&&(thinking||turns.slice(-2).some(row=>row.role==='assistant'&&row.text===text))
  bubble.toggleAttribute?.('data-dialog',!!duplicate)
  const pages=[]
@@ -659,6 +667,7 @@ function positionBubble(){
  const {pages,start,thinking}=message
  const step=Math.floor((t-start)/48)
  if(!thinking&&!voicing&&step>=pages.length){
+  $('#birthdayAsk').hidden=true
   message=null;bubble.hidden=true;return
  }
  const job=voicing&&intro?.clip
@@ -1480,6 +1489,7 @@ function openMusic(tab='local'){
 }
 function openSettings(tab='voice'){
  if(tab!=='account'&&!$('#cancelScan').hidden)stopScan(true)
+ if(tab==='personal'){birthdayDirty=false;$('#birthdayMsg').textContent='';void showKnowledge()}
  switchTab(settingsHub,'data-stab','data-spane',tab)
  if(tab==='account')$('#retrySong').hidden=!signedIn||!tracks[ix]?.id||tracks[ix].fee===4
  if(!settingsHub.open)settingsHub.showModal()
@@ -1844,11 +1854,60 @@ function cancelHost(){
 function hosting(){
  return djMode&&ai.checked&&$('#gptOpening').checked&&location.protocol==='http:'
 }
+const returnPool=/*RETURN_LINES*/null
+function localDateKey(){
+ const now=new Date()
+ return [now.getFullYear(),now.getMonth()+1,now.getDate()].map(x=>String(x).padStart(2,'0')).join('-')
+}
+let sessionDaysAway=0,sessionReturnLine=null,sessionDJ,calendarState
+const today=localDateKey(),prevDay=get('lastActiveDay','')
+function returnFields(){
+ if(!memoryOn()||!sessionDaysAway||today!==localDateKey()||!returnPool)return {}
+ if(!sessionReturnLine||sessionDJ!==dj){
+  sessionDJ=dj
+  const offset=sessionDaysAway<7?0:sessionDaysAway<30?3:6
+  const [zh,en]=returnPool[dj][offset+Math.floor(Math.random()*3)]
+  sessionReturnLine={zh:zh.replace('{days}',sessionDaysAway),en:en.replace('{days}',sessionDaysAway)}
+ }
+ return {daysAway:sessionDaysAway,returnLine:sessionReturnLine}
+}
+function closeBirthdayAsk(){
+ save('birthdayAsked',true)
+ $('#birthdayAsk').hidden=true
+ message=null
+ bubble.hidden=true
+}
+$('#birthdayAskSkip').onclick=closeBirthdayAsk
+$('#birthdayAskGo').onclick=()=>{
+ closeBirthdayAsk()
+ openSettings('personal')
+ monthField.focus()
+}
+function welcomeWhenIdle(){
+ if(!calendarState||today!==localDateKey())return
+ const special=get('specialBubbleDay','')!==today&&(memoryOn()&&sessionDaysAway||calendarState.occasion)
+ const ask=calendarState.hasBirthday===false&&!get('birthdayAsked',false)&&(get('guideSeen',false)||tracks.length>3||prevDay)
+ if(!special&&!ask)return
+ if(message||intro||voicing||catSound||session.host||chatThinking||chatOpen||document.querySelector('dialog[open]')||document.hidden){
+  setTimeout(welcomeWhenIdle,1000)
+  return
+ }
+ if(special){
+  const line=returnFields().returnLine||calendarState.occasionBubble?.[dj]
+  if(!line)return
+  save('specialBubbleDay',today)
+  speakBubble(line.zh)
+ }else{
+  save('birthdayAsked',true)
+  speakBubble(dj==='mochi'?'对了！你的生日是哪天呀？只记月和日就好，到那天我想祝你生日快乐～':'对了，一直没问你生日是哪天（只记月和日就行）？想说就填一下，不想说我以后不问了。',true)
+  $('#birthdayAsk').hidden=false
+ }
+}
 const radioDay=()=>new Date().toDateString()
 async function prepareHost(event,target,dailyDay){
  const ctrl=session.host=new AbortController()
  const {signal}=ctrl,en=isEnglishVoice(),lang=en?'en':'zh'
- const body={dj,event,lang,dailyOpening:dailyDay?true:undefined,hour:new Date().getHours(),scene:voiceScene(),station:sceneNames[currentStation],
+ const body={dj,event,lang,...(dailyDay?returnFields():{}),dailyOpening:dailyDay?true:undefined,hour:new Date().getHours(),scene:voiceScene(),station:sceneNames[currentStation],
   track:publicTrackPayload(target,en),prev:event==='opening'?undefined:publicTrackPayload(ix,en),
   scenes:sceneTags(),useMemory:memoryOn(),...diaryFields(),engine:engine.value,allowWeather:allowWeather()}
  reportBrain()
@@ -1909,7 +1968,9 @@ async function startHosting(){
   if(owner!==session||a.paused||epoch!==voiceEpoch)return
  }
  const day=radioDay()
- const daily=hosting()&&!owner.skipped&&!owner.auto&&get('dailyOpening','')!==day
+ const offlineGreeting=djMode&&ai.disabled&&calendarState?.ready===false&&get('gptEnabled',true)
+  &&(calendarState.occasion||memoryOn()&&sessionDaysAway)
+ const daily=(hosting()||offlineGreeting)&&!owner.skipped&&!owner.auto&&get('dailyOpening','')!==day
  if(owner.skipped){
   await new Promise(resolve=>setTimeout(resolve,320))
   if(owner!==session||a.paused||epoch!==voiceEpoch)return
@@ -2680,6 +2741,10 @@ async function checkKuro(automatic=false){
   if(!res.ok)throw Error()
   const s=await res.json()
   if(kuroCheck!==task)return false
+  if(typeof s.hasBirthday==='boolean'){
+   if(!calendarState)setTimeout(welcomeWhenIdle,1200)
+   calendarState=s
+  }
   showUpdate(s.update)
   if(s.updatePending&&!updateRetry){
    updateRetry=true
@@ -3502,6 +3567,34 @@ function syncKnowledge(){
  if(location.protocol!=='http:')return Promise.resolve()
  return privatePost('/knows/settings',{enabled:shareDiary(),engine:engine.value,...libraryPayload()}).catch(()=>{$('#knowsText').textContent='设置同步失败'})
 }
+let birthdayDirty=false,birthdayRevision=0
+const monthField=$('#birthMonth'),dayField=$('#birthDay')
+function syncBirthDay(){
+ const month=Number(monthField.value)
+ dayField.disabled=!month
+ const max=new Date(2000,month,0).getDate()
+ for(const option of dayField.options||[])option.disabled=Number(option.value)>max
+ if(Number(dayField.value)>max)dayField.value=String(max)
+}
+monthField.onchange=dayField.onchange=()=>{
+ birthdayDirty=true
+ $('#birthdayMsg').textContent=''
+ syncBirthDay()
+}
+$('#saveBirthday').onclick=async e=>{
+ const button=e.currentTarget,msg=$('#birthdayMsg')
+ const birthday=monthField.value?monthField.value+'-'+dayField.value:''
+ button.disabled=monthField.disabled=dayField.disabled=true
+ try{
+  const status=await privatePost('/knows/birthday',{birthday})
+  birthdayRevision++
+  birthdayDirty=false
+  calendarState={...calendarState,...status}
+  save('birthdayAsked',true)
+  msg.textContent=birthday?'生日已保存，立即生效':'已清除生日'
+ }catch{msg.textContent='保存失败，请检查日期后重试'}
+ finally{button.disabled=monthField.disabled=false;syncBirthDay()}
+}
 let manualDirty=false
 $('#knowsManual').oninput=()=>{manualDirty=true;$('#knowsManualMsg').textContent=''}
 $('#saveKnowsManual').onclick=async e=>{
@@ -3520,10 +3613,17 @@ $('#saveKnowsManual').onclick=async e=>{
  finally{button.disabled=false}
 }
 async function showKnowledge(){
+ const revision=birthdayRevision
  try{
   const r=await fetch('/knows')
   if(!r.ok)throw Error()
   const data=await r.json()
+  if(!birthdayDirty&&revision===birthdayRevision){
+   const [m,d]=(data.birthday||'').split('-')
+   monthField.value=m
+   dayField.value=d||'01'
+   syncBirthDay()
+  }
   if(!manualDirty)$('#knowsManual').value=data.manual||''
   $('#knowsText').textContent=data.auto||'还没有自动观察。开启日记共享，同步网易云歌单或听几首歌后，点下方按钮即可生成。'
  }catch{$('#knowsText').textContent='读取失败'}
@@ -3564,6 +3664,7 @@ $('#useMemory').onchange=e=>{
  if(chatAbort){chatEpoch++;chatAbort.abort();chatAbort=null;chatThinking=false;aiMode()}
  renderChat()
  save('useMemory',e.target.checked)
+ if(!e.target.checked){sessionDaysAway=0;sessionReturnLine=null;save('lastActiveDay','')}
  if(e.target.checked)void loadDiarySignals()
  else diarySignals={tracks:{},artists:{}}
  resetListener()
@@ -4057,6 +4158,11 @@ function formatClock(d=new Date(),en=false){
 }
 if(location.protocol==='http:'){
  let bootRestore
+ if(memoryOn()){
+  const gap=prevDay?(Date.parse(today)-Date.parse(prevDay))/86400000:0
+  if(Number.isInteger(gap)&&gap>=3&&gap<=3650)sessionDaysAway=gap
+  save('lastActiveDay',today)
+ }
  initialProbe=checkKuro()
  void readConditions()
  if(browserKey){

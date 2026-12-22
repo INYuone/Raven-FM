@@ -321,3 +321,17 @@ console.log('PASS Mochi Qwen styles and separate voice caches')
  assert.match(dailyGreeting({lang:'en'},null,morning).lines[0].text,/Good morning.*Monday.*Dusk Bay Radio.*Kuro/)
  console.log('PASS daily greeting, weather omission and English station ID')
 }
+import {host} from './dj.mjs'
+import {pickReturnLine} from './calendar.mjs'
+{
+ const returnLine=pickReturnLine('mochi',17,2)
+ const data={dj:'mochi',dailyOpening:true,daysAway:17,returnLine,occasion:{type:'birthday',zh:'生日',en:'Birthday'}}
+ // No track/event and an aborted signal would fail the AI path.
+ for(const lang of ['zh','en']){
+  const {lines:[line]}=await host({...data,lang},AbortSignal.abort())
+  assert.ok(line.text.includes(returnLine[lang]))
+  assert.ok((line.zh||line.text).includes('今天是你的生日，生日快乐。'+returnLine.zh))
+ }
+ assert.match(dailyGreeting({occasion:{zh:'冬至',en:'Winter Solstice'}}).lines[0].text,/也是冬至。冬至了/)
+ console.log('PASS locked opening bypass')
+}

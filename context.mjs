@@ -1,3 +1,4 @@
+import {getOccasion,approvedReturn} from './calendar.mjs'
 import {listenerSummary} from './profile.mjs'
 import {safe} from './diary.mjs'
 
@@ -8,14 +9,21 @@ const fields=['dj','q','hour','scene','lang','engine','songs','strategy','djMode
  'mode','side','requested','targetCount','station','weekday','timeText','track','candidates','theme',
  'episode','greetedRecently','position','prev','silentStreak','allowSilence']
 
-export function buildContext(route,data,{memory,personal,conditions,knowledge},now=Date.now()){
+export function buildContext(route,data,{birthday,memory,personal,conditions,knowledge},now=Date.now()){
  const out=Object.fromEntries(fields.filter(k=>Object.hasOwn(data,k)).map(k=>[k,data[k]]))
  out.listener=Object.fromEntries(Object.entries(listenerSummary(personal)).filter(([,s])=>s&&safeText(s)))
  if(data.allowWeather===true&&out.listener.city){
   out.realWeather=conditions.peek(out.listener.city.replace(/市$/,''))||undefined
  }
+ const occasion=getOccasion(new Date(now),birthday)
+ if(occasion)out.occasion=occasion
  out.useMemory=data.useMemory!==false
  if(!out.useMemory)return out
+ if(Number.isInteger(data.daysAway)&&data.daysAway>=3&&data.daysAway<=3650){
+  out.daysAway=data.daysAway
+  const line=approvedReturn(data.dj,data.daysAway,data.returnLine)
+  if(line)out.returnLine=line
+ }
  if(route==='/chat')out.history=memory.getRecentDialog(now,8).map(({role,text,dj})=>({role,text,...(role==='assistant'&&dj?{dj}:{})}))
  if(data.shareDiary!==false&&Array.isArray(data.openTodos)){
   const todos=data.openTodos.filter(safeText).map(s=>s.trim().slice(0,80)).filter(Boolean).slice(0,8)

@@ -9,7 +9,8 @@ const buddy=join(import.meta.dirname,'.buddy-cli/node_modules/.bin/codebuddy')
 export const engines={codex:!!cli,workbuddy:existsSync(buddy)}
 export const ready=engines.codex||engines.workbuddy
 const recommendation={type:'object',additionalProperties:false,required:['i','reason'],properties:{i:{type:'integer'},reason:{type:'string'}}}
-const listenerRule='只有提供 realWeather 时才能说当地天气。仅用 listener.name 称呼，但不要每段开头都叫名字，只在初次开场自然叫一次，平时串场直接开口。遵守 style 和 avoid，不复述档案、私聊或私人细节。近期状态只调语气选曲，不追问进度。musicMemory 仅在相关歌曲时提及。'
+import {occasionLine,pickReturnLine,approvedReturn} from './calendar.mjs'
+const listenerRule='可自然呼应 occasion，生日当天不要反复说生日快乐。只有提供 realWeather 时才能说当地天气。仅用 listener.name 称呼，但不要每段开头都叫名字，只在初次开场自然叫一次，平时串场直接开口。遵守 style 和 avoid，不复述档案、私聊或私人细节。近期状态只调语气选曲，不追问进度。musicMemory 仅在相关歌曲时提及。'
 const [coreZh,coreEn]=readFileSync(new URL('./dj-persona.md',import.meta.url),'utf8').trim().split(/\r?\n---\r?\n/)
 const [mochiZh,mochiEn]=readFileSync(new URL('./dj-mochi.md',import.meta.url),'utf8').trim().split(/\r?\n---\r?\n/)
 function coreStyle(lang,dj='kuro'){
@@ -59,8 +60,8 @@ const cleanScenes=arr=>Array.isArray(arr)?arr.filter(s=>safeText(s)&&s.trim()&&s
 
 const todoRule='openTodos 是听众今天待办联票上正在做、还没撕掉的事，合适时可自然互动，不要唠叨催促。'
 const handoffRule='全电台共用 history 对话记录，assistant 的 dj 标明说话的 DJ，缺省为 kuro。上一句若来自另一位 DJ，可自然接班，不要把对方的话当成自己说的，也不要模仿对方人设。'
-function shared({listener,realWeather,knows,diary,kuroSaid,openTodos,useMemory}){
- return {listener,realWeather,...(useMemory===false?{}:{knows,diary,kuroSaid,openTodos})}
+function shared({occasion,listener,realWeather,knows,diary,kuroSaid,openTodos,useMemory}){
+ return {occasion,listener,realWeather,...(useMemory===false?{}:{knows,diary,kuroSaid,openTodos})}
 }
 
 function invalid(){throw Object.assign(Error('Invalid DJ request'),{status:400})}
@@ -270,14 +271,22 @@ export function dailyGreeting(data,reply,now=new Date()){
  const hello=h<5?'夜深了':h<12?'早上好':h<14?'中午好':h<18?'下午好':'晚上好'
  const line=reply?.lines[0],en=data.lang==='en'
  const short=line&&(en?line.text.split(/\s+/).length<=10:line.text.length<=22)&&!/暮湾|Dusk Bay|Mochi|Kuro/i.test(line.text)
- const bridge=short?(en?line.zh:line.text):'先陪你听首歌吧。'
- const zh=hello+(name?'，'+name:'')+'。今天是周'+'日一二三四五六'[day]+'。'+(data.realWeather?.zh||'')+bridge+' 这里是暮湾电台，我是 '+dj+'。'
+ const o=data.occasion,birthday=o?.type==='birthday'
+ const locked=isReturn(data)&&(approvedReturn(data.dj,data.daysAway,data.returnLine)||pickReturnLine(data.dj,data.daysAway))
+ const bridge=locked||(short?{zh:en?line.zh:line.text,en:line.text}:occasionLine(data.dj,o))||{zh:'先陪你听首歌吧。',en:'Let’s start with a song.'}
+ const dateZh=birthday?'。今天是你的生日，生日快乐。':o?'，也是'+o.zh+'。':'。'
+ const dateEn=birthday?'. Happy birthday!':o?', '+o.en+'.':'.'
+ const zh=hello+(name?'，'+name:'')+'。今天是周'+'日一二三四五六'[day]+dateZh+(data.realWeather?.zh||'')+(birthday?bridge.zh.replace(/^生日快乐[！，]/,''):bridge.zh)+' 这里是暮湾电台，我是 '+dj+'。'
  const greeting=h<5?'Still up':h<12?'Good morning':h<18?'Good afternoon':'Good evening'
- const text=en?[greeting+(name?', '+name:'')+'.', "It’s "+['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][day]+'.',data.realWeather?.en,short?line.text:'Let’s start with a song.', 'This is Dusk Bay Radio. I’m '+dj+'.'].filter(Boolean).join(' '):zh
+ const text=en?[greeting+(name?', '+name:'')+'.', "It’s "+['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][day]+dateEn,data.realWeather?.en,birthday?bridge.en.replace(/^Happy birthday[.!] /,''):bridge.en, 'This is Dusk Bay Radio. I’m '+dj+'.'].filter(Boolean).join(' '):zh
  return {speak:true,lines:[{text,zh:en?zh:'',pauseMs:0}]}
+}
+function isReturn(data){
+ return data.useMemory!==false&&Number.isInteger(data.daysAway)&&data.daysAway>=3&&data.daysAway<=3650
 }
 export async function host(data,signal){
  if(data.dailyOpening){
+  if(isReturn(data)||!ready)return dailyGreeting(data)
   const prompt=buildHostPrompt(data)
   let reply
   try{reply=await generate(prompt,hostSchema,signal,data.engine,out=>validateHost(out,data.lang,data.kuroSaid))}

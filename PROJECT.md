@@ -20,3 +20,9 @@
 `index.html` 管理播放和交互，`server.mjs` 提供本机接口，`context.mjs` 组装上下文，`dj.mjs` 负责模型调用。运行 `npm test` 验证离线逻辑。在已有 NumPy 的 Python 环境运行 `python -B test-voice-quality.py` 检查音频处理。
 
 [进度](PROGRESS.md) · [决策](DECISIONS.md) · [历史变更](CHANGELOG.md)
+
+## 离线日历与问候
+
+calendar.mjs 使用本地公历、Intl 中国农历和 2000–2099 年节气公式。生日优先，其次传统节日、公历节日、节气。服务端向页面注入双语重逢稿，开台按角色和天数复核，命中重逢直接播定稿。普通开台可由 AI 写陪伴句，失败时使用本地文案。生日原值不进入模型上下文。
+
+运行 node test-calendar.mjs 检查日历。在缺少音频素材的副本中可用 node test-radio.cjs --skip-wav 单独验证播放器逻辑，完整验收仍用 npm test。

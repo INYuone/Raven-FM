@@ -50,13 +50,26 @@ for(const dir of ['/skip-en/','/skip-mochi-en/']){
  }
 }
 const petFiles=[...clips.keys()].filter(path=>path.startsWith('/mochi-'))
-const page=readFileSync(new URL('index.html',import.meta.url),'utf8')
+const page=readFileSync(new URL('index.html',import.meta.url),'utf8').replace('/*RETURN_LINES*/null',()=>JSON.stringify(RETURN_LINES))
  .replace('/*petFiles*/[]',JSON.stringify(petFiles))
 import {acquireRadio,shutdownRadio,ready,engines,chat,host as djHost} from './dj.mjs'
 import {readProfile} from './profile.mjs'
 import {weatherService} from './weather.mjs'
 const conditions=weatherService()
+import {RETURN_LINES,normalizeBirthday,getOccasion,occasionLine} from './calendar.mjs'
 const personal=readProfile()
+const birthdayFile=join(diary.root,'.radio-birthday.json')
+function readBirthday(){
+ if(!existsSync(birthdayFile))return normalizeBirthday(personal.生日)||''
+ try{return normalizeBirthday(JSON.parse(diary.load(birthdayFile)).birthday)||''}catch{return ''}
+}
+let birthday=readBirthday()
+function calendarStatus(){
+ const occasion=getOccasion(new Date(),birthday)
+ return {hasBirthday:Boolean(birthday),occasion,occasionBubble:occasion?{
+  kuro:occasionLine('kuro',occasion),mochi:occasionLine('mochi',occasion)
+ }:null}
+}
 const port=Number(process.env.PORT)||8786
 const host='127.0.0.1:'+port
 import {gateway} from './cloud.mjs'
@@ -142,7 +155,7 @@ if(req.method==='GET'&&clips.has(req.url)){
 }
 if(req.url==='/'){res.writeHead(200,{'Content-Type':'text/html;charset=utf-8','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer','Cache-Control':'no-store'});return res.end(page)}
 if(req.url==='/events')return send(200,{events:cloud.events(),blocked:cloud.blocked()})
-if(req.url==='/status')return send(200,{update:updateInfo,updatePending,ready,engines,blocked:cloud.blocked(),qwenVoice:qwenReady,edgeEnglish:edgeEnglishReady})
+if(req.url==='/status')return send(200,{...calendarStatus(),update:updateInfo,updatePending,ready,engines,blocked:cloud.blocked(),qwenVoice:qwenReady,edgeEnglish:edgeEnglishReady})
 
 const isSameOriginJson=req.method==='POST'&&req.headers.origin==='http://'+host&&req.headers['content-type']==='application/json'
 
@@ -154,14 +167,21 @@ if(req.url==='/server/stop'){
  return
 }
 if(req.url==='/knows'&&req.method==='GET'){
- try{return send(200,knowledgeView())}catch{return send(500,{})}
+ try{return send(200,{...knowledgeView(),birthday})}catch{return send(500,{})}
 }
 if(req.url==='/diary/signals'&&req.method==='GET'){
  try{return send(200,policy.useMemory===false?{tracks:{},artists:{}}:diary.signals())}catch{return send(500,{})}
 }
-if(isSameOriginJson&&['/diary','/knows/manual','/knows/reflect','/knows/settings'].includes(req.url)){
+if(isSameOriginJson&&['/diary','/knows/birthday','/knows/manual','/knows/reflect','/knows/settings'].includes(req.url)){
  try{
   const data=await readJson(req,8192)
+  if(req.url==='/knows/birthday'){
+   const value=normalizeBirthday(data?.birthday)
+   if(value===null)return send(400,{})
+   diary.save(birthdayFile,JSON.stringify({birthday:value}))
+   birthday=value
+   return send(200,{ok:true,birthday,...calendarStatus()})
+  }
   if(req.url==='/knows/manual'){
    if(!safeText(data?.text))return send(400,{})
    try{knows.saveManual(data.text)}catch(e){if(e instanceof TypeError)return send(400,{});throw e}
@@ -241,7 +261,7 @@ if(data.dj!==undefined&&!['kuro','mochi'].includes(data.dj))return send(400,{})
 if(req.url==='/chat'&&typeof data.q==='string'){
  const q=data.q.trim()
  if(/^你记得我什么[。！!？?]?$/.test(q)){
-  const items=Object.entries(personal).filter(([,x])=>x&&safeText(x)).map(([k,x])=>k+'：'+x)
+  const items=Object.entries(personal).filter(([k,x])=>k!=='生日'&&x&&safeText(x)).map(([k,x])=>k+'：'+x)
   if(data.useMemory&&policy.useMemory!==false)items.push(knows.visible())
   return send(200,{reply:items.filter(Boolean).join('；')||'还没有记录。'})
  }
@@ -250,7 +270,7 @@ if(req.url==='/chat'&&typeof data.q==='string'){
   return send(200,{dialogCleared:true,reply:'聊天记录清空了。'})
  }
 }
-if(req.url!=='/voice'&&!ready)return send(503,{})
+if(req.url!=='/voice'&&!ready&&!(req.url==='/host'&&data.event==='opening'&&data.dailyOpening===true))return send(503,{})
 const controller=new AbortController()
 res.on('close',()=>{if(!res.writableEnded)controller.abort()})
 if(req.url==='/voice'){
@@ -265,7 +285,7 @@ if(dailyOpening&&data.allowWeather===true){
  await Promise.race([conditions.opening(personal.城市),new Promise(resolve=>setTimeout(resolve,1200))])
  if(controller.signal.aborted||res.destroyed)return
 }
-const enriched=buildContext(req.url,data,{memory,personal,conditions,knowledge:data.shareDiary?knowledge:null})
+const enriched=buildContext(req.url,data,{birthday,memory,personal,conditions,knowledge:data.shareDiary?knowledge:null})
 const epoch=memory.dialogEpoch()
 if(req.url==='/chat'){
  const reply=await chat(enriched,controller.signal)

@@ -1,6 +1,7 @@
 import {readFileSync,existsSync} from 'node:fs'
 const file=new URL('./profile.md',import.meta.url)
-const limits={称呼:24,城市:48,音乐记忆:300,生活背景:200,交流习惯:120,不想被提及的话题:120,音乐品味:300,日常与情境:300}
+import {normalizeBirthday} from './calendar.mjs'
+const limits={生日:5,称呼:24,城市:48,音乐记忆:300,生活背景:200,交流习惯:120,不想被提及的话题:120,音乐品味:300,日常与情境:300}
 const clean=(v,n)=>String(v??'').replace(/[\p{Cc}\p{Cf}<>]/gu,' ').replace(/\s+/g,' ').trim().slice(0,n)
 export function readProfile(path=file){
  const raw=existsSync(path)?readFileSync(path,'utf8'):''
@@ -15,7 +16,7 @@ export function readProfile(path=file){
     value+=' '+row
    }
   }
-  result[key]=clean(value,limits[key])
+  result[key]=key==='生日'?(normalizeBirthday(value.trim())||''):clean(value,limits[key])
  }
  return result
 }
