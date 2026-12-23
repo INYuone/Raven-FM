@@ -5,7 +5,8 @@ export function gateway(load,record=()=>{},store,options={}){
  const session=account(store)
  const discoverCacheTtlMs=options.discoverCacheTtlMs??21600000
  const discoverCooldownMs=options.discoverCooldownMs??0
- let discoverCache=null
+ const dailyCacheTtlMs=options.dailyCacheTtlMs??3600000
+ let discoverCache=null,dailyCache=null
  const catalogs=new WeakMap()
  let busy=false,blocked=false
  const events=[]
@@ -16,12 +17,12 @@ export function gateway(load,record=()=>{},store,options={}){
  }
  function handleStatus(){return blocked}
  async function handle(path,send,query,tab,ownerKey){
- const match=/^\/music\/(discover|qr|cancel|restore|check|disconnect|search|(?:lyric|similar)\/[1-9]\d{0,15}|playlists|sync\/[1-9]\d{0,15}|play\/\d{1,16})$/.exec(path)
+ const match=/^\/music\/(daily|discover|qr|cancel|restore|check|disconnect|search|(?:lyric|similar)\/[1-9]\d{0,15}|playlists|sync\/[1-9]\d{0,15}|play\/\d{1,16})$/.exec(path)
  const fail=(code,message)=>send(code,{message})
  if(!match)return fail(404,'未知操作')
  if(match[1]==='search'&&(typeof query!=='string'||!query.trim()||query.length>80))return fail(400,'请输入 1 到 80 字的歌名或歌手。')
  if(['disconnect','cancel','restore'].includes(match[1])){
-  if(match[1]==='disconnect')discoverCache=null
+  if(match[1]==='disconnect'){discoverCache=null;dailyCache=null}
   return session.run(match[1],tab,null,send)
  }
  if(blocked){note('local','paused');return send(429,{source:'local',message:'本机已暂停，本次没有请求网易云。'})}
@@ -48,6 +49,31 @@ export function gateway(load,record=()=>{},store,options={}){
  if(action==='search'){
  const data=await call('search',{keywords:query.trim(),type:1,limit:20})
  return send(200,{songs:songList(data.result?.songs)})
+ }
+ if(action==='daily'){
+  if(tab&&!session.credentials(tab)){
+   try{await session.run('restore',tab,null,()=>{})}catch{}
+  }
+  const cookie=session.credentials(tab)||null
+  if(!cookie)return fail(401,'请先扫码登录网易云后再获取每日推荐。')
+  const now=Date.now(),d=new Date(now)
+  const day=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')
+  const prev=dailyCache?.owner===cookie&&dailyCache.day===day?dailyCache.result:null
+  if(prev&&now-prev.time<dailyCacheTtlMs){
+   return send(200,{...prev,cached:true})
+  }
+  const rec=await call('recommend_songs',{cookie})
+  if(session.credentials(tab)!==cookie)return fail(401,'已断开登录。')
+  const seen=new Set(),songs=[]
+  for(const s of songList(rec.data?.dailySongs||rec.recommend)){
+   if(seen.has(s.id))continue
+   seen.add(s.id)
+   songs.push({...s,externalSource:'每日推荐'})
+  }
+  const result={songs,day,time:now,cached:false}
+  if(songs.length)dailyCache={owner:cookie,day,result}
+  note('daily',songs.length?`ok(${songs.length})`:'empty')
+  return send(200,result)
  }
  if(action==='discover'){
   const force=Boolean(query&&typeof query==='object'&&query.force)
@@ -190,7 +216,7 @@ export function gateway(load,record=()=>{},store,options={}){
  const code=e?.body?.code??e?.response?.data?.code??e?.code
  if(Number(code)===-460){blocked=true;session.clear();note(stage,'-460');return send(429,{source:'upstream',stage,message:'网易云在 '+stage+' 返回 -460。本次服务已暂停在线访问。'})}
  if(stage==='login_qr'){session.clear();return fail(502,'扫码服务暂不可用，请稍后重试。')}
- if((stage==='song_url'||['user_account','user_playlist','playlist_detail','song_detail'].includes(stage))&&tab&&[301,302,401].includes(Number(code))){if(current()||(!login&&stage==='song_url'))session.expireLogin(tab);return fail(401,'登录已过期，请重新扫码。')}
+ if((stage==='song_url'||['user_account','user_playlist','playlist_detail','song_detail','recommend_songs'].includes(stage))&&tab&&[301,302,401].includes(Number(code))){if(current()||(!login&&stage==='song_url'))session.expireLogin(tab);return fail(401,'登录已过期，请重新扫码。')}
  note(stage,['ENOTFOUND','ECONNREFUSED','ETIMEDOUT','EPERM'].includes(code)?code:'failed');return fail(502,'网易云请求失败，已保留原歌单。请检查网络和安装状态。')
  }finally{busy=false}
  }

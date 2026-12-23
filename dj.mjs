@@ -354,7 +354,7 @@ async function generate(prompt,outputSchema,signal,engine,validateResult){
  if(!engines[name])throw Object.assign(Error(),{status:503})
  const wb=name==='workbuddy'
  if(outputSchema===reflectionSchema&&engine!=='auto')timeout=90000
- if(channel==='chat')timeout=engine==='auto'&&name==='codex'?9000:45000
+ if(channel==='chat')timeout=engine==='auto'&&name==='codex'?9000:65000
  const file=join(dir,'format.json')
  writeFileSync(file,JSON.stringify(outputSchema))
  const runSubprocess=input=>new Promise((resolve,reject)=>{

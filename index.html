@@ -2603,6 +2603,62 @@ function localChatReply(q,en,now=new Date()){
  }
  return ''
 }
+function isDailyMixRequest(q){
+ const s=q.trim()
+ if(!s||s.length>60)return false
+ if(/不想|不要|别|不听|不放|取消|为什么|怎么|怎么样|什么叫|什么是|是什么|如果|假如/.test(s))return false
+ const hasDaily=/(?:网易云(?:音乐)?(?:的)?)?(?:今日|今天(?:的)?|每日)?(?:日推|每日推荐)|(?:today'?s?\s+)?(?:netease\s+)?daily\s+(?:recommend(?:ation)?s?|mix)/i.test(s)
+ const hasPlay=/^(?:请|麻烦|帮我|给我|我想|我要|可以|能不能|Kuro|Mochi|[，,\s])*(?:播放|播一下|播一播|播|放一下|放一放|放|听一下|听一听|听|来点|来一份|来|切到|切换到|打开|安排|play\b)/i.test(s)||/^(?:今天(?:的)?|今日)?(?:网易云(?:音乐)?(?:的)?)?(?:日推|每日推荐)[吧呀啊!！。]*$/i.test(s)
+ return hasDaily&&hasPlay
+}
+async function playDailyMix(q){
+ if(chatAbort){try{chatAbort.abort()}catch{}chatAbort=null}
+ const radio=radioEpoch,epoch=++chatEpoch
+ if(!chatOpen)showChatOverlay()
+ saveTurn('user',q)
+ const finish=(text,extra)=>{
+  saveTurn('assistant',text,extra)
+  speakBubble(text)
+  if(chatOpen)scheduleChatAutoHide()
+ }
+ if(location.protocol!=='http:')return finish('本地静态页面无法连接网易云日推，请通过电台服务打开。')
+ if(offline)return finish('当前开启了「仅推荐本地音乐」，关闭后就能拉取今天的网易云日推了。')
+ if(restricted)return finish('网易云在线请求已暂停，暂时没法拉取今天的日推。')
+ if(!signedIn)return finish('还没登录网易云，先在「设置 → 账号」扫码登录，我再帮你把今天的日推播起来。')
+ chatThinking=true;aiMode();renderChat()
+ interruptKuro()
+ speakBubble('正在拉取今天的网易云日推…',true)
+ try{
+  const data=await musicRequest('daily')
+  if(epoch!==chatEpoch||radio!==radioEpoch)return
+  const seen=new Set(),indices=[]
+  for(const s of data?.songs||[]){
+   if(!s?.id||seen.has(String(s.id))||isBadTitle(s.title)||officialOnly(s)||unavailable.has(String(s.id)))continue
+   seen.add(String(s.id))
+   const i=rememberSong(s)
+   if(eligible(i))indices.push(i)
+  }
+  chatThinking=false;aiMode()
+  if(!indices.length){renderChat();return finish('今天没拉到可播放的网易云日推，可以稍后再试试。')}
+  const rows=indices.map(i=>({i,key:keyFor(i),why:'网易云今日日推'}))
+  if(djMode){
+   lastProgram={source:'网易云今日日推',time:stamp(),station,rows:rows.map(({key,why})=>({key,why}))}
+   pack=rows
+   stationPlay(0,true)
+   renderProgram()
+  }else{
+   fm=false;queue=indices;rememberQueue(keyFor(indices[0]));select(indices[0],{manual:true})
+  }
+  finish('今天的网易云日推已接上，共 '+rows.length+' 首，先放《'+trackLabel(tracks[indices[0]])+'》。',{plan:rows.slice(0,5).map(({key,why})=>({key,why}))})
+  renderChat()
+ }catch(err){
+  if(epoch!==chatEpoch||radio!==radioEpoch)return
+  chatThinking=false;aiMode();renderChat()
+  finish(err?.reason==='expired'?'网易云登录已失效，请重新扫码后再试。':(err?.message||'暂时没拉到今天的网易云日推，请稍后再试。'))
+ }finally{
+  if(epoch===chatEpoch){chatThinking=false;aiMode();renderChat()}
+ }
+}
 async function talk(q,direct=localChatReply(q,isEnglishVoice())){
  if(chatAbort){try{chatAbort.abort()}catch{}chatAbort=null}
  const radio=radioEpoch,owner=session
@@ -2622,7 +2678,7 @@ async function talk(q,direct=localChatReply(q,isEnglishVoice())){
  const replyVoice=voiceEpoch
  speakBubble('在想…',true)
  statusGPT('')
- const timer=setTimeout(()=>ctrl.abort(),engine.value==='auto'?78000:68000)
+ const timer=setTimeout(()=>ctrl.abort(),engine.value==='auto'?90000:80000)
  const waiting=setTimeout(()=>{
   if(epoch===chatEpoch&&chatThinking)speakBubble('还在等 ' + djName() + ' 回复，音乐会继续播放。',true)
  },12000)
@@ -2797,6 +2853,7 @@ if(/^(?:请问|你觉得|你看)?(?:我这边|当地|今天|现在|这会儿)?(?
  if(w&&$('#chatVoice').checked)speakChatReply(isEnglishVoice()?w.en:w.zh,isEnglishVoice()?'en':'zh')
  return
 }
+if(isDailyMixRequest(q))return playDailyMix(q)
 // Chat in music mode can recommend, but playback requires a player gesture.
 if(!djMode){
  if(ai.checked)return talk(q)
@@ -3188,7 +3245,7 @@ async function sendMusicRequest(path,query){
  if(restricted)throw Error('当前服务已暂停网易云请求，没有再次访问。')
  const headers={'Content-Type':'application/json'}
  if((path==='discover'&&signedIn)||path==='qr'||path==='check'||path==='restore'||(signedIn&&path.startsWith('play/')))headers['X-Radio-Tab']=browserKey
- if(path==='playlists'||(path.startsWith('sync/')&&query))headers['X-Radio-Tab']=browserKey
+ if(path==='playlists'||path==='daily'||(path.startsWith('sync/')&&query))headers['X-Radio-Tab']=browserKey
  if(path.startsWith('sync/')&&query)headers['X-Radio-Owner']=query
  const payload=path==='search'?JSON.stringify({query}):(path==='discover')&&query?JSON.stringify(query):'{}'
  const res=await fetch('/music/'+path,{method:'POST',headers,body:payload,signal:AbortSignal.timeout(45000)})

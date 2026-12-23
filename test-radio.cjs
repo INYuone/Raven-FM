@@ -1066,6 +1066,36 @@ console.log('PASS mini player opens chat and handles memory commands')
  assert.equal(r2.find(x=>x.i===baseLen+2).score,r1.find(x=>x.i===baseLen+2).score)
  diarySignals={tracks:{},artists:{}};recentSkipTags.length=0;tracks.length=baseLen
  console.log('PASS diary signals ranking and consecutive-skip temporary tag avoidance')
+ // Direct NetEase daily recommendations playback from chat
+ assert(isDailyMixRequest('播放今天网易云的日推'))
+ assert(isDailyMixRequest('帮我放一下今天的网易云每日推荐'))
+ assert(isDailyMixRequest('今日日推'))
+ assert(!isDailyMixRequest('别放今天的日推'))
+ assert(!isDailyMixRequest('今天日推怎么样'))
+ restricted=false;offline=false;musicPending=null;signedIn=false
+ $('#req').value='播放今天网易云的日推'
+ await $('form').onsubmit({preventDefault(){}})
+ assert.match(turns.at(-1).text,/扫码登录/)
+ signedIn=true
+ const origFetchDaily=fetch
+ fetch=async(url,opts)=>{
+  if(url==='/music/daily')return {ok:true,status:200,json:async()=>({songs:[
+   {id:'77001',title:'日推一',artist:'歌手甲',fee:0},
+   {id:'77002',title:'日推二',artist:'歌手乙',fee:0},
+   {id:'77003',title:'日推三',artist:'歌手丙',fee:0}
+  ]})}
+  if(String(url).startsWith('/music/play/'))return {ok:true,status:200,json:async()=>({url:'https://m.music.126.net/daily.mp3'})}
+  return origFetchDaily(url,opts)
+ }
+ setHostMode(true)
+ $('#req').value='播放今天网易云的日推'
+ await $('form').onsubmit({preventDefault(){}})
+ await tickMail()
+ fetch=origFetchDaily
+ assert.equal(tracks[ix].id,'77001')
+ assert.deepEqual(queue.map(i=>tracks[i].id),['77001','77002','77003'])
+ assert.match(turns.at(-1).text,/共 3 首.*日推一/)
+ console.log('PASS direct NetEase daily recommendations playback from DJ chat')
  endPage()
 }
 })()

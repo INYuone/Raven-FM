@@ -68,7 +68,7 @@ export function createLane(cli){
    else resolve(msg.result)
   })
   w.prepare=async(init=false)=>{
-   w.timer=setTimeout(()=>stop(failure(504)),18000)
+   w.timer=setTimeout(()=>stop(failure(504)),30000)
    try{
     if(init)await w.call('initialize',{protocolVersion:1,clientCapabilities:{}})
     const {sessionId}=await w.call('session/new',{cwd,mcpServers:[]})
