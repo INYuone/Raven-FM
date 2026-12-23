@@ -195,13 +195,13 @@ export function shutdownVoice(){
  defaultWorker.close()
 }
 
-export const edgeEnglishVoice=dj=>dj==='mochi'?EDGE_MOCHI_EN_VOICE:EDGE_EN_VOICE
+export const edgeEnglishVoice=dj=>dj==='vivian'||dj==='edge-female'?'en-US-JennyNeural':dj==='mochi'?EDGE_MOCHI_EN_VOICE:EDGE_EN_VOICE
 
 export function createVoiceRenderer({
  qwenAvailable=()=>qwenReady,
  runQwen=(req,signal)=>defaultWorker.synthesize(req,signal),
  edgeAvailable=()=>false,
- runEdge=(text,signal,{dj})=>synthesizeEdgeEnglish(text,signal,{voice:edgeEnglishVoice(dj)}),
+ runEdge=(text,signal,{voice})=>synthesizeEdgeEnglish(text,signal,{voice}),
  cacheSize=24
 }={}){
  let busy=0
@@ -221,7 +221,7 @@ export function createVoiceRenderer({
  async function renderVoiceWithMeta({line,voice,scene,dj='kuro'},signal){
   if(voice==='qwen:grain')voice='qwen:aiden'
   if(voice==='qwen:kuro')voice='qwen:serena'
-  if(!['kuro','mochi'].includes(dj)||typeof line!=='string'||!line.trim()||line.length>260||!["qwen:serena","qwen:aiden"].includes(voice))
+  if(!['kuro','mochi','vivian','edge-female'].includes(dj)||typeof line!=='string'||!line.trim()||line.length>260||!["qwen:serena","qwen:aiden"].includes(voice))
    throw Object.assign(new Error('invalid voice input'),{status:400})
   const text=cleanLine(line)
   if(!text||!/[\p{L}\p{N}]/u.test(text))throw Object.assign(new Error('empty line'),{status:400})
@@ -233,18 +233,18 @@ export function createVoiceRenderer({
   if(busy>=2)throw Object.assign(new Error('voice busy'),{status:409})
   busy++
   try{
-   if(qwenAvailable(english)){
-    const enStyle=dj==='mochi'?'Speak warmly, brightly, and genuinely like a cheerful, sunny private FM host':englishStyle
-    const zhStyle=dj==='mochi'?'用标准普通话，声音明亮温暖、轻快真诚，带一点阳光笑意，语速自然略活泼，吐字清晰。':serenaStyle
+   if(dj!=='edge-female'&&qwenAvailable(english)){
+    const enStyle=dj==='vivian'?'Speak in a gentle young feminine voice, affectionate and playful, like a close friend sharing her favorite song':dj==='mochi'?'Speak warmly, brightly, and genuinely like a cheerful, sunny private FM host':englishStyle
+    const zhStyle=dj==='vivian'?'用自然的年轻女生声线说标准普通话，温柔亲近，带一点甜甜的笑意，像挨着好朋友轻声说话，语速舒缓，吐字清楚，不用娃娃音。':dj==='mochi'?'用标准普通话，声音明亮温暖、轻快真诚，带一点阳光笑意，语速自然略活泼，吐字清晰。':serenaStyle
     const instruct=english?enStyle+(tone?', '+tone:'')+'. Read only the written words, in a clear steady voice.':zhStyle
-    const wav=await runQwen({line:text,language:english?'english':'chinese',instruct,speaker:english?'aiden':'serena',...(english?{}:{seed:chineseSeed})},signal)
+    const wav=await runQwen({line:text,language:english?'english':'chinese',instruct,speaker:dj==='vivian'?'vivian':english?'aiden':'serena',...(english?{}:{seed:chineseSeed})},signal)
     if(signal?.aborted)throw abortError()
     const out={wav:checkWav(wav),engine:'qwen',mime:'audio/wav'}
     cacheSet(cacheKey,out)
     return out
    }
-   if(english&&edgeAvailable()){
-    const mp3=await runEdge(text,signal,{dj})
+   if((english||dj==='edge-female')&&edgeAvailable()){
+    const mp3=await runEdge(text,signal,{dj,voice:english?edgeEnglishVoice(dj):'zh-CN-XiaoxiaoNeural'})
     if(signal?.aborted)throw abortError()
     if(!Buffer.isBuffer(mp3)||mp3.length<128)throw new Error('invalid edge audio')
     const out={wav:mp3,engine:'edge',mime:'audio/mpeg'}

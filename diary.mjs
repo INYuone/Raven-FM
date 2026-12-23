@@ -1,3 +1,4 @@
+import {packs,packId} from './dj-packs.mjs'
 import {readFileSync,writeFileSync,renameSync} from 'node:fs'
 import {join,dirname} from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -29,7 +30,7 @@ export function append(e){
  if(e.useMemory===false||!Object.hasOwn(labels,type))return false
  const row={type,at:Date.now()}
  if(type==='chat'||type==='kuro'||type==='todo'){
-  if(type==='kuro'&&e.dj==='mochi')row.dj=e.dj
+  if(type==='kuro'&&(e.dj==='mochi'||packId(e.dj)))row.dj=e.dj
   row.text=clean(e.text,type==='kuro'?500:120)
   if(!row.text)return false
  }else if(type!=='open'){
@@ -53,7 +54,7 @@ export function format(rows){
  return rows.map(r=>{
   const d=new Date(r.at)
   const [m,day,h,min]=[d.getMonth()+1,d.getDate(),d.getHours(),d.getMinutes()].map(n=>String(n).padStart(2,'0'))
-  return m+'-'+day+' '+h+':'+min+' '+(r.type==='kuro'&&r.dj==='mochi'?'Mochi 说：':labels[r.type])+(r.text|| (r.title?'《'+r.title+'》'+r.artist:''))+(r.type==='skip'?' '+r.sec+'秒':'')
+  return m+'-'+day+' '+h+':'+min+' '+(r.type==='kuro'&&r.dj==='mochi'?'Mochi 说：':packId(r.dj)?(packs.get(r.dj)?.name||r.dj)+' 说：':labels[r.type])+(r.text|| (r.title?'《'+r.title+'》'+r.artist:''))+(r.type==='skip'?' '+r.sec+'秒':'')
  }).join('\n')
 }
 const normKey=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/[\s._–—-]+/g,'')

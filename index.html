@@ -631,9 +631,29 @@ const STUDIO_CHAIR={x:316,y:128},STUDIO_DESK={x:282,y:102}
 const STUDIO_PHOTO_PAL={k:'#14172e',d:'#2b223d',h:'#4a3654',s:'#f4c8a6',p:'#e89282',g:'#ffda88',r:'#ed574d',b:'#5d7fa3',4:'#5a538a',5:'#9e6b8e',6:'#e69c7e',e:'#231e3d'}
 const STUDIO_PHOTO=['44444444444444444444','444dddddd44444444444','44ddhddddd44r4r44444','44dddddddd44rrr44444','4ddssssssdd44r444444','4dssssssssd555555555','4dssesssesd555555555','4dssesssesd5k555k555','5dsppssppsd5kk5kk555','55dssssssd55kkkkk555','555dssssd55kkkkkkk55','555bbbbbb55kggkggk55','66bbbbbbbb6kggkggk66','6bbbbbbbbbbkkkpkkk66','6bbbbbbbbbbkrrrrrk66','6bbbbbbbbbbkkkggkk66','6bbbbbbbbbbkkkkkkk66','6bbbbbbbbbbkkkkkkk66','6bbbbbbbbbbkkkkkkk66','6bbbbbbbbbbkkkkkkk66']
 const cat={x:42+pick(318),y:128,dir:pick(2)?1:-1,pose:poses[pick(4)],until:40+pick(55),goal:null,goalY:null,love:0,steps:0,spot:'floor',targetSpot:null,headBottom:112,hitTop:88,hitBottom:139,topY:100}
-let dj=get('dj','kuro')==='mochi'?'mochi':'kuro'
-const djName=(id=dj)=>id==='mochi'?'Mochi':'Kuro'
-const greeting=()=>dj==='mochi'?'回来啦，今天想听什么？':'喵～'
+const localDJs=new Map()
+for(const p of /*LOCAL_DJS*/[]){
+ localDJs.set(p.id,p)
+ const option=document.createElement('option')
+ option.value=p.id;option.textContent=p.name+(p.voice==='edge-female'?'（Edge 在线女声）':'（本地）')
+ $('#djSelect').append(option)
+ const icon=p.frames.icon,unit=24/Math.max(icon.length,icon[0].length)
+ const group=document.createElementNS('http://www.w3.org/2000/svg','g')
+ group.id=p.id+'Pixels'
+ icon.forEach((row,y)=>[...row].forEach((key,x)=>{
+  if(key==='.')return
+  const rect=document.createElementNS('http://www.w3.org/2000/svg','rect')
+  for(const [k,v] of Object.entries({x:12+(x-row.length/2)*unit,y:12+(y-icon.length/2)*unit,width:unit,height:unit,fill:p.palette[key]}))rect.setAttribute(k,v)
+  group.append(rect)
+ }))
+ $('#kuroPixels').parentNode.append(group)
+}
+const djIds=['kuro','mochi',...localDJs.keys()]
+let dj=get('dj','kuro')
+if(!djIds.includes(dj))dj='kuro'
+const nextDJ=()=>djIds[(djIds.indexOf(dj)+1)%djIds.length]
+const djName=(id=dj)=>localDJs.has(id)?localDJs.get(id).name:id==='mochi'?'Mochi':'Kuro'
+const greeting=()=>localDJs.has(dj)?localDJs.get(dj).greeting:dj==='mochi'?'回来啦，今天想听什么？':'喵～'
 const bubble=$('#kuro'),speech=$('#words')
 let catSound=null,message=null,voicing=false,voiceEpoch=0,chatEdge=0
 function speakBubble(text,thinking=false,broadcast=false){
@@ -714,6 +734,9 @@ function goStudioSpot(target){
  cat.until=t+110+pick(75)
 }
 function pet(){
+ if(localDJs.get(dj)?.motion){
+  gesture(t-packTap<20?'belly':'happy',26);packTap=t
+ }
  $('#helloKuro').title='和 '+djName()+' 打招呼'
  if(message?.text==='喵～'){message=null;bubble.hidden=true}
  cat.goal=null;cat.goalY=null;cat.targetSpot=null;cat.pose='happy';cat.love=t+18;cat.until=t+28
@@ -728,6 +751,7 @@ function drawStudioChairBack(){
  r(cx+15,cy-8,3,15,'#2a1b2e');r(cx+16,cy-8,1,14,'#824d46')
  r(cx-8,cy-8,3,15,'#6b3e40');r(cx+5,cy-8,3,15,'#6b3e40')
  r(cx-19,cy+5,38,4,'#2a1b2e');r(cx-18,cy+6,36,2,'#b07259')
+ if(localDJs.has(dj))return
  if(dj==='mochi')return puppyTail((x,y,w,h,color)=>r(cx+x,cy+y,w,h,color),12,7)
  // Big fluffy wagging tail hanging below the chair seat
  for(let j=0;j<18;j++){
@@ -760,21 +784,41 @@ function puppyTail(box,x,y,sleep=false){
   box(tx-1,ty-1,3,3,i<4?coat.o:cream)
  }
 }
+let packGesture=null,packHold=null,packTap=-Infinity,packNoClick=false
+function gesture(key,duration){
+ if(localDJs.get(dj)?.motion)packGesture={key,start:t,end:t+duration}
+}
+function motionGrid(pack,c,moving,play){
+ const clips=pack.motion
+ if(moving)return clips.walk[Math.floor(c.steps/2)%clips.walk.length]
+ if(packHold?.dragging)return clips.held[Math.floor(t/3)%clips.held.length]
+ if(packGesture&&t<packGesture.end){
+  const {key,start,end}=packGesture,seq=clips[key]
+  return seq[Math.floor((t-start)*seq.length/(end-start))]
+ }
+ if(voicing||c.pose==='greet')return t%6<3?pack.frames.open:pack.frames.dj
+ if(c.pose==='happy')return clips.happy[Math.floor(t/3)%clips.happy.length]
+ const key=play&&c.pose!=='sleep'?'dj':({sleep:'sleep',watch:'side',wash:'loaf'})[c.pose]||'sit'
+ const seq=clips[key]
+ return seq[Math.floor(t/(key==='dj'?2:3))%seq.length]
+}
 function mochiSprite(c,floor){
+ const pack=localDJs.get(dj),sprites=pack?.frames||mochiSprites,colors=pack?.palette||coat
  const space=scene===4,desk=scene===2,scale=desk?1.5:1
  const happy=c.pose==='happy',sleep=c.pose==='sleep'
  const moving=c.pose==='walk'&&!space&&!desk&&c.goal!==null
  const talking=voicing&&t%6<3
  const djPose=c.pose==='dj'||(!a.paused&&!moving&&!sleep&&!happy)
  const blink=!happy&&!sleep&&!talking&&t%43<2
- const grid=space?mochiSprites.space
-  :moving?mochiSprites.walk[Math.floor(c.steps/2)%4]
-  :sleep?mochiSprites.sleep
-  :happy?mochiSprites.happy
-  :(talking||c.pose==='greet')?mochiSprites.open
-  :blink?mochiSprites.blink
-  :djPose?mochiSprites.dj
-  :mochiSprites.sit
+ const grid=pack?.motion?motionGrid(pack,c,moving,djPose):space?sprites.space
+  :pack&&desk&&c.spot==='chair'?sprites.chair
+  :moving?sprites.walk[Math.floor(c.steps/2)%4]
+  :sleep?sprites.sleep
+  :happy?sprites.happy
+  :(talking||c.pose==='greet')?sprites.open
+  :blink?sprites.blink
+  :djPose?sprites.dj
+  :sprites.sit
  const gh=grid.length,gw=grid[0].length
  const D=space?1:(moving?c.dir:(c.dir===-1?-1:1))
  const flip=moving?(D===-1):(D===-1&&!space)
@@ -791,13 +835,13 @@ function mochiSprite(c,floor){
    if(ch==='.')continue
    const lx=flip?(gw-1-col-cx):(col-cx)
    const ly=row-gh
-   r(X+unit(lx),Y+unit(ly),unit(lx+1)-unit(lx),unit(ly+1)-unit(ly),coat[ch])
+   r(X+unit(lx),Y+unit(ly),unit(lx+1)-unit(lx),unit(ly+1)-unit(ly),colors[ch])
   }
  }
  const hPx=unit(gh)
  c.hitTop=c.topY=Y-hPx-1;c.headBottom=Y-Math.round(hPx*.42);c.hitBottom=Y+4
- if(sleep){C.fillStyle=snow;C.fillText('z',X+unit(11),Y-hPx-1-t%12/3)}
- if(t<c.love)['0110110','1111111','1111111','0111110','0011100','0001000'].forEach((row,j)=>{
+ if(sleep&&!pack?.motion){C.fillStyle=snow;C.fillText('z',X+unit(11),Y-hPx-1-t%12/3)}
+ if(!pack?.motion&&t<c.love)['0110110','1111111','1111111','0111110','0011100','0001000'].forEach((row,j)=>{
   for(let i=0;i<7;i++)if(row[i]==='1')r(X+i-3,Y-hPx-9+j-Math.floor((18-c.love+t)/3),1,1,'#ff526e')
  })
  if(space)positionBubble()
@@ -805,6 +849,7 @@ function mochiSprite(c,floor){
 function kitty(wintertime){
  const puppy=dj==='mochi',fur=puppy?cream:ink
  let c=cat
+ if(packHold?.dragging)return mochiSprite(c,packHold.y)
  if(scene!==4)positionBubble()
  if(scene===4){
   c.spot='space'
@@ -837,7 +882,7 @@ function kitty(wintertime){
   let X=Math.round(c.x)+floatX,Y=Math.round(c.y)+floatY-jump,D=c.dir
   function box(x,y,w,h,col=fur){r(X+(D===1?x:-x-w+1),Y+y,w,h,col)}
   function ball(x,y,w,h,col=fur){oval(X+D*x,Y+y,w,h,col)}
-  if(puppy)return mochiSprite(c,Math.round(c.y))
+  if(puppy||localDJs.has(dj))return mochiSprite(c,Math.round(c.y))
   // Zero-G undulating tail behind spacesuit (with subtle suit-rim pixel so it reads against deep space)
   for(let j=0;j<13;j++){
    let tx=-7-j*.85,ty=-5+Math.sin(j/3.5+t/6)*3.2
@@ -901,6 +946,17 @@ function kitty(wintertime){
  if(scene!==2&&c.spot!=='floor'){c.spot='floor';c.targetSpot=null;c.y=128}
  if(c.spot==='space'){c.spot='floor';c.y=128}
  if(message&&c.goal===null)c.until=t+20
+ if(c.goal===null&&t>=c.until&&localDJs.get(dj)?.motion&&scene!==2){
+  const sequence=['sit','walk','loaf','flat','side','yawn','curl','sleep','stretch','walk']
+  const key=sequence[c.packIndex??0]
+  c.packIndex=((c.packIndex??0)+1)%sequence.length
+  if(key==='walk')walk(c.x<200?c.x+96:c.x-96)
+  else{
+   const duration=key==='sleep'?96:key==='sit'?48:30
+   c.pose=key==='sleep'?'sleep':'sit';c.until=t+duration
+   if(key!=='sit')gesture(key,duration)
+  }
+ }
  if(c.goal===null&&t>=c.until){
   if(scene===2){
    const roll=Math.random()
@@ -922,6 +978,7 @@ function kitty(wintertime){
  prints=wintertime?prints.filter(q=>t-q[1]<90):[]
  for(let [x,s] of prints){r(x,126+s%2,2,1,t-s>55?'#d7e3f1':'#91a4c7')}
  if(c.pose==='settle'&&t>=c.settleUntil)c.pose=c.restPose
+ if(localDJs.has(dj))return mochiSprite(c,scene===2?c.y:wintertime?125:128)
  if(puppy&&c.spot!=='chair')return mochiSprite(c,scene===2?STUDIO_DESK.y:wintertime?125:128)
  // Close-up Studio Kuro (1.6x scale): either writing at the desk chair or lounging on top of the desk
  if(scene===2&&c.spot==='chair'){
@@ -1045,7 +1102,34 @@ function kitty(wintertime){
  if(t<c.love){let yy=hy-17-Math.floor((18-c.love+t)/3);['0110110','1111111','1111111','0111110','0011100','0001000'].forEach((row,j)=>[...row].forEach((v,i)=>{if(+v)box(i-3,yy+j,1,1,'#ff526e')}))}
 }
 function petCenterX(){return scene===4?cat.floatX??cat.x:cat.x}
+function packPoint(e){
+ const b=cv.getBoundingClientRect()
+ return {x:Math.round((e.clientX-b.left)*400/b.width),y:Math.round((e.clientY-b.top)*156/b.height)}
+}
+cv.onpointerdown=e=>{
+ packNoClick=false
+ if(!localDJs.get(dj)?.motion||scene===2||scene===4||e.button!==0)return
+ const p=packPoint(e)
+ if(Math.abs(p.x-cat.x)>22||p.y<cat.hitTop||p.y>cat.hitBottom)return
+ packHold={...p,id:e.pointerId}
+ cv.setPointerCapture(e.pointerId)
+}
+cv.onpointermove=e=>{
+ if(!packHold||packHold.id!==e.pointerId)return
+ const p=packPoint(e)
+ if(!packHold.dragging&&Math.hypot(p.x-packHold.x,p.y-packHold.y)<3)return
+ packHold.dragging=true;packNoClick=true
+ cat.goal=null;cat.pose='sit';cat.x=Math.max(28,Math.min(372,p.x))
+ packHold.y=Math.max(40,Math.min(128,p.y+20))
+}
+cv.onpointerup=cv.onpointercancel=cv.onlostpointercapture=e=>{
+ if(packHold&&packHold.id===e.pointerId){
+  if(packHold.dragging){cat.until=t+40;gesture('stretch',22)}
+  packHold=null
+ }
+}
 cv.onclick=e=>{
+ if(packNoClick){packNoClick=false;return}
  let b=cv.getBoundingClientRect(),x=(e.clientX-b.left)*400/b.width,y=(e.clientY-b.top)*156/b.height
  const hitW=scene===2?28:22
  if(Math.abs(x-petCenterX())<hitW&&y>=cat.hitTop&&y<=cat.hitBottom){
@@ -1058,7 +1142,13 @@ cv.onclick=e=>{
   else if(x>=248&&x<=362&&y>=72&&y<=108)goStudioSpot('desk')
   else say((dj==='mochi'?'好呀，':'喵。')+'点书桌或椅子，我就换个姿势陪你。')
  }
- else if(y>=104)walk(Math.round(x))
+ else if(y>=104){
+  if(cat.pose==='sleep'&&localDJs.get(dj)?.motion){
+   gesture('stretch',22);cat.pose='sit';cat.until=t+24
+   const pending=packGesture
+   setTimeout(()=>{if(packGesture===pending)walk(Math.round(x))},2750)
+  }else{packGesture=null;walk(Math.round(x))}
+ }
  else say((dj==='mochi'?'好呀，':'喵。')+'点点河堤，我就走过去。')
 }
 
@@ -1336,6 +1426,7 @@ function requestedChannel(q){
  return channelForTheme(text)
 }
 function switchScene(index){
+ packGesture=packHold=null
  const prev=scene
  scene=index
  $('#bayMachine').hidden=index!==0
@@ -1565,7 +1656,7 @@ async function catEffect(kind){
   silenceCat()
   if(dj==='mochi')return puppyChime(kind)
   if(err.name==='NotAllowedError'&&kind==='meow'){
-   $('#helloKuro').title='点击听 Kuro 打招呼'
+   $('#helloKuro').title='点击听 '+djName()+' 打招呼'
   }else $('#catNote').textContent='猫咪录音未能播放，请检查本机服务。'
  }
 }
@@ -1833,7 +1924,7 @@ const MOCHI_SKIP_QUIPS=[
  {zh:'不合拍就切，咱们有的是时间慢慢挑。',en:"Not the vibe? Skip it—we've got all day to find the right one."}
 ]
 function nextSkipQuip(lang,hasFollowup){
- const quips=dj==='mochi'?MOCHI_SKIP_QUIPS:SKIP_QUIPS
+ const quips=localDJs.get(dj)?.quips||(dj==='mochi'?MOCHI_SKIP_QUIPS:SKIP_QUIPS)
  const pool=quips.map((_,i)=>i).filter(i=>i!==lastSkipQuipIdx)
  const idx=pool[Math.floor(Math.random()*pool.length)]
  lastSkipQuipIdx=idx
@@ -1841,6 +1932,10 @@ function nextSkipQuip(lang,hasFollowup){
  return {optional:true,text:lang==='en'?q.en:q.zh,zh:lang==='en'?q.zh:'',pauseMs:hasFollowup?350:0}
 }
 function skipAsset(line){
+ if(localDJs.has(dj)){
+  const q=localDJs.get(dj).quips?.find(q=>q.en===line||q.zh===line)
+  return (q?.en===line?q?.enFile:q?.zhFile)||null
+ }
  const quips=dj==='mochi'?MOCHI_SKIP_QUIPS:SKIP_QUIPS
  const n=quips.findIndex(q=>q.en===line)
  return n<0?null:(dj==='mochi'?'/skip-mochi-en/':'/skip-en/')+(n+1)+'.wav'
@@ -1866,7 +1961,7 @@ function returnFields(){
  if(!sessionReturnLine||sessionDJ!==dj){
   sessionDJ=dj
   const offset=sessionDaysAway<7?0:sessionDaysAway<30?3:6
-  const [zh,en]=returnPool[dj][offset+Math.floor(Math.random()*3)]
+  const [zh,en]=(returnPool[dj]||returnPool.kuro)[offset+Math.floor(Math.random()*3)]
   sessionReturnLine={zh:zh.replace('{days}',sessionDaysAway),en:en.replace('{days}',sessionDaysAway)}
  }
  return {daysAway:sessionDaysAway,returnLine:sessionReturnLine}
@@ -2150,7 +2245,7 @@ async function beginIntro(){
  const asset=skipAsset(job.line)
  // Long clips may wait for a queued request and model startup.
  arm(asset?2000:job.line.length>120?175000:40000)
- if(!asset&&!job.blob)$('#voiceState').textContent='正在合成 Qwen 语音…'
+ if(!asset&&!job.blob)$('#voiceState').textContent=localDJs.get(dj)?.voice==='edge-female'?'正在合成 Edge 语音…':'正在合成语音…'
  try{
   if(location.protocol!=='http:')throw Error()
   let blob=job.voiceKey===voiceKey(job.line,job.lang)?job.blob:null
@@ -2183,7 +2278,7 @@ async function beginIntro(){
   }
  }catch(err){
   if(job!==intro||(job.trackToken!=null&&job.trackToken!==token))return
-  done('本机播报暂时不可用，保留文字。')
+  done('语音播报暂时不可用，保留文字。')
  }
 }
 function listing(filter){let box=$('aside');box.replaceChildren();for(let n of filter||tracks.filter(q=>!q.archived).map(q=>q.name)){let i=tracks.findIndex(q=>!q.archived&&q.name===n);if(i<0)continue;let b=document.createElement('button');b.textContent=(i===ix?'♫ ':'')+n;b.onclick=()=>{select(i);musicHub.close()};box.append(b)}if(!box.children.length)box.textContent='这里还没有歌曲。'}
@@ -2372,7 +2467,7 @@ function messageAvatar(role,id=dj){
  icon.className='msg-avatar'
  icon.setAttribute?.('aria-hidden','true')
  const bird='<path fill="#23203c" d="M4 18h2v-4h2V7h2V5h7v2h2v6h-3v5h-2v2H4z"/><path fill="#fff6dd" d="M14 8h3v3h-3z"/><path fill="#ffad60" d="M19 10h3v3h-3z"/><path fill="#716095" d="M8 14h6v2h-2v2H8z"/>'
- icon.innerHTML='<svg viewBox="0 0 24 24" shape-rendering="crispEdges">'+(role==='user'?bird:'<use href="#'+(id==='mochi'?'mochi':'kuro')+'Pixels"/>')+'</svg>'
+ icon.innerHTML='<svg viewBox="0 0 24 24" shape-rendering="crispEdges">'+(role==='user'?bird:'<use href="#'+(djIds.includes(id)?id:'kuro')+'Pixels"/>')+'</svg>'
  return icon
 }
 function renderChat(followNew=false){
@@ -2519,6 +2614,7 @@ function scheduleChatAutoHide(){
  chatHideTimer?.unref?.()
 }
 function showChatOverlay(){
+ if(!chatOpen)gesture('peek',24)
  chatOpen=true
  syncChatOverlayUi()
  renderChat(true)
@@ -4244,7 +4340,7 @@ if(location.protocol==='http:'){
   const guideDlg=$('#guideDlg'),guideShare=$('#guideShareDiary'),guideWeather=$('#guideWeather')
   function refreshGuideStatus(){
    const aiTxt=ai.disabled?'未检测到 AI 引擎（按 INSTALL.md 配置后自动开启）':ai.checked?'AI 主持与聊天已开启':'AI 引擎已就绪（可在设置开启）'
-   const vTxt=$('#voice').checked?'语音播报已开启（无本机 Qwen 时英文自动走 Edge 沉稳美音）':'语音播报已关闭'
+   const vTxt=$('#voice').checked?'语音播报已开启，音色随值班 DJ 切换':'语音播报已关闭'
    $('#guideReady').textContent=aiTxt+' · '+vTxt
   }
   function openGuide(){
@@ -4299,7 +4395,7 @@ if(document.body?.classList){
 }
 const kuroNote=$('#catNote').textContent
 function paintDJ(){
- const name=djName(),target=djName(dj==='kuro'?'mochi':'kuro')
+ const name=djName(),target=djName(nextDJ())
  $('#djSelect').value=dj
  $('#djBadge').textContent=name.toUpperCase()
  for(const label of document.querySelectorAll?.('[data-dj-name]')||[])label.textContent=name
@@ -4310,22 +4406,23 @@ function paintDJ(){
  $('#chatOverlay').setAttribute?.('aria-label','与 '+name+' 的对话')
  $('#helloKuro').title='和 '+name+' 打招呼'
  $('#helloKuro').setAttribute?.('aria-label',$('#helloKuro').title)
- $('#catNote').textContent=dj==='mochi'?'Mochi 打招呼时轻叫两声，摸头时开心哼唧。聊天语音可单独开启。':kuroNote
+ $('#catNote').textContent=localDJs.get(dj)?.voice==='edge-female'?'中英文播报和有声聊天会将朗读文本发送到微软 Edge 在线合成。切歌短句、猫叫和呼噜在本地播放。':dj==='mochi'?'Mochi 打招呼时轻叫两声，摸头时开心哼唧。聊天语音可单独开启。':kuroNote
  window.paintTicketDJ?.()
 }
 function changeDJ(next,remote=false){
- if(next===dj||!['kuro','mochi'].includes(next))return
+ if(next===dj||!djIds.includes(next))return
  cancelHost();interruptKuro();hideHostBubble()
  chatEpoch++;chatAbort?.abort();chatAbort=null;chatThinking=false
+ packGesture=packHold=null;packTap=-Infinity;cat.packIndex=0
  dj=next
  session.refreshHost=true
  if(!remote)save('dj',dj)
  paintDJ();aiMode();renderChat();paintHost()
  if(remote)return
- speakBubble(dj==='mochi'?'Mochi 来接班啦，咱们接着听！':'喵，我回来接班了。',false,true)
+ speakBubble(localDJs.has(dj)?greeting():dj==='mochi'?'Mochi 来接班啦，咱们接着听！':'喵，我回来接班了。',false,true)
  void catEffect('meow')
 }
-$('#chatSwitchDJ').onclick=()=>changeDJ(dj==='mochi'?'kuro':'mochi')
+$('#chatSwitchDJ').onclick=()=>changeDJ(nextDJ())
 $('#djSelect').onchange=()=>changeDJ($('#djSelect').value)
 paintDJ()
 window.addEventListener?.('storage',e=>{

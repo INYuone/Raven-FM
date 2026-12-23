@@ -335,3 +335,28 @@ import {pickReturnLine} from './calendar.mjs'
  assert.match(dailyGreeting({occasion:{zh:'冬至',en:'Winter Solstice'}}).lines[0].text,/也是冬至。冬至了/)
  console.log('PASS locked opening bypass')
 }
+{
+ const calls=[]
+ const renderer=createVoiceRenderer({qwenAvailable:()=>true,runQwen:async req=>{calls.push(req);return fakeWav}})
+ for(const [voice,line] of [['qwen:serena','来听听。'],['qwen:aiden','Listen.']]){
+  await renderer.renderVoiceWithMeta({dj:'vivian',voice,line})
+ }
+ assert.deepEqual(calls.map(r=>r.speaker),['vivian','vivian'])
+ assert.equal(edgeEnglishVoice('vivian'),'en-US-JennyNeural')
+ console.log('PASS Vivian bilingual voice and English fallback')
+}
+{
+ const selected=[]
+ const renderer=createVoiceRenderer({
+  qwenAvailable:()=>true,runQwen:()=>assert.fail('Edge profile must bypass Qwen'),
+  edgeAvailable:()=>true,runEdge:async(text,signal,{voice})=>{selected.push(voice);return fakeMp3}
+ })
+ for(const [voice,line] of [['qwen:serena','晚上好。'],['qwen:aiden','Hello.']]){
+  const r=await renderer.renderVoiceWithMeta({dj:'edge-female',voice,line})
+  assert.equal(r.engine,'edge')
+ }
+ assert.deepEqual(selected,['zh-CN-XiaoxiaoNeural','en-US-JennyNeural'])
+ const offline=createVoiceRenderer({qwenAvailable:()=>true,edgeAvailable:()=>false})
+ await assert.rejects(offline.renderVoiceWithMeta({dj:'edge-female',voice:'qwen:serena',line:'晚上好'}),{status:503})
+ console.log('PASS Edge bilingual voice selection and offline isolation')
+}

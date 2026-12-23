@@ -1,3 +1,4 @@
+import {packs,allowedDJ} from './dj-packs.mjs'
 import {safeText} from './context.mjs'
 import {createLane,buddyEnv} from './buddy-worker.mjs'
 import {execFile} from 'node:child_process'
@@ -15,6 +16,10 @@ const [coreZh,coreEn]=readFileSync(new URL('./dj-persona.md',import.meta.url),'u
 const [mochiZh,mochiEn]=readFileSync(new URL('./dj-mochi.md',import.meta.url),'utf8').trim().split(/\r?\n---\r?\n/)
 function coreStyle(lang,dj='kuro'){
  if(dj==='mochi')return (lang==='en'?mochiEn:mochiZh)+' '+priority.replace('Kuro','电台')
+ if(packs.has(dj)){
+  const p=packs.get(dj)
+  return (lang==='en'?'You are ':'你是 ')+p.name+'。'+(lang==='en'?p.en:p.zh)+' '+priority.replace('Kuro','电台')
+ }
  if(dj!=='kuro')invalid()
  return (lang==='en'?coreEn:coreZh)+' '+priority
 }
@@ -136,7 +141,7 @@ export function buildChatPrompt(data,small=false){
  if(!Array.isArray(history)||history.length>8||(reference!=null&&!Array.isArray(reference)))invalid()
  if(data.useMemory!==false&&history.length)input.history=history.map(turn=>{
   if(!['user','assistant'].includes(turn?.role)||!safeText(turn.text)||!turn.text.trim()||turn.text.length>300)invalid()
-  return {role:turn.role,text:turn.text.trim(),...(turn.role==='assistant'&&['kuro','mochi'].includes(turn.dj)?{dj:turn.dj}:{})}
+  return {role:turn.role,text:turn.text.trim(),...(turn.role==='assistant'&&allowedDJ(turn.dj)?{dj:turn.dj}:{})}
  })
  if(reference!=null)input.reference=cleanTags(reference)
  if(small){
@@ -267,7 +272,7 @@ export async function chat(data,signal){
 
 export function dailyGreeting(data,reply,now=new Date()){
  const h=now.getHours(),day=now.getDay(),name=data.listener?.name
- const dj=data.dj==='mochi'?'Mochi':'Kuro'
+ const dj=packs.get(data.dj)?.name||(data.dj==='mochi'?'Mochi':'Kuro')
  const hello=h<5?'夜深了':h<12?'早上好':h<14?'中午好':h<18?'下午好':'晚上好'
  const line=reply?.lines[0],en=data.lang==='en'
  const short=line&&(en?line.text.split(/\s+/).length<=10:line.text.length<=22)&&!/暮湾|Dusk Bay|Mochi|Kuro/i.test(line.text)

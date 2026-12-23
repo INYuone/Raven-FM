@@ -1,3 +1,4 @@
+import {packs,allowedDJ,publicPacks} from './dj-packs.mjs'
 import {renderVoiceWithMeta,qwenReady,edgeEnglishReady,warmupVoice,shutdownVoice} from './voice.mjs'
 import {vault} from './vault.mjs'
 import {createMemoryStore,safeDialog} from './memory.mjs'
@@ -50,7 +51,10 @@ for(const dir of ['/skip-en/','/skip-mochi-en/']){
  }
 }
 const petFiles=[...clips.keys()].filter(path=>path.startsWith('/mochi-'))
-const page=readFileSync(new URL('index.html',import.meta.url),'utf8').replace('/*RETURN_LINES*/null',()=>JSON.stringify(RETURN_LINES))
+for(const pack of packs.values()){
+ for(const {path,bytes} of pack.recordings?.flat()||[])clips.set(path,bytes)
+}
+const page=readFileSync(new URL('index.html',import.meta.url),'utf8').replace('/*LOCAL_DJS*/[]',publicPacks).replace('/*RETURN_LINES*/null',()=>JSON.stringify(RETURN_LINES))
  .replace('/*petFiles*/[]',JSON.stringify(petFiles))
 import {acquireRadio,shutdownRadio,ready,engines,chat,host as djHost} from './dj.mjs'
 import {readProfile} from './profile.mjs'
@@ -150,6 +154,7 @@ if(req.method==='GET'&&req.url==='/app/live'){
 }
 if(req.method==='GET'&&clips.has(req.url)){
  const clip=clips.get(req.url)
+ if(req.url.startsWith('/dj-clips/'))res.setHeader('Cache-Control','no-store')
  res.writeHead(200,{'Content-Type':req.url.endsWith('.wav')?'audio/wav':'audio/mpeg','Content-Length':clip.length})
  return res.end(clip)
 }
@@ -257,7 +262,7 @@ if((!['/chat','/voice','/host'].includes(req.url))||!isSameOriginJson)return sen
 
 try{
 const data=await readJson(req,req.url==='/voice'?2048:64000)
-if(data.dj!==undefined&&!['kuro','mochi'].includes(data.dj))return send(400,{})
+if(data.dj!==undefined&&!allowedDJ(data.dj))return send(400,{})
 if(req.url==='/chat'&&typeof data.q==='string'){
  const q=data.q.trim()
  if(/^你记得我什么[。！!？?]?$/.test(q)){
@@ -274,6 +279,7 @@ if(req.url!=='/voice'&&!ready&&!(req.url==='/host'&&data.event==='opening'&&data
 const controller=new AbortController()
 res.on('close',()=>{if(!res.writableEnded)controller.abort()})
 if(req.url==='/voice'){
+ if(packs.has(data.dj))data.dj=packs.get(data.dj).voice
  const {wav,engine,mime}=await renderVoiceWithMeta(data,controller.signal)
  res.writeHead(200,{'Content-Type':mime||'audio/wav','Cache-Control':'no-store','X-Voice-Engine':engine})
  return res.end(wav)
